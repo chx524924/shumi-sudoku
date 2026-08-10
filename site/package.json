@@ -1,0 +1,14 @@
+{
+  "name": "shumi-sudoku",
+  "version": "1.0.0",
+  "description": "数谜 ShuMi — 多人共享排行榜的数独网站（零依赖 Node 后端 + 原生前端）",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
