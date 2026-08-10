@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>数独玩法教程 · 数谜</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Sans+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  /* 教程页专用样式 */
+  .tutorial-hero{
+    padding:60px 120px 48px;text-align:center;
+    background:radial-gradient(100% 100% at 50% -10%, rgba(62,139,255,.12), transparent 60%);
+  }
+  .tutorial-hero h1{font-size:40px;font-weight:700;margin-bottom:12px}
+  .tutorial-hero p{font-size:17px;color:var(--text-2);max-width:560px;margin:0 auto;line-height:1.7}
+
+  .toc{
+    max-width:800px;margin:0 auto;padding:24px 32px;
+    background:var(--surface);border:1px solid var(--line);border-radius:16px;
+    display:flex;flex-wrap:wrap;gap:8px 24px;
+  }
+  .toc a{font-size:14px;color:var(--accent);text-decoration:none}
+  .toc a:hover{text-decoration:underline}
+
+  .t-section{max-width:780px;margin:0 auto;padding:48px 24px}
+  .t-section h2{
+    font-size:26px;font-weight:700;display:flex;align-items:center;gap:10px;
+    margin-bottom:20px;padding-bottom:12px;border-bottom:1px solid var(--line);
+  }
+  .t-section h2 .num{
+    width:32px;height:32px;border-radius:8px;background:var(--accent);
+    color:#fff;font-size:16px;font-weight:700;
+    display:flex;align-items:center;justify-content:center;flex-shrink:0;
+  }
+  .t-section h3{font-size:18px;font-weight:600;margin:24px 0 10px;color:var(--accent)}
+  .t-section p{font-size:15px;color:var(--text-2);line-height:1.8;margin-bottom:12px}
+  .t-section ul{padding-left:20px;margin:0 0 16px}
+  .t-section li{font-size:15px;color:var(--text-2);line-height:1.8;margin-bottom:4px}
+
+  /* 规则卡片 */
+  .rule-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:20px 0}
+  .rule-card{
+    background:var(--surface);border:1px solid var(--line);border-radius:14px;
+    padding:20px;display:flex;flex-direction:column;gap:8px;
+  }
+  .rule-card .rc-icon{font-size:28px}
+  .rule-card h4{font-size:16px;font-weight:600}
+  .rule-card p{font-size:14px;color:var(--text-3);margin:0;line-height:1.6}
+
+  /* 示例棋盘 */
+  .example-board{
+    display:inline-grid;grid-template-columns:repeat(9,36px);grid-template-rows:repeat(9,36px);
+    gap:0;background:var(--surface-2);border-radius:10px;overflow:hidden;
+    border:2px solid #3C4A60;margin:16px 0;
+  }
+  .ex-cell{
+    display:flex;align-items:center;justify-content:center;
+    font-family:var(--mono);font-size:17px;font-weight:600;
+    border-right:1px solid var(--line-2);border-bottom:1px solid var(--line-2);
+  }
+  .ex-cell:nth-child(9n){border-right:none}
+  .ex-cell.br{border-right:2.5px solid #3C4A60}
+  .ex-cell.bb{border-bottom:2.5px solid #3C4A60}
+  .ex-cell:nth-last-child(-n+9){border-bottom:none}
+  .ex-cell.given{color:var(--text)}
+  .ex-cell.user{color:var(--accent)}
+  .ex-cell.highlight{background:var(--accent-soft)}
+  .ex-cell.peer{background:rgba(62,139,255,.06)}
+
+  /* 技巧列表 */
+  .tip-list{display:flex;flex-direction:column;gap:12px;margin:16px 0}
+  .tip-item{
+    background:var(--surface);border:1px solid var(--line);border-radius:12px;
+    padding:16px 20px;display:flex;gap:14px;align-items:flex-start;
+  }
+  .tip-item .ti-num{
+    width:26px;height:26px;border-radius:6px;background:var(--accent-deep);
+    color:var(--accent);font-size:13px;font-weight:700;
+    display:flex;align-items:center;justify-content:center;flex-shrink:0;
+  }
+  .tip-item h4{font-size:15px;font-weight:600;margin:0 0 4px}
+  .tip-item p{font-size:14px;color:var(--text-3);margin:0;line-height:1.6}
+
+  /* 难度说明表 */
+  .diff-table{width:100%;border-collapse:collapse;margin:16px 0}
+  .diff-table th{
+    text-align:left;font-size:13px;font-weight:600;color:var(--text-3);
+    padding:10px 14px;border-bottom:1px solid var(--line);
+  }
+  .diff-table td{
+    font-size:14px;padding:12px 14px;border-bottom:1px solid var(--line-2);
+    color:var(--text-2);
+  }
+  .diff-table tr:hover td{background:rgba(62,139,255,.03)}
+  .diff-badge-inline{
+    display:inline-block;padding:2px 8px;border-radius:4px;
+    font-size:11px;font-weight:700;
+  }
+  .db-easy{background:#13233F;color:#7DB4FF}
+  .db-mid{background:#2a1f0a;color:#FBBF24}
+  .db-hard{background:#2a0d0d;color:#F87171}
+  .db-chal{background:#1a1a2e;color:#A78BFA}
+
+  /* 底部 CTA */
+  .t-play-cta{
+    text-align:center;padding:56px 24px 80px;
+  }
+  .t-play-cta h2{font-size:28px;font-weight:700;margin-bottom:10px}
+  .t-play-cta p{font-size:15px;color:var(--text-3);margin-bottom:24px}
+
+  @media(max-width:768px){
+    .tutorial-hero,.t-section,.t-play-cta{padding-left:24px;padding-right:24px}
+    .rule-grid{grid-template-columns:1fr}
+    .diff-table{font-size:13px}
+  }
+</style>
+</head>
+<body>
+
+<!-- 顶栏 -->
+<div class="game-top">
+  <a class="logo" href="index.html">
+    <span class="logo-mark">数</span>
+    <span class="logo-text">数谜</span>
+  </a>
+  <div style="display:flex;gap:16px;align-items:center">
+    <a class="btn btn-primary" href="sudoku.html" style="padding:8px 20px;font-size:14px">开始玩数独</a>
+    <a class="btn btn-ghost" href="index.html" style="padding:8px 14px;font-size:14px">返回首页</a>
+  </div>
+</div>
+
+<!-- Hero -->
+<div class="tutorial-hero">
+  <h1>数独玩法教程</h1>
+  <p>从零开始学会数独。不需要数学天赋，只需要逻辑和一点点耐心。</p>
+</div>
+
+<!-- 目录 -->
+<div class="wrap" style="margin-top:-20px">
+  <div class="toc">
+    <span style="font-size:13px;color:var(--text-3);width:100%;margin-bottom:4px">快速跳转</span>
+    <a href="#rules">基本规则</a>
+    <a href="#howto">怎么玩</a>
+    <a href="#tips">解题技巧</a>
+    <a href="#difficulty">难度说明</a>
+    <a href="#notes">笔记功能</a>
+  </div>
+</div>
+
+<!-- ===== 1. 基本规则 ===== -->
+<div class="t-section" id="rules">
+  <h2><span class="num">1</span> 基本规则</h2>
+  <p>数独是一个 9×9 的方格游戏，目标很简单：<strong>让每一行、每一列、每一个 3×3 的粗线宫格内，数字 1–9 各出现一次，不重复、不遗漏。</strong></p>
+
+  <div class="rule-grid">
+    <div class="rule-card">
+      <span class="rc-icon">&#128200;</span>
+      <h4>行规则</h4>
+      <p>每一行（横向 9 格）必须包含 1–9，每个数字只能出现一次。</p>
+    </div>
+    <div class="rule-card">
+      <span class="rc-icon">&#128200;</span>
+      <h4>列规则</h4>
+      <p>每一列（纵向 9 格）必须包含 1–9，每个数字只能出现一次。</p>
+    </div>
+    <div class="rule-card">
+      <span class="rc-icon">&#128200;</span>
+      <h4>宫规则</h4>
+      <p>每个 3×3 的粗线宫格（共 9 个）必须包含 1–9，不重复。</p>
+    </div>
+    <div class="rule-card">
+      <span class="rc-icon">&#128161;</span>
+      <h4>给定数字</h4>
+      <p>题目开始时已经填好的数字不能修改，它们是你推理的起点。</p>
+    </div>
+  </div>
+
+  <h3>示例棋盘</h3>
+  <p>下面是一盘简化示例。注意观察：每一行、每一列、每个 3×3 宫内都没有重复数字。</p>
+  <div class="example-board">
+    <!-- Row 1 -->
+    <div class="ex-cell given br">5</div><div class="ex-cell given">3</div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given">7</div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given bb">9</div>
+    <!-- Row 2 -->
+    <div class="ex-cell given br">6</div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given">1</div><div class="ex-cell given">9</div><div class="ex-cell given">5</div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given bb"></div>
+    <!-- Row 3 -->
+    <div class="ex-cell given br"></div><div class="ex-cell given">9</div><div class="ex-cell given">8</div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given">6</div><div class="ex-cell given bb"></div>
+    <!-- Row 4 -->
+    <div class="ex-cell given br bb">8</div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given">6</div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given bb">3</div>
+    <!-- Row 5 -->
+    <div class="ex-cell given br">4</div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given">8</div><div class="ex-cell user highlight">3</div><div class="ex-cell given"></div><div class="ex-cell given"></td><div class="ex-cell given"></div><div class="ex-cell given bb">1</div>
+    <!-- Row 6 -->
+    <div class="ex-cell given br">7</div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given">2</div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given bb">6</div>
+    <!-- Row 7 -->
+    <div class="ex-cell given br bb"></div><div class="ex-cell given">6</div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given">2</div><div class="ex-cell given">8</div><div class="ex-cell given"></div>
+    <!-- Row 8 -->
+    <div class="ex-cell given br"></div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given">4</div><div class="ex-cell given">1</div><div class="ex-cell given">9</div><div class="ex-cell given"></td><div class="ex-cell given"></div><div class="ex-cell given bb">5</div>
+    <!-- Row 9 -->
+    <div class="ex-cell given br"></div><div class="ex-cell given"></td><div class="ex-cell given"></td><div class="ex-cell given"></td><div class="ex-cell user peer">8</div><td class="ex-cell given"></td><td class="ex-cell given">1</td><td class="ex-cell given">7</td><td class="ex-cell given">9</td>
+  </div>
+  <p style="font-size:13px;color:var(--text-3)">蓝色高亮 = 你填入的数字 | 浅蓝背景 = 同行/同列/同宫提示</p>
+</div>
+
+<!-- ===== 2. 怎么玩 ===== -->
+<div class="t-section" id="howto">
+  <h2><span class="num">2</span> 怎么开始一局</h2>
+
+  <h3>第一步：选择难度</h3>
+  <p>在数独页面顶部选择适合你的难度级别：</p>
+  <ul>
+    <li><strong>入门</strong> — 挖空少，大量给定数字，适合第一次接触数独</li>
+    <li><strong>简单 / 中等 / 困难</strong> — 逐步增加挖空数量，需要更多推理</li>
+    <li><strong>每日 / 每周 / 每月数独</strong> — 挑战模式，难度超过常规「困难」，适合有经验的玩家</li>
+  </ul>
+
+  <h3>第二步：观察与填数</h3>
+  <ul>
+    <li><strong>点击格子</strong>选中它（蓝色高亮），然后点击下方数字键盘或按键盘 1–9 填入数字</li>
+    <li><strong>再次点击相同数字</strong>可以擦除它</li>
+    <li>如果不确定，开启<strong>笔记模式</strong>，在格子里记录候选数</li>
+  </ul>
+
+  <h3>第三步：利用辅助功能</h3>
+  <ul>
+    <li><strong>提示</strong>：随机填入一个正确数字（每局 3 次）</li>
+    <li><strong>撤销</strong>：回退上一步操作</li>
+    <li><strong>检查</strong>：标记所有错误的格子为红色</li>
+    <li><strong>高亮</strong>：自动高亮同行/同列/同宫和相同数字的格子</li>
+  </ul>
+
+  <h3>胜利条件</h3>
+  <p>填满所有 81 个格子，且<strong>错误不超过 3 个</strong>，即视为完成。错误越少、用时越短，积分越高。</p>
+</div>
+
+<!-- ===== 3. 解题技巧 ===== -->
+<div class="t-section" id="tips">
+  <h2><span class="num">3</span> 解题技巧</h2>
+  <p>数独不需要猜测——每一步都可以通过逻辑推导出来。以下是几个最常用的技巧：</p>
+
+  <div class="tip-list">
+    <div class="tip-item">
+      <span class="ti-num">1</span>
+      <div>
+        <h4>唯一候选数法（Naked Single）</h4>
+        <p>如果一个格子的同行、同列、同宫已经出现了 8 个不同数字，那么这个格子只能填剩下的那个数字。这是最基本的技巧。</p>
+      </div>
+    </div>
+    <div class="tip-item">
+      <span class="ti-num">2</span>
+      <div>
+        <h4>排除法（Hidden Single）</h4>
+        <p>在某一行/列/宫中，如果某个数字只能放在一个位置（其他位置都被同行/列/宫的已有数字排除了），那它就属于这里。</p>
+      </div>
+    </div>
+    <div class="tip-item">
+      <span class="ti-num">3</span>
+      <div>
+        <h4>数对法（Naked Pairs）</h4>
+        <p>如果某行/列/宫中有两个格子都只能填同样的两个候选数（比如都只能是 3 或 7），那么这两个数字就被"锁定"在这两个格里了，该区域的其他格子不能再填 3 或 7。</p>
+      </div>
+    </div>
+    <div class="tip-item">
+      <span class="ti-num">4</span>
+      <div>
+        <h4>区块排除（Box/Line Reduction）</h4>
+        <p>如果某个数字在某一行/列中只能出现在某个 3×3 宫内的两个或三个格子里，那么这个宫的其他行/列就可以排除这个数字了。</p>
+      </div>
+    </div>
+    <div class="tip-item">
+      <span class="ti-num">5</span>
+      <div>
+        <h4>从"只有一个解的地方"开始</h4>
+        <p>不要试图从头到尾按顺序填。先扫描整个棋盘，找到最容易确定的格子（候选数最少或唯一的位置），从这里开始会事半功倍。</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 4. 难度说明 ===== -->
+<div class="t-section" id="difficulty">
+  <h2><span class="num">4</span> 难度说明</h2>
+  <p>不同难度的区别在于<strong>初始给定数字的数量</strong>。给定越少，需要推理的步骤越多，难度越高。</p>
+
+  <table class="diff-table">
+    <thead>
+      <tr>
+        <th>难度</th>
+        <th>类型</th>
+        <th>给定数字约</th>
+        <th>需填数字</th>
+        <th>预计用时</th>
+        <th>基础积分</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>入门</strong></td>
+        <td><span class="diff-badge-inline db-easy">常规</span></td>
+        <td>46 个</td>
+        <td>35 格</td>
+        <td>5–10 分钟</td>
+        <td>500</td>
+      </tr>
+      <tr>
+        <td><strong>简单</strong></td>
+        <td><span class="diff-badge-inline db-easy">常规</span></td>
+        <td>36 个</td>
+        <td>45 格</td>
+        <td>10–15 分钟</td>
+        <td>800</td>
+      </tr>
+      <tr>
+        <td><strong>中等</strong></td>
+        <td><span class="diff-badge-inline db-mid">常规</span></td>
+        <td>29 个</td>
+        <td>52 格</td>
+        <td>15–25 分钟</td>
+        <td>1200</td>
+      </tr>
+      <tr>
+        <td><strong>困难</strong></td>
+        <td><span class="diff-badge-inline db-mid">常规</span></td>
+        <td>23 个</td>
+        <td>58 格</td>
+        <td>25–45 分钟</td>
+        <td>1600</td>
+      </tr>
+      <tr>
+        <td><strong>每日数独</strong></td>
+        <td><span class="diff-badge-inline db-chal">挑战</span></td>
+        <td>19 个</td>
+        <td>62 格</td>
+        <td>30–60 分钟</td>
+        <td>2000</td>
+      </tr>
+      <tr>
+        <td><strong>每周数独</strong></td>
+        <td><span class="diff-badge-inline db-chal">挑战</span></td>
+        <td>16 个</td>
+        <td>65 格</td>
+        <td>45–90 分钟</td>
+        <td>2800</td>
+      </tr>
+      <tr>
+        <td><strong>每月数独</strong></td>
+        <td><span class="diff-badge-inline db-chal">挑战</span></td>
+        <td>13 个</td>
+        <td>68 格</td>
+        <td>60–120 分钟</td>
+        <td>4000</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ===== 5. 笔记功能 ===== -->
+<div class="t-section" id="notes">
+  <h2><span class="num">5</span> 笔记功能</h2>
+  <p>当某个格子无法确定唯一答案时，可以使用<strong>笔记模式</strong>记录候选数：</p>
+  <ul>
+    <li>点击右侧面板中的「笔记模式」开关将其打开</li>
+    <li>选中一个空白格子后，点击数字键盘上的数字，该数字会以小字形式记在格子里</li>
+    <li>再次点击已记录的数字可以取消它</li>
+    <li>当你在非笔记模式下填入一个确定数字时，该格子的笔记会被自动清除</li>
+  </ul>
+  <p>笔记是高级玩家的必备工具——它能帮你同时追踪多个可能性，避免遗漏。</p>
+</div>
+
+<!-- 底部 CTA -->
+<div class="t-play-cta">
+  <h2>看懂了吗？来试一局吧</h2>
+  <p>理论再多不如动手实践。从「入门」开始，十分钟你就会上瘾。</p>
+  <a class="btn btn-primary" href="sudoku.html" style="padding:14px 36px;font-size:16px">开始数独</a>
+</div>
+
+<!-- 页脚 -->
+<div class="footer">
+  <div class="footer-top">
+    <div class="brand-col">
+      <div class="brand-logo">数谜</div>
+      <div class="brand-tag">爱健康，多动脑 · 数谜出品</div>
+    </div>
+    <div class="footer-links">
+      <div class="footer-col">
+        <div class="ct">产品</div>
+        <a href="sudoku.html">数独</a>
+        <a href="#">排行榜</a>
+      </div>
+      <div class="footer-col">
+        <div class="ct">帮助</div>
+        <a href="tutorial.html">玩法教程</a>
+        <a href="#">常见问题</a>
+      </div>
+      <div class="footer-col">
+        <div class="ct">关于</div>
+        <a href="#">关于我们</a>
+        <a href="#">联系我们</a>
+      </div>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    <span>2026 数谜 ShuMi · 保留所有权利</span>
+    <span>隐私政策 · 服务条款</span>
+  </div>
+</div>
+
+</body>
+</html>
