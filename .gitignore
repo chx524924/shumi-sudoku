@@ -1,0 +1,13 @@
+# 项目元数据 / 本地缓存
+.workbuddy/
+node_modules/
+
+# 运行日志
+*.log
+
+# 运行时数据（排行榜状态，不入库；部署后由服务器在 DATA_DIR 自动生成）
+site/data/
+
+# 系统 / 编辑器
+.DS_Store
+Thumbs.db
