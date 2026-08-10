@@ -1,0 +1,16 @@
+# Render Blueprint —— 连接本仓库后，Render 会自动按此配置创建 Web 服务
+# 部署方式：Render 控制台 → New → Blueprint → 连接本 GitHub 仓库 → Apply
+services:
+  - type: web
+    name: shumi-sudoku
+    runtime: node
+    plan: free               # 免费额度：512MB RAM / 0.1 CPU / 750 小时每月
+    rootDir: site            # package.json 与 server.js 都在 site/ 下
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000        # Render 注入的实际端口（服务监听此端口）
