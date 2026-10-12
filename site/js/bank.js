@@ -1,0 +1,156 @@
+/*
+ * bank.js — 数谜 ShuMi 本地题库（零依赖，浏览器 + Node 双用）
+ *
+ * 题目以静态 JSON 存于 bank/<game>/<level>.json：
+ *  - 自由练习（5x5 / 10x10 / … / 25x25）：数组，随机抽一题。
+ *  - 每日 / 每周 / 每月：对象，键为日期标签（"2026-10-02" / "2026-W40" / "2026-8"），
+ *    值即该题。同一日期 -> 同一题，对所有玩家完全一致（数据来自同一份 JSON），
+ *    且不受题库增长影响（不再用 hash % 长度，避免扩容后旧日期错位）。
+ *
+ * 抽题：
+ *  - pickSync(game, level, mode, date)：date 模式按日期取固定题；自由练习随机抽。
+ *  - listPast(game, mode, n)：返回最近 n 期（每日30/每周15/每月6）已生成的题，
+ *    降序（最近在前），供「棋盘下方历史谜题选择列表」重玩。
+ *
+ * 加载：浏览器走 fetch（server.js 静态服务 bank/），Node 走 fs（构建脚本）。
+ * 页面启动 Bank.preload 预热；render 内同步 pickSync，未加载/未生成则退回实时生成，永不卡死。
+ */
+(function (global) {
+  'use strict';
+
+  var cache = {};   // "game/level" -> array | object
+  var loading = {}; // 防浏览器并发重复拉取
+
+  // 难度名 → 英文存储键（避免中文文件名/日期模式歧义；与 nonogram 的 daily/weekly/monthly 一致）
+  function modeOf(level) {
+    if (level === 'daily' || level === 'weekly' || level === 'monthly') return level;
+    if (level && level.indexOf('每日') >= 0) return 'daily';
+    if (level && level.indexOf('每周') >= 0) return 'weekly';
+    if (level && level.indexOf('每月') >= 0) return 'monthly';
+    return null;
+  }
+  function fileKey(level) {
+    var m = modeOf(level);
+    if (m) return m;                       // 每日/每周/每月 → daily/weekly/monthly
+    if (level === '简单') return 'easy';
+    if (level === '中等') return 'medium';
+    if (level === '困难') return 'hard';
+    return level;
+  }
+  function rel(game, level) { return 'bank/' + game + '/' + fileKey(level) + '.json'; }
+  function isDateMode(level) { return modeOf(level) != null; }
+
+  function readNode(game, level) {
+    try {
+      var fs = require('fs');
+      var p = rel(game, level);
+      if (!fs.existsSync(p)) return null;
+      return JSON.parse(fs.readFileSync(p, 'utf8'));
+    } catch (e) { return null; }
+  }
+
+  // 返回数据（Node 同步）/ null（浏览器异步加载中，稍后再取）
+  function load(game, level) {
+    var key = game + '/' + level;
+    if (cache[key] !== undefined) return cache[key];
+    if (typeof document !== 'undefined') {
+      if (loading[key]) return null;
+      loading[key] = true;
+      window.fetch(rel(game, level))
+        .then(function (r) { return r.ok ? r.json() : (isDateMode(level) ? {} : []); })
+        .catch(function () { return isDateMode(level) ? {} : []; })
+        .then(function (a) { cache[key] = a || (isDateMode(level) ? {} : []); loading[key] = false; });
+      return null;
+    }
+    var data = readNode(game, level);
+    cache[key] = data == null ? (isDateMode(level) ? {} : []) : data;
+    return cache[key];
+  }
+
+  // —— 日期标签 ——（注意：与 tools/build-bank.cjs 的 key 格式保持一致，day 不补零）
+  var WD = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+  function dayKey(d) { return d.getUTCFullYear() + '-' + (d.getUTCMonth() + 1) + '-' + d.getUTCDate(); }
+  function weekKey(d) {
+    var onejan = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+    var wk = Math.ceil((((d - onejan) / 86400000) + onejan.getUTCDay() + 1) / 7);
+    return d.getUTCFullYear() + '-W' + wk;
+  }
+  function monthKey(d) { return d.getUTCFullYear() + '-' + (d.getUTCMonth() + 1); }
+  function keyOf(level, d) { var m = modeOf(level) || 'daily'; return m === 'daily' ? dayKey(d) : m === 'weekly' ? weekKey(d) : monthKey(d); }
+
+  function dayLabel(d) { return dayKey(d) + ' ' + WD[d.getUTCDay()]; }
+  function weekLabel(d) { return d.getUTCFullYear() + ' 第' + weekKey(d).split('-W')[1] + '周'; }
+  function monthLabel(d) { return d.getUTCFullYear() + '年' + (d.getUTCMonth() + 1) + '月'; }
+  function labelOf(level, d) { var m = modeOf(level) || 'daily'; return m === 'daily' ? dayLabel(d) : m === 'weekly' ? weekLabel(d) : monthLabel(d); }
+
+  function addPeriod(mode, base, k) {
+    if (mode === 'daily') return new Date(base.getTime() + k * 86400000);
+    if (mode === 'weekly') return new Date(base.getTime() + k * 7 * 86400000);
+    return new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + k, base.getUTCDate()));
+  }
+
+  // 同步抽题：仅当该关已预加载完成才返回；否则 null（render 退回 generate）
+  function pickSync(game, level, mode, date) {
+    var data = cache[game + '/' + level];
+    if (data == null) return null;
+    if (isDateMode(level)) {
+      var d = date ? new Date(date) : new Date();
+      var tag = keyOf(level, d);
+      return (data && data[tag]) ? data[tag] : null;
+    }
+    if (Array.isArray(data) && data.length) return data[Math.floor(Math.random() * data.length)];
+    return null;
+  }
+
+  // 按确切日期键直接取题（重玩列表用，避免日期字符串重新解析的时区/补零歧义）
+  function getByKey(game, mode, key) {
+    var data = cache[game + '/' + mode];
+    if (data && typeof data === 'object' && data[key]) return data[key];
+    return null;
+  }
+
+  // 最近 n 期已生成的题（降序），用于历史重玩列表
+  function listPast(game, mode, n) {
+    var data = cache[game + '/' + mode];
+    if (!data || typeof data !== 'object') return [];
+    var out = [];
+    var now = new Date();
+    for (var i = 0; i < n; i++) {
+      var d = addPeriod(mode, now, -i);
+      var k = keyOf(mode, d);
+      if (data[k]) out.push({ key: k, label: labelOf(mode, d), puzzle: data[k] });
+    }
+    return out;
+  }
+
+  // 异步抽题：确保加载后再抽（兜底）
+  function pick(game, level, mode, date) {
+    return new Promise(function (resolve) {
+      var sync = pickSync(game, level, mode, date);
+      if (sync) return resolve(sync);
+      var arr = load(game, level);
+      if (arr) return resolve(pickSync(game, level, mode, date));
+      setTimeout(function () { resolve(pickSync(game, level, mode, date)); }, 60);
+    });
+  }
+
+  // 页面启动预热当前游戏的全部难度题库（fire-and-forget）
+  function preload(game, levels) {
+    (levels || []).forEach(function (lv) { load(game, lv); });
+  }
+
+  global.Bank = {
+    load: load,
+    pick: pick,
+    pickSync: pickSync,
+    getByKey: getByKey,
+    listPast: listPast,
+    preload: preload,
+    size: function (game, level) {
+      var a = cache[game + '/' + level];
+      if (!a) return 0;
+      return Array.isArray(a) ? a.length : Object.keys(a).length;
+    },
+    _cache: cache,
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

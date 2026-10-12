@@ -1,0 +1,192 @@
+/* ===== 数谜 ShuMi — 变形数独棋盘覆盖层渲染 =====
+ * 在 common.js 建好的 9×9 棋盘之上，叠加该玩法的可视化标记：
+ *  杀手笼虚线+和、V/X 标记、连续白点、外提示条、对角线/金字塔/窗口/锯齿/蜂巢区域着色。
+ * 用一块透明 SVG 覆盖 540×540 棋盘，按 60px/格定位。
+ */
+(function (global) {
+  'use strict';
+
+  const CELL = 60; // 540/9
+
+  function ensureOverlay(rule) {
+    let ov = global.__variantOv;
+    if (ov) { ov.remove(); global.__variantOv = null; }
+    const boardEl = document.getElementById('board');
+    if (!boardEl) return null;
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'variant-overlay');
+    svg.setAttribute('viewBox', '0 0 540 540');
+    svg.setAttribute('style', 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5');
+    // 放入 board 的父级 .board-wrap，定位到 board 上方
+    const wrap = boardEl.parentElement;
+    wrap.style.position = 'relative';
+    // 把 svg 绝对定位到 board 区域
+    svg.setAttribute('style', 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:5');
+    wrap.appendChild(svg);
+    global.__variantOv = svg;
+    return svg;
+  }
+
+  const NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    return e;
+  }
+  const rc = (i) => ({ r: Math.floor(i / 9), c: i % 9 });
+  const cx = (c) => c * CELL + CELL / 2;
+  const cy = (r) => r * CELL + CELL / 2;
+
+  function draw(rule, extras) {
+    const svg = ensureOverlay(rule);
+    if (!svg) return;
+    const t = rule.type;
+
+    // 1) 区域着色（对角线/金字塔/窗口/锯齿/蜂巢）
+    //    统一配色：窗口 / 金字塔 / 对角线 X 三者同色（浅蓝填充 #3E8BFF 17% + #4A7AD9 描边）
+    if (rule.regions && (t === 'diagonal' || t === 'pyramid' || t === 'pyramid-diag' || t === 'windoku' || t === 'window-diag' || t === 'jigsaw' || t === 'honeycomb')) {
+      const REGION_FILL = 'rgba(62,139,255,.17)', REGION_STROKE = '#4A7AD9';
+      if (t === 'diagonal' || t === 'pyramid-diag' || t === 'window-diag' || t === 'honeycomb') {
+        // 高亮两条对角线：逐格着色 + 沿对角线真实周长描边（形成清晰的 X）
+        for (let d = 0; d < 2; d++) {
+          const cells = [];
+          for (let i = 0; i < 9; i++) cells.push(d === 0 ? i * 9 + i : i * 9 + (8 - i));
+          for (const i of cells) shade(svg, i, REGION_FILL);
+          const outline = cageOutlinePath(cells, 0);
+          if (outline) svg.appendChild(el('path', { d: outline, fill: 'none', stroke: REGION_STROKE, 'stroke-width': 2, 'stroke-linejoin': 'round' }));
+        }
+      }
+      if (t === 'windoku' || t === 'window-diag') {
+        // 高亮4窗口
+        const spans = [[1,2,3,1,2,3],[1,2,3,5,6,7],[5,6,7,1,2,3],[5,6,7,5,6,7]];
+        for (const [r1,r2,r3,c1,c2,c3] of spans) {
+          svg.appendChild(el('rect', { x: c1*CELL, y: r1*CELL, width: 3*CELL, height: 3*CELL, fill: REGION_FILL, stroke: REGION_STROKE, 'stroke-width': 2, rx: 6 }));
+        }
+      }
+      if (t === 'pyramid' || t === 'pyramid-diag') {
+        // 金字塔区域：逐格着色 + 沿区域真实周长描边（三角/菱形轮廓都准确）
+        for (const reg of rule.regions.slice(0, 4)) {
+          for (const i of reg) shade(svg, i, REGION_FILL);
+          const outline = cageOutlinePath(reg, 0);
+          if (outline) svg.appendChild(el('path', { d: outline, fill: 'none', stroke: REGION_STROKE, 'stroke-width': 2, 'stroke-linejoin': 'round' }));
+        }
+      }
+      if (t === 'jigsaw') {
+        // 锯齿宫：格子底色由 common.js 上实色，此处沿每个区域真实周长画深色粗描边，让相邻区域的边界一目了然
+        for (const reg of rule.regions) {
+          const outline = cageOutlinePath(reg, 0);
+          if (outline) svg.appendChild(el('path', { d: outline, fill: 'none', stroke: '#2F3B52', 'stroke-width': 3, 'stroke-linejoin': 'round' }));
+        }
+      }
+    }
+
+    // 2) VX 标记
+    if (extras.marks && (t === 'vx' || t === 'consecutive')) {
+      for (const m of extras.marks) {
+        const A = rc(m.a), B = rc(m.b);
+        const x = (A.c + B.c) / 2 * CELL + CELL / 2;
+        const y = (A.r + B.r) / 2 * CELL + CELL / 2;
+        if (m.type === 'con') {
+          svg.appendChild(el('circle', { cx: x, cy: y, r: 4.5, fill: '#0E9F6E', stroke: '#fff', 'stroke-width': 1.2 }));
+        } else {
+          const t = el('text', { x: x, y: y + 7, 'font-family': 'Noto Sans SC,sans-serif', 'font-size': 18, 'font-weight': 700, fill: m.type === 'V' ? '#0E9F6E' : '#2563EB', 'text-anchor': 'middle' });
+          t.textContent = m.type; svg.appendChild(t);
+        }
+      }
+    }
+
+    // 3) 杀手笼 —— 沿笼实际周长描边并向内缩 5px（不压格子边框），白底上用深灰虚线
+    if (extras.cageSums) {
+      for (const cage of extras.cageSums) {
+        const d = cageOutlinePath(cage.cells, 5);
+        if (d) {
+          svg.appendChild(el('path', {
+            d: d, fill: 'none', stroke: '#4B5563', 'stroke-width': 2,
+            'stroke-linejoin': 'round', 'stroke-dasharray': '7 5'
+          }));
+        }
+        // 和标在笼内"最上且最左"的格子的左上角（随内缩偏移）
+        const cells = cage.cells.map(rc);
+        let tl = cells[0];
+        cells.forEach(p => { if (p.r < tl.r || (p.r === tl.r && p.c < tl.c)) tl = p; });
+        const sx = tl.c * CELL + 4, sy = tl.r * CELL + 15;
+        // 先画一块白底小圆角方块，遮住穿过此角的虚线（重叠处只显示数字，不显示虚线）
+        svg.appendChild(el('rect', {
+          x: sx - 2, y: sy - 12, width: 22, height: 16, rx: 3, fill: '#FFFFFF', opacity: 0.95
+        }));
+        const sumText = el('text', {
+          x: sx, y: sy,
+          'font-family': 'monospace', 'font-size': 12, 'font-weight': 700, fill: '#C2410C'
+        });
+        sumText.textContent = cage.sum;
+        svg.appendChild(sumText);
+      }
+    }
+
+    // 4) 外提示
+    if (extras.outside && t === 'outside') {
+      // 提示已渲染在 label 区域（见 common.js 的 buildLabels）；这里不需要额外 SVG
+    }
+  }
+
+  function shade(svg, i, color) {
+    const { r, c } = rc(i);
+    svg.appendChild(el('rect', { x: c * CELL, y: r * CELL, width: CELL, height: CELL, fill: color, 'stroke-width': 0 }));
+  }
+
+  /* 沿笼实际周长生成 SVG 路径，可指定内缩像素 inset（避免虚线框压在格子边框上）。
+     做法：先按未内缩的边界段链成闭环，再把每段向笼内侧平移 inset，
+     相邻段若垂直则在交点处相接，共线则直接延续。
+     关键：必须做越界判断，否则 c-1=-1 会算成上一行最后一格(r*9-1)，
+     导致"上排末格与下行首格"被误判为相邻而画出虚假连接边。 */
+  function cageOutlinePath(cellIdxs, inset) {
+    inset = inset || 0;
+    const m = inset / CELL; // 单位坐标下的内缩量
+    const inCage = new Set(cellIdxs);
+    const has = (r, c) => (r < 0 || r >= 9 || c < 0 || c >= 9) ? false : inCage.has(r * 9 + c);
+    // 每段携带：h=是否水平边，f=固定坐标，inward=内缩方向(+1/-1)
+    const segs = [];
+    for (const i of cellIdxs) {
+      const r = Math.floor(i / 9), c = i % 9;
+      if (!has(r - 1, c)) segs.push({ x1: c + 1, y1: r, x2: c, y2: r, h: true, f: r, inward: +1 });
+      if (!has(r, c - 1)) segs.push({ x1: c, y1: r, x2: c, y2: r + 1, h: false, f: c, inward: +1 });
+      if (!has(r + 1, c)) segs.push({ x1: c, y1: r + 1, x2: c + 1, y2: r + 1, h: true, f: r + 1, inward: -1 });
+      if (!has(r, c + 1)) segs.push({ x1: c + 1, y1: r + 1, x2: c + 1, y2: r, h: false, f: c + 1, inward: -1 });
+    }
+    if (!segs.length) return '';
+    const key = (x, y) => x + ',' + y;
+    const out = new Map();
+    segs.forEach((s, idx) => { const k = key(s.x1, s.y1); if (!out.has(k)) out.set(k, []); out.get(k).push(idx); });
+    const used = new Array(segs.length).fill(false);
+    let d = '';
+    for (let start = 0; start < segs.length; start++) {
+      if (used[start]) continue;
+      let cur = start; const loop = []; let guard = 0;
+      while (cur !== -1 && !used[cur] && guard++ < segs.length * 2) {
+        used[cur] = true; loop.push(segs[cur]);
+        const cands = (out.get(key(segs[cur].x2, segs[cur].y2)) || []).filter(x => !used[x]);
+        cur = cands.length ? cands[0] : -1;
+      }
+      if (loop.length >= 3) {
+        const pts = [];
+        for (let k = 0; k < loop.length; k++) {
+          const A = loop[k], B = loop[(k + 1) % loop.length];
+          const fa = A.f + A.inward * m, fb = B.f + B.inward * m;
+          if (A.h !== B.h) {
+            // 垂直相接：交点 = (水平段的固定 y, 垂直段的固定 x)
+            pts.push(A.h ? { x: fb, y: fa } : { x: fa, y: fb });
+          } else {
+            // 共线延续：取下一段的起点参数
+            pts.push(A.h ? { x: B.x1, y: fa } : { x: fa, y: B.y1 });
+          }
+        }
+        d += 'M' + pts[0].x * CELL + ' ' + pts[0].y * CELL;
+        for (let k = 1; k < pts.length; k++) d += 'L' + pts[k].x * CELL + ' ' + pts[k].y * CELL;
+        d += 'Z';
+      }
+    }
+    return d;
+  }
+
+  global.VariantsRender = { draw, ensureOverlay, cageOutlinePath };
+})(typeof window !== 'undefined' ? window : globalThis);

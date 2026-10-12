@@ -22,9 +22,9 @@
   /* 棋盘专用 */
   --cell-bg:       #151B26;
   --cell-bg-given: #111820;
-  --grid-inner:     #2A3546;
-  --grid-box:       #4A5A72;
-  --grid-box-glow:  rgba(74,90,114,.45);
+  --grid-inner:     #3A4A63;
+  --grid-box:       #6E81A0;
+  --grid-box-glow:  rgba(110,129,160,.45);
   --cell-selected:  rgba(62,139,255,.22);
   --cell-same:      rgba(62,139,255,.12);
   --cell-peer:      rgba(62,139,255,.06);
@@ -81,32 +81,27 @@ img,svg{display:block}
 .home-hero{
   display:flex;flex-direction:column;gap:20px;
 }
-.home-hero .eyebrow{
-  display:inline-flex;align-items:center;padding:8px 14px;border-radius:999px;
-  background:var(--accent-deep);border:1px solid #2A4A7A;color:#7DB4FF;font-size:13px;font-weight:500;
+/* 首页大标题药丸（燃烧吧！大脑！ / 数谜大集合 同款边框视觉） */
+.pill-title{
+  display:flex;align-items:center;padding:10px 22px;border-radius:999px;
+  background:var(--accent-deep);border:1px solid #2A4A7A;color:#7DB4FF;
+  font-size:28px;font-weight:700;letter-spacing:1px;line-height:1.35;
 }
-.home-hero h1{font-size:42px;font-weight:700;line-height:1.25;letter-spacing:-.5px}
 .home-hero p.sub{font-size:16px;color:var(--text-2);max-width:600px;line-height:1.7}
 
-/* 游戏库网格 — 更大更突出 */
-.game-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:20px}
+/* 游戏库网格 — 紧凑小卡，一行 4 个 */
+.game-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;grid-auto-rows:1fr}
 .game-card{
-  background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:24px;
-  display:flex;flex-direction:column;gap:16px;transition:transform .15s,border-color .2s,box-shadow .2s;
-  cursor:pointer;
+  background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 12px 14px;
+  display:flex;flex-direction:column;gap:8px;transition:transform .15s,border-color .2s,box-shadow .2s;
+  cursor:pointer;height:100%;
 }
 .game-card:hover{transform:translateY(-4px);border-color:#33405a;box-shadow:0 12px 36px -8px rgba(0,0,0,.45)}
 .game-card.disabled{opacity:.5;cursor:not-allowed;pointer-events:none}
-.thumb{height:160px;border-radius:14px;background:var(--surface-2);overflow:hidden;display:flex;align-items:center;justify-content:center}
+.thumb{height:110px;border-radius:10px;background:var(--surface-2);overflow:hidden;display:flex;align-items:center;justify-content:center}
 .thumb svg{width:100%;height:100%}
-.game-card h3{font-size:20px;font-weight:700}
-.game-card .meta{font-size:13px;color:var(--text-2)}
-.play-btn{
-  margin-top:auto;width:100%;padding:12px 0;border-radius:11px;background:var(--accent);
-  color:#fff;font-size:14px;font-weight:600;text-align:center;transition:background .2s;
-}
-.game-card:hover .play-btn{background:#5a9bff}
-.play-btn.soon{background:var(--surface-3);color:var(--text-3)}
+.game-card h3{font-size:15px;font-weight:700;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.game-card .meta{font-size:12px;color:var(--text-2);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* ===== 右侧消息栏 ===== */
 .sidebar-panel{
@@ -130,11 +125,7 @@ img,svg{display:block}
   background:var(--surface-2);transition:background .12s;
 }
 .feed-item:hover{background:var(--surface-3)}
-.feed-avatar{
-  width:36px;height:36px;border-radius:10px;background:var(--accent-deep);
-  display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;
-  color:var(--accent);flex-shrink:0;
-}
+.feed-mark{display:inline-block;color:var(--accent);font-size:13px;font-weight:700;margin-right:6px;transform:translateY(1px)}
 .feed-body{display:flex;flex-direction:column;gap:2px;min-width:0}
 .feed-line{font-size:13px;color:var(--text);line-height:1.5}
 .feed-line strong{font-weight:600}
@@ -178,15 +169,6 @@ img,svg{display:block}
 .tile-half .t-desc{font-size:15px;color:var(--text-2);line-height:1.6}
 .icon-box{color:var(--accent)}
 
-/* 排行榜 */
-.lb-card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:24px;display:flex;flex-direction:column;gap:8px}
-.lb-row{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-radius:12px;background:var(--surface-2)}
-.lb-row.top{background:var(--accent-deep)}
-.lb-row .name{font-size:16px;font-weight:600}
-.lb-row .time{font-size:14px;color:var(--text-2)}
-.lb-row .score{font-size:15px;font-weight:700}
-.lb-row.top .score{color:var(--accent)}
-
 /* 行动召唤 */
 .final{padding:80px 120px;display:flex;justify-content:center}
 .final-card{
@@ -199,7 +181,7 @@ img,svg{display:block}
 
 /* 页脚 */
 .footer{padding:56px 120px 40px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:32px}
-.footer-top{display:flex;justify-content:space-between;gap:48px}
+.footer-top{display:flex;justify-content:center;gap:96px}
 .footer .brand-logo{font-size:22px;font-weight:700}
 .footer .brand-tag{font-size:14px;color:var(--text-3);margin-top:10px}
 .footer-links{display:flex;gap:64px}
@@ -207,7 +189,7 @@ img,svg{display:block}
 .footer-col .ct{font-size:14px;font-weight:700;color:var(--text-2)}
 .footer-col a{font-size:14px;color:var(--text-3)}
 .footer-col a:hover{color:var(--text)}
-.footer-bottom{display:flex;justify-content:space-between;font-size:13px;color:var(--text-3)}
+.footer-bottom{display:flex;justify-content:center;font-size:13px;color:var(--text-3)}
 
 /* ===== 数独游戏页 ===== */
 .game-top{height:72px;display:flex;align-items:center;justify-content:space-between;padding:0 120px;border-bottom:1px solid var(--line)}
@@ -225,30 +207,28 @@ img,svg{display:block}
   font-size:13px;font-weight:700;color:var(--text-3);letter-spacing:1px;
   padding-left:4px;
 }
-.lobby-pills{display:flex;gap:10px;flex-wrap:wrap}
+/* 选择难度风格严格对齐数织游戏页的 .pill / .pill-challenge */
+.lobby-pills{display:flex;gap:8px;flex-wrap:wrap}
 .lobby-pill{
-  padding:10px 20px;border-radius:999px;background:var(--surface-3);
-  border:1.5px solid transparent;font-size:14px;color:var(--text-2);
-  transition:all .15s;cursor:pointer;font-family:inherit;
+  padding:6px 14px;border-radius:999px;background:var(--surface-3);
+  border:none;font-size:13px;color:var(--text-2);
+  transition:background .2s,color .2s;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;gap:4px;
 }
-.lobby-pill:hover{background:#243049;border-color:var(--line)}
-.lobby-pill.active{
-  background:var(--accent-deep);border-color:var(--accent);
-  color:var(--accent);font-weight:600;
-}
+.lobby-pill:hover{background:#243049;color:var(--text)}
+.lobby-pill.active{background:var(--accent);color:#fff;font-weight:600}
 
 .lobby-challenge-grid{
   display:grid;grid-template-columns:repeat(3,1fr);gap:12px;
 }
 .lobby-chal{
-  padding:16px 18px;border-radius:14px;background:linear-gradient(135deg,#161c28,#131822);
-  border:1.5px solid #33405a;text-align:left;
-  transition:all .15s;cursor:pointer;font-family:inherit;display:flex;flex-direction:column;gap:6px;
+  padding:7px 16px;border-radius:10px;background:linear-gradient(135deg,#1a1f2e,#131822);
+  border:1px solid #33405a;text-align:left;
+  transition:all .15s;cursor:pointer;font-family:inherit;display:flex;flex-direction:column;align-items:flex-start;gap:2px;
 }
-.lobby-chal:hover{border-color:var(--accent);background:linear-gradient(135deg,#1a2234,#161c28)}
+.lobby-chal:hover{border-color:var(--accent);background:linear-gradient(135deg,#1e2538,#161c28)}
 .lobby-chal.active{
   border-color:var(--accent);background:linear-gradient(135deg,#16233F,#13233F);
-  box-shadow:0 0 20px rgba(62,139,255,.12);
+  box-shadow:0 0 16px rgba(62,139,255,.15);
 }
 .lc-top{display:flex;align-items:center;gap:8px}
 .lc-icon{font-size:18px}
@@ -333,22 +313,36 @@ img,svg{display:block}
 
 /* ===== 棋盘 — 重写：清晰格线+宫格区分 ===== */
 .board-wrap{
+  --b:min(540px, calc(100vw - 32px));
   display:inline-grid;
-  grid-template-columns:24px 540px;
-  grid-template-rows:24px 540px;
+  grid-template-columns:24px var(--b);
+  grid-template-rows:24px var(--b);
+  position:relative;
 }
+
+/* 通关结果直接覆盖在棋盘上（不再弹窗） */
+.variant-win{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(5,7,12,.8);backdrop-filter:blur(4px);z-index:8;padding:20px}
+.variant-win .vw-card{width:360px;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:32px;display:flex;flex-direction:column;gap:16px;align-items:center;text-align:center;box-shadow:0 24px 64px -12px rgba(0,0,0,.55)}
+.variant-win .vw-title{font-size:28px;font-weight:700;color:var(--success)}
+.variant-win .vw-sub{font-size:14px;color:var(--text-2);margin:0}
+.variant-win .vw-stats{display:flex;gap:10px;width:100%}
+.variant-win .vw-s{flex:1;background:var(--surface-2);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:4px}
+.variant-win .vw-s .l{font-size:12px;color:var(--text-3)}
+.variant-win .vw-s .v{font-size:20px;font-weight:700;font-family:var(--mono)}
+.variant-win .vw-actions{display:flex;gap:12px;width:100%}
+.variant-win .vw-actions .btn{flex:1}
 .board-corner{grid-column:1;grid-row:1}
 .col-labels{grid-column:2;grid-row:1;display:grid;grid-template-columns:repeat(9,1fr)}
 .row-labels{grid-column:1;grid-row:2;display:grid;grid-template-rows:repeat(9,1fr)}
 .col-labels span,.row-labels span{
   display:flex;align-items:center;justify-content:center;
-  font-family:var(--mono);font-size:14px;font-weight:700;color:var(--text-2);
+  font-family:var(--mono);font-size:15px;font-weight:700;color:#C2CEDF;
 }
 .col-labels span.box-end,.row-labels span.box-end{color:var(--accent)}
 .sudoku-board{
   grid-column:2;grid-row:2;
   box-sizing:border-box;
-  width:540px;height:540px;
+  width:540px;max-width:100%;aspect-ratio:1/1;height:auto;
   background:var(--cell-bg);border-radius:16px;
   /* 外边框用宫格线色，加粗 */
   border:3px solid var(--grid-box);
@@ -378,8 +372,8 @@ img,svg{display:block}
 .cell:nth-last-child(-n+9){border-bottom:none}
 /* 给定数格子稍深背景 */
 .cell.given{background:var(--cell-bg-given);color:var(--text);font-weight:700}
-.cell.user{color:var(--accent)}
-.cell.hint{color:var(--success)}
+.cell.user{color:#8AB2FF}
+.cell.hint{color:#4BE3A9}
 .cell.peer{background:var(--cell-peer)}
 .cell.same{background:var(--cell-same)}
 .cell.selected{background:var(--cell-selected)}
@@ -625,3 +619,306 @@ kbd{
 .mode-toggle .tg-label{letter-spacing:.5px}
 .mode-hint{font-size:11.5px;color:var(--text-3)}
 .mode-hint kbd{font-family:var(--mono);background:var(--surface-3);border:1px solid var(--line-2);border-bottom-width:2px;border-radius:5px;padding:1px 5px;font-size:11px}
+
+/* ===== 首页 A/B/C/D 分区布局 ===== */
+.home-ab{display:flex;gap:28px;padding:32px 0 60px 0;align-items:flex-start}
+.zone-a{width:180px;flex-shrink:0;display:flex;flex-direction:column;gap:18px}
+.zone-b{flex:1;min-width:0;display:flex;flex-direction:column;gap:20px}
+/* B 区顶部广告窄条：常见尺寸 970×90 / 728×90（高 90px），移动端 320×50（高 50–64px） */
+.ad-strip{
+  min-height:90px;border-radius:14px;border:1px dashed var(--line);
+  background:repeating-linear-gradient(45deg,#0f141d,#0f141d 10px,#121826 10px,#121826 20px);
+  display:flex;align-items:center;justify-content:center;color:var(--text-3);font-size:13px;letter-spacing:1px;
+}
+.zone-bd{display:flex;gap:24px;align-items:flex-start}
+.zone-c{flex:1;min-width:0;display:flex;flex-direction:column;gap:28px}
+.zone-d{width:320px;flex-shrink:0;display:flex;flex-direction:column;gap:16px}
+.slot-building{border:1px dashed var(--line);border-radius:14px;padding:18px;text-align:center;color:var(--text-3);font-size:14px;background:var(--surface)}
+.ad-box{min-height:250px;border:1px dashed var(--line);border-radius:14px;display:flex;align-items:center;justify-content:center;color:var(--text-3);font-size:12px}
+
+/* 用户信息卡 + 大脑等级 */
+.user-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px}
+.uc-guest,.uc-logged{display:flex;align-items:center;gap:14px}
+.uc-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.uc-top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.uc-name{font-size:18px;font-weight:700;color:var(--text)}
+.uc-lv{font-size:13px;color:var(--accent);font-weight:600}
+.uc-xpbar{height:8px;border-radius:4px;background:var(--surface-3);overflow:hidden}
+.uc-xpbar span{display:block;height:100%;background:var(--accent);border-radius:4px;transition:width .4s}
+.uc-xp{font-size:11px;color:var(--text-3);font-family:var(--mono)}
+.uc-login{margin-left:auto;background:var(--accent);color:#fff;padding:10px 18px;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
+.uc-login:hover{background:#5a9bff}
+.uc-brain{width:84px;height:70px;flex-shrink:0}
+.brain-shape{fill:#D7DEF0;stroke:#3E8BFF;stroke-width:2}
+.brain-num{fill:#0B1220;font-family:var(--mono);font-size:30px;font-weight:700}
+
+/* 解谜琅琊榜 · 首页入口 */
+.ly-home-entry{display:block;text-decoration:none;transition:border-color .2s}
+.ly-home-entry:hover{border-color:#3E8BFF}
+.ly-home-desc{font-size:12.5px;color:var(--text-2);line-height:1.7;margin-top:8px}
+
+/* A 区收窄（180px）：用户卡改为上下堆叠，大脑居中展示 */
+.zone-a .uc-guest,.zone-a .uc-logged{flex-direction:column;align-items:stretch;text-align:center}
+.zone-a .uc-brain{width:110px;height:96px;margin:0 auto}
+.zone-a .uc-top{justify-content:center}
+.zone-a .uc-login{margin-left:0;width:100%}
+.zone-a .sidebar-panel{padding:14px}
+
+/* 响应式：窄屏堆叠 */
+@media(max-width:1100px){
+  .home-ab{flex-direction:column;padding:24px 32px 48px}
+  .zone-a,.zone-b,.zone-d{width:100%}
+  .zone-bd{flex-direction:column}
+  .game-grid{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:640px){
+  .game-grid{grid-template-columns:1fr}
+  .ad-strip{min-height:64px}
+}
+
+/* ============================================================
+   游戏页统一布局（三栏：左 A · 中 C · 右 D，贴边；B区已取消）
+   A区(左,贴左)：品牌·账号(极简)·玩法·难度 | C区(中,主棋盘)：顶部广告条+棋盘 | D区(右,贴右)：今日榜单+广告
+   控制器 DOM 由 game-shell.js 重组
+   ============================================================ */
+.game-ab{display:flex;gap:24px;padding:24px 0 60px 0;align-items:flex-start}
+.game-ab .zone-a{width:213px;flex-shrink:0;display:flex;flex-direction:column;gap:14px}
+.game-ab .zone-c{flex:1;min-width:0;display:flex;flex-direction:column;gap:20px}
+.game-ab .zone-d{width:200px;flex-shrink:0;display:flex;flex-direction:column;gap:14px}
+.game-ab .ad-strip{min-height:90px;border:1px dashed var(--line);border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--text-3);font-size:12px;background:repeating-linear-gradient(45deg,transparent,transparent 10px,rgba(255,255,255,.02) 10px,rgba(255,255,255,.02) 20px);flex-shrink:0}
+.game-ab .ad-box{min-height:250px;border:1px dashed var(--line);border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--text-3);font-size:12px;background:repeating-linear-gradient(45deg,transparent,transparent 10px,rgba(255,255,255,.02) 10px,rgba(255,255,255,.02) 20px)}
+
+/* A区（213px 窄栏）：整体字号缩小 */
+.game-ab .gb-brand{font-size:15px}
+.game-ab .gb-brand .logo-mark{width:26px;height:26px;border-radius:7px;font-size:14px}
+.game-ab .gb-back{font-size:11px}
+.game-ab .user-card{padding:12px;border-radius:12px}
+.game-ab .uc-name{font-size:14px}
+.game-ab .uc-lv{font-size:11.5px}
+.game-ab .uc-xp{font-size:10px}
+.game-ab .uc-login{padding:8px 12px;font-size:12px;border-radius:8px}
+.game-ab .game-rules{padding:11px 12px;border-radius:10px}
+.game-ab .game-rules .gr-title{font-size:12px;margin:0 0 5px}
+.game-ab .game-rules .gr-body{font-size:11.5px;line-height:1.6}
+.game-ab .diff-panel{padding:11px 12px;border-radius:10px;gap:8px}
+.game-ab .diff-panel .dp-head{font-size:11.5px}
+.game-ab .lobby-pills .lobby-pill{font-size:12.5px;padding:9px 12px}
+.game-ab .pills .pill{font-size:12.5px;padding:9px}
+.game-ab .lobby-chal{padding:10px 12px}
+.game-ab .lc-icon{font-size:15px}
+.game-ab .lc-name{font-size:13px}
+.game-ab .lc-desc{font-size:10px}
+.game-ab .lc-badge{font-size:9px}
+
+/* A区：品牌 + 返回 */
+.gb-brand{display:flex;align-items:center;gap:8px;text-decoration:none;color:var(--text);font-weight:700;font-size:16px}
+.gb-brand .logo-mark{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:var(--accent);color:#fff;font-weight:700;font-size:15px}
+.gb-back{margin-left:6px;font-size:11px;font-weight:500;color:var(--accent)}
+.gb-share{margin-left:6px;background:none;border:1px solid var(--line);color:var(--text-2);border-radius:8px;padding:4px 10px;font-size:12px;cursor:pointer}
+
+/* A区：玩法规则卡 */
+.game-rules{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.game-rules .gr-title{font-size:14px;font-weight:700;margin:0 0 6px}
+.game-rules .gr-body{font-size:13px;color:var(--text-2);line-height:1.7;margin:0}
+
+/* A区：难度选择区（一行一个，越往下越难；点击即开局） */
+.diff-panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.diff-panel .dp-head{font-size:13px;font-weight:700;color:var(--text-2)}
+.game-ab .lobby-pills,.game-ab .lobby-challenge-grid,.game-ab .pills{display:flex;flex-direction:column;gap:8px}
+.game-ab .lobby-pills .lobby-pill,
+.game-ab .lobby-challenge-grid .lobby-chal{width:100%;text-align:left;justify-content:space-between}
+.game-ab .pills .pill{width:100%;text-align:center;font-size:14px;padding:10px}
+
+/* lobby 在 C区 内的去重：标题/简介/登录提示已在 A区 呈现 */
+.game-mode #lobby-title,.game-mode .lobby-sub,.game-mode #lobby-profile{display:none}
+.game-ab #lobby{max-width:100%}
+/* 数独家族 lobby 默认 max-width 720 居中，C区 内改为满宽左对齐 */
+.game-ab .lobby-state{max-width:100%;margin:0}
+
+/* 底部 数谜大集合 */
+.games-bottom{border-top:1px solid var(--line);padding:28px 0 60px}
+.game-card.is-current{outline:2px solid var(--accent);box-shadow:0 0 0 3px rgba(62,139,255,.18)}
+
+/* 游戏页响应式：窄屏竖向堆叠（同首页） */
+@media(max-width:1100px){
+  .game-ab{flex-direction:column}
+  .game-ab .zone-a,.game-ab .zone-d{width:100%}
+}
+
+/* ===== 游戏页：D区 今日榜单（小字号） + 隐藏 C区 冗余信息 ===== */
+.game-ab .zone-d .rank-d{
+  border:1px solid var(--line);border-radius:12px;
+  background:var(--surface);padding:10px 12px;
+}
+.game-ab .zone-d .rank-d .sp-header,
+.game-ab .zone-d .rank-d .rank-card{background:transparent;border:none;padding:0;margin:0}
+.game-ab .zone-d .rank-d .rank-list{max-height:340px;overflow:auto}
+.game-ab .zone-d .c-title{font-size:11px}
+.game-ab .zone-d .rank-tab{font-size:11.5px;padding:6px 0}
+.game-ab .zone-d .rank-entry,.game-ab .zone-d .rank-row{font-size:11.5px;padding:6px 8px}
+.game-ab .zone-d .rank-name,.game-ab .zone-d .rn{font-size:11.5px}
+.game-ab .zone-d .rank-detail,.game-ab .zone-d .rank-hint,.game-ab .zone-d .rank-empty{font-size:10.5px}
+.game-ab .zone-d .rank-score,.game-ab .zone-d .rs{font-size:11.5px}
+.game-ab .zone-d .rk{font-size:11px}
+.game-ab .zone-d .rank-pos{width:20px;height:20px;font-size:10.5px}
+
+/* 隐藏 C区 内的用户信息 / 欢迎行 / 退出本局栏 / 大厅自带榜单（A区已呈现账号与难度） */
+.game-mode .stats-card{display:none}
+.game-mode .account-line{display:none}
+.game-mode .gamebar{display:none}
+/* 计时条（数织等逻辑谜题页）：棋盘顶部显示 ⏱ 用时（选难度开局即计时） */
+.game-mode .board-wrap .gamebar{display:flex}
+.game-mode .lobby-rank{display:none}
+
+/* ============================================================
+   A区「选择难度」统一：所有数谜（数织/数独/变形数独）严格一致
+   数织为基准样式：.pills > .pill —— 竖排、全宽、居中、圆角药丸
+   （不改动各页原有 class，避免破坏事件绑定；仅在 A 区视觉统一）
+   ============================================================ */
+.game-ab .dp-pills .pills,
+.game-ab .dp-pills .lobby-pills,
+.game-ab .dp-challenge .lobby-challenge-grid{
+  display:flex !important;flex-direction:column;gap:8px;
+}
+.game-ab .dp-pills .pill,
+.game-ab .dp-pills .lobby-pill,
+.game-ab .dp-challenge .lobby-chal{
+  width:100%;display:flex;flex-direction:row;align-items:center;justify-content:center;
+  text-align:center;gap:4px;padding:10px;border-radius:999px;
+  background:var(--surface-3);border:none;
+  font-size:14px;font-weight:400;color:var(--text-2);
+  transition:background .2s,color .2s;
+}
+.game-ab .dp-pills .pill:hover,
+.game-ab .dp-pills .lobby-pill:hover,
+.game-ab .dp-challenge .lobby-chal:hover{background:#243049;color:var(--text)}
+.game-ab .dp-pills .pill.active,
+.game-ab .dp-pills .lobby-pill.active,
+.game-ab .dp-challenge .lobby-chal.active{background:var(--accent);color:#fff;font-weight:600;box-shadow:none}
+/* 挑战药丸只保留名称（隐藏图标外的说明与角标），与数织一致 */
+.game-ab .dp-challenge .lc-icon,
+.game-ab .dp-challenge .lc-desc,
+.game-ab .dp-challenge .lc-badge{display:none}
+.game-ab .dp-challenge .lc-top{gap:0}
+.game-ab .dp-challenge .lc-name{font-size:14px;font-weight:400;color:inherit}
+.game-ab .dp-challenge .lobby-chal.active .lc-name{color:#fff;font-weight:600}
+
+/* ============================================================
+   数独页精简（按需求）：
+   ① 移除棋盘左/上行列序号 —— 同时把序号列/行宽高归零，
+      使 .board-wrap 恰为 540px，与变体覆盖层 viewBox(0 0 540 540) 1:1 对齐
+      （修复杀手笼虚线框/锯齿区域与格子错位）
+   ② 移除棋盘下方 1-9 数字键盘
+   ③ 移除右侧「进度」卡片
+   ④ 移除手动「笔记模式」开关卡（已改为自动笔记）
+   ============================================================ */
+.game-mode .board-wrap:has(.sudoku-board){grid-template-columns:0 var(--b);grid-template-rows:0 var(--b)}
+.game-mode .row-labels,
+.game-mode .col-labels,
+.game-mode .board-corner,
+.game-mode .num-pad,
+.game-mode .progress-card{display:none!important}
+
+/* 外提示数独：四周标签区显示外提示线索（上/下/左/右一圈），其余数独仍隐藏序号 */
+body.variant-outside .game-mode .board-wrap{max-width:calc(540px + 104px);--b:min(540px,calc(100vw - 104px - 32px))}
+body.variant-outside .game-mode .board-wrap:has(.sudoku-board){grid-template-columns:52px var(--b) 52px;grid-template-rows:30px var(--b) 30px}
+body.variant-outside .game-mode .board-corner,
+body.variant-outside .game-mode .col-labels,
+body.variant-outside .game-mode .row-labels,
+body.variant-outside .game-mode .bottom-labels,
+body.variant-outside .game-mode .right-labels,
+body.variant-outside .game-mode .corner-tr,
+body.variant-outside .game-mode .corner-bl,
+body.variant-outside .game-mode .corner-br{display:grid!important}
+/* 3×3 放置：上排(角,上,角) / 中排(左,盘,右) / 下排(角,下,角) */
+body.variant-outside .game-mode .col-labels{grid-column:2;grid-row:1;grid-template-columns:repeat(9,1fr)}
+body.variant-outside .game-mode .corner-tr{grid-column:3;grid-row:1}
+body.variant-outside .game-mode .row-labels{grid-column:1;grid-row:2;grid-template-rows:repeat(9,1fr)}
+body.variant-outside .game-mode .sudoku-board{grid-column:2;grid-row:2}
+body.variant-outside .game-mode .right-labels{grid-column:3;grid-row:2;grid-template-rows:repeat(9,1fr)}
+body.variant-outside .game-mode .corner-bl{grid-column:1;grid-row:3}
+body.variant-outside .game-mode .bottom-labels{grid-column:2;grid-row:3;grid-template-columns:repeat(9,1fr)}
+body.variant-outside .game-mode .corner-br{grid-column:3;grid-row:3}
+body.variant-outside .game-mode .col-labels span,
+body.variant-outside .game-mode .row-labels span,
+body.variant-outside .game-mode .bottom-labels span,
+body.variant-outside .game-mode .right-labels span{font-size:9.5px;color:#FBBF24;font-weight:600;padding:0 2px;white-space:nowrap;font-family:var(--mono);align-items:center;justify-content:center}
+
+/* ===== 统一通关祝贺条（数独/数谜通用，显示在棋盘正上方）===== */
+.wb-bar{
+  position:absolute;left:50%;transform:translateX(-50%);
+  bottom:calc(100% + 12px);z-index:30;
+  display:flex;align-items:center;gap:16px;white-space:nowrap;
+  padding:12px 20px;border-radius:14px;
+  background:linear-gradient(135deg,#123a24,#0e2b19);
+  border:1px solid #2f7d4f;
+  box-shadow:0 12px 34px -8px rgba(0,0,0,.55);
+  animation:wb-in .25s ease-out;
+}
+@keyframes wb-in{from{opacity:0;transform:translateX(-50%) translateY(8px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
+.wb-msg{font-size:15px;font-weight:600;color:#DFF7E6}
+.wb-msg b{font-family:var(--mono);font-size:17px;color:#7CF3A6}
+.wb-actions{display:flex;gap:10px}
+.wb-actions .btn{padding:8px 16px;font-size:13px;border-radius:9px}
+
+/* 锯齿数独：白底黑字，9 个锯齿宫实色区分（颜色由 common.js 写在格子元素上） */
+body.variant-jigsaw .cell{color:#111827;background:#fff}
+body.variant-jigsaw .cell.given{color:#111827;font-weight:700}
+body.variant-jigsaw .cell .notes{color:#374151}
+
+/* 笔记模式：选中格显示红色虚线框（内缩，不遮住格子边线） */
+.cell.nm-on{outline:2px dashed #EF4444;outline-offset:-4px;box-shadow:inset 0 0 0 2px rgba(239,68,68,.18)}
+.cell.nm-on.selected{box-shadow:inset 0 0 0 2px rgba(239,68,68,.28)}
+
+/* ============================================================
+   全数独统一浅色配色（含所有变形数独）：
+   浅色底 · 预填数字黑色加粗 · 玩家数字亮蓝色 · 统一琥珀高亮
+   （点击杀手笼/行列表宫均用 #FFD966 提示色；锯齿数独只保留区域色+选中框）
+   ============================================================ */
+.game-mode .sudoku-board{
+  background:#FDFDFD;
+  border:3px solid #1F2937;
+  box-shadow:0 0 0 1px #9CA3AF,0 8px 32px rgba(0,0,0,.28);
+}
+.game-mode .sudoku-board .cell{
+  background:#FFFFFF;color:#111827;
+  border-right:1.5px solid #D1D5DB;border-bottom:1.5px solid #D1D5DB;
+}
+.game-mode .sudoku-board .cell.br{border-right:3px solid #1F2937}
+.game-mode .sudoku-board .cell.bb{border-bottom:3px solid #1F2937}
+.game-mode .sudoku-board .cell.given{background:transparent;color:#111827;font-weight:700}
+.game-mode .sudoku-board .cell.user{color:#1A73E8;font-weight:600}
+.game-mode .sudoku-board .cell.hint{color:#059669;font-weight:600}
+.game-mode .sudoku-board .cell.peer{background:#FFD966}
+.game-mode .sudoku-board .cell.same{background:#FFD966}
+.game-mode .sudoku-board .cell.peer.same{background:#FFD966}
+.game-mode .sudoku-board .cell.selected{background:#FFE9A8;box-shadow:inset 0 0 0 2.5px #D97706}
+.game-mode .sudoku-board .cell.error{color:#DC2626;background:transparent}
+.game-mode .sudoku-board .cell.error.selected{background:#FFE0DE}
+.game-mode .sudoku-board .notes{color:#6B7280}
+.game-mode .sudoku-board .col-labels span,.game-mode .sudoku-board .row-labels span{color:#6B7280}
+/* 杀手笼点击高亮（整笼变色，覆盖 given/user 背景） */
+.game-mode .sudoku-board .cell.cage-hl{background:#FFD966!important}
+/* 杀手数独：候选铅笔数字整体右下偏移，为左上角「笼和」让出空间，避免与提示数重叠 */
+body.variant-killer .notes{padding:15px 1px 1px 16px;font-size:10px}
+
+/* ===== 蜂巢数独（61 格六边形） ===== */
+/* 关键：.board-wrap 是 inline-grid(24px 标签列 + 540px 棋盘列)，
+   蜂巢页没有行列标签，若不跨格会掉进 24px×24px 的角格里变成"蚂蚁盘"。
+   这里让棋盘横跨两列、纵跨两行，得到完整 564px 宽度。 */
+.board-wrap .hex-board { grid-column: 1 / -1; grid-row: 1 / span 2; }
+.board-wrap .hex-legend { grid-column: 1 / -1; grid-row: 3; }
+.hex-board { position: relative; width: 540px; max-width: 100%; margin: 0 auto; user-select: none; }
+.hex-board svg.hex-svg { display: block; width: 100%; height: auto; }
+.hex-cell { fill: #FFFFFF; stroke: #C9CFDB; stroke-width: 1.5; cursor: pointer; transition: fill .08s; }
+.hex-cell.given { fill: #F1F3F7; }
+.hex-cell.peer { fill: #FFF4C2; }
+.hex-cell.same { fill: #FFE9A8; }
+.hex-cell.sel { fill: #FFD966; stroke: #1A73E8; stroke-width: 2.5; }
+.hex-cell.nm-on { stroke: #EF4444; stroke-width: 2; stroke-dasharray: 5 4; }
+.hex-num { font-family: 'Noto Sans SC', sans-serif; font-size: 26px; font-weight: 700; fill: #111827; pointer-events: none; }
+.hex-num.user { fill: #1A73E8; }
+.hex-num.hint { fill: #7C3AED; }
+.hex-num.err { fill: #DC2626; }
+.hex-notes text { fill: #94A3B8; font-weight: 600; pointer-events: none; }
+.hex-legend { display: flex; justify-content: space-between; max-width: 540px; margin: 8px auto 0; font-size: 12px; color: var(--text-3, #8A93A6); }

@@ -1,0 +1,17 @@
+{
+  "name": "数谜 ShuMi — 变形数独",
+  "short_name": "数谜",
+  "description": "最强大脑的游乐场：标准数独与多种变形数独（VX、杀手、外提示、锯齿、蜂巢等），支持离线游玩。",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0e1116",
+  "theme_color": "#0e1116",
+  "categories": ["games", "puzzle"],
+  "icons": [
+    { "src": "./icon.svg", "type": "image/svg+xml", "sizes": "any", "purpose": "any" },
+    { "src": "./icon-maskable.svg", "type": "image/svg+xml", "sizes": "any", "purpose": "maskable" }
+  ]
+}

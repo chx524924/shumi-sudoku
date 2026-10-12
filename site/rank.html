@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>解谜琅琊榜 — 数谜 ShuMi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Sans+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/rank.css">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0e1116">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="icon.svg">
+</head>
+<body>
+
+<!-- 左中右三栏（与数谜首页 / 各游戏页同款布局风格） -->
+<main class="game-ab">
+
+  <!-- 左：玩家信息栏 + 各数谜入口（小号，点得到即可） -->
+  <section class="zone-a">
+    <a class="gb-brand" href="index.html#games">
+      <span class="logo-mark">数</span><span class="logo-text">数谜</span>
+      <span class="gb-back">返回游戏库</span>
+    </a>
+    <div class="user-card" id="user-card"><!-- JS 渲染 --></div>
+    <div class="ly-panel ly-game-panel">
+      <div class="ly-panel-head">选择数谜</div>
+      <div class="ly-gamelist" id="ly-games"></div>
+    </div>
+  </section>
+
+  <!-- 中：广告栏 + 难度 + 总排名 + 今日/本周/本月 + AO3/AO5/AO10 -->
+  <section class="zone-c">
+    <div class="ad-strip">栏位建设中</div>
+
+    <h1 class="ly-title" id="ly-title">琅琊榜 · 数织榜</h1>
+
+    <div class="ly-panel">
+      <div class="ly-panel-head">选择难度</div>
+      <div class="ly-diff-pills" id="ly-diffs"></div>
+    </div>
+
+    <!-- 总排名：表格形式，置于今日/本周/本月上方 -->
+    <div class="ly-panel">
+      <div class="ly-panel-head">总排名 <span class="ly-head-sub">显示你与前 3 名、后 3 名</span></div>
+      <div class="ly-table">
+        <div class="ly-thead">
+          <span class="ly-th ly-th-rank">名次</span>
+          <span class="ly-th ly-th-name">名字</span>
+          <span class="ly-th ly-th-score">成绩</span>
+        </div>
+        <div class="ly-tbody" id="ly-overall-rows"></div>
+      </div>
+    </div>
+
+    <!-- 今日 | 本周 | 本月 并排 -->
+    <div class="ly-cols3">
+      <div class="ly-panel">
+        <div class="ly-panel-head">今日榜 <span class="ly-head-sub">前 20 名</span></div>
+        <div class="ly-rows" id="ly-day-rows"></div>
+      </div>
+      <div class="ly-panel">
+        <div class="ly-panel-head">本周榜 <span class="ly-head-sub">前 20 名</span></div>
+        <div class="ly-rows" id="ly-week-rows"></div>
+      </div>
+      <div class="ly-panel">
+        <div class="ly-panel-head">本月榜 <span class="ly-head-sub">前 20 名</span></div>
+        <div class="ly-rows" id="ly-month-rows"></div>
+      </div>
+    </div>
+
+    <!-- AO3 | AO5 | AO10 并排 -->
+    <div class="ly-cols3">
+      <div class="ly-panel">
+        <div class="ly-panel-head">AO3 <span class="ly-head-sub">3 次平均成绩 · 前 20 名</span></div>
+        <div class="ly-rows" id="ly-ao3-rows"></div>
+      </div>
+      <div class="ly-panel">
+        <div class="ly-panel-head">AO5 <span class="ly-head-sub">5 次平均成绩 · 前 20 名</span></div>
+        <div class="ly-rows" id="ly-ao5-rows"></div>
+      </div>
+      <div class="ly-panel">
+        <div class="ly-panel-head">AO10 <span class="ly-head-sub">10 次平均成绩 · 前 20 名</span></div>
+        <div class="ly-rows" id="ly-ao10-rows"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 右：仅广告栏 -->
+  <section class="zone-d">
+    <div class="ad-box">栏位建设中</div>
+  </section>
+
+</main>
+
+<script src="js/auth.js"></script>
+<script src="js/level.js"></script>
+<script src="js/variants-data.js"></script>
+<script src="js/leaderboard.js"></script>
+  <script>
+  if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){});});}
+  </script>
+</body>
+</html>

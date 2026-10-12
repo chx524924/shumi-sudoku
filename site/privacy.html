@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>隐私政策 - 数谜 ShuMi</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+  .doc{max-width:820px;margin:0 auto;padding:48px 24px 80px}
+  .doc h1{font-size:30px;font-weight:700;margin-bottom:6px}
+  .doc .doc-meta{font-size:13px;color:var(--text-3);margin-bottom:32px}
+  .doc h2{font-size:19px;font-weight:700;margin:32px 0 12px;padding-left:10px;border-left:3px solid var(--accent)}
+  .doc p,.doc li{font-size:14.5px;line-height:1.85;color:var(--text-2)}
+  .doc ul{padding-left:22px;margin:8px 0}
+  .doc li{margin:4px 0}
+  .doc strong{color:var(--text)}
+  .doc table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13.5px}
+  .doc th,.doc td{border:1px solid var(--line);padding:8px 12px;text-align:left;color:var(--text-2)}
+  .doc th{background:var(--surface);color:var(--text);font-weight:600}
+  .doc .callout{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:12px 0}
+  .doc-top{display:flex;align-items:center;justify-content:space-between;padding:20px 32px;border-bottom:1px solid var(--line)}
+  .doc-top .logo{font-size:18px;font-weight:700;color:var(--text);text-decoration:none}
+  .doc-top .back{font-size:13px;color:var(--accent);text-decoration:none}
+  .doc-top .back:hover{text-decoration:underline}
+  .doc-footer{display:flex;justify-content:center;gap:24px;flex-wrap:wrap;padding:22px 16px 40px;border-top:1px solid var(--line);font-size:13px;color:var(--text-3)}
+  .doc-footer a{color:var(--text-3);text-decoration:none}
+  .doc-footer a:hover{color:var(--accent);text-decoration:underline}
+</style>
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0e1116">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="icon.svg">
+</head>
+<body>
+
+<header class="doc-top">
+  <a class="logo" href="index.html">数谜 ShuMi</a>
+  <a class="back" href="index.html">返回首页</a>
+</header>
+
+<main class="doc">
+  <h1>隐私政策</h1>
+  <div class="doc-meta">更新日期：2026年9月27日 · 生效日期：2026年9月27日</div>
+
+  <p>「数谜 ShuMi」（以下简称"本站"）非常重视你的个人信息保护。本政策向你说明本站<b>实际</b>收集哪些信息、如何使用与保护这些信息，以及你享有的权利。请在使用本站前仔细阅读本政策，使用本站即表示你同意本政策的内容。</p>
+
+  <h2>一、我们收集的信息</h2>
+  <p>本站坚持"最小必要"原则，仅收集以下为实现在线解题、成绩记录与等级功能所必需的信息：</p>
+  <table>
+    <tr><th>信息类型</th><th>具体字段</th><th>收集方式</th><th>用途</th></tr>
+    <tr><td><strong>昵称</strong></td><td>你注册或登录时填写的昵称（不超过 16 个字符）</td><td>你主动填写</td><td>标识你的身份，在实时动态与成绩记录中展示</td></tr>
+    <tr><td><strong>密码</strong></td><td>你设置的登录密码</td><td>你主动设置</td><td>验证账号身份。<strong>密码经 scrypt 加盐单向哈希后存储，本站不保存明文密码，任何人（包括本站管理员）均无法查看你的原始密码</strong></td></tr>
+    <tr><td><strong>客户端标识（clientId）</strong></td><td>由浏览器本地生成的随机字符串（不含姓名、身份证、手机号等任何真实身份信息）</td><td>自动生成，存储于你浏览器的 localStorage</td><td>关联你的成绩记录与等级进度，用于识别"是你本人"的做题历史</td></tr>
+    <tr><td><strong>游戏记录</strong></td><td>游戏类型（如数独、数织）、难度、完成用时、完成状态、提交时间戳</td><td>你完成或提交一局数谜时自动记录</td><td>保存成绩、计算总等级与单项等级、生成实时动态</td></tr>
+  </table>
+
+  <div class="callout">
+    <p><strong>我们<b>不</b>收集的信息：</strong>本站不收集你的手机号、邮箱、真实姓名、身份证号等实名信息；不使用 Cookie 追踪；不接入任何第三方统计（如埋点分析）、广告联盟或社交登录 SDK；不申请任何设备权限（摄像头、定位、通讯录等）。</p>
+  </div>
+
+  <h2>二、我们如何使用信息</h2>
+  <ul>
+    <li><strong>成绩与等级：</strong>根据游戏记录计算你的总等级与单项等级，并保存历史成绩供你随时查看。</li>
+    <li><strong>实时动态：</strong>当你完成一局数谜时，你的昵称与成绩（难度、用时）会展示在首页"实时动态"中，供所有访问者查看。<strong>如你不希望成绩公开展示，请勿登录后游玩，或联系本站删除相关记录。</strong></li>
+    <li><strong>账号安全：</strong>使用密码哈希验证登录身份，防止账号被冒用。</li>
+  </ul>
+  <p>本站不会将你的信息用于上述目的之外的其他用途。如需变更用途，将再次征得你的同意。</p>
+
+  <h2>三、信息的共享、转让与公开披露</h2>
+  <ul>
+    <li><strong>不共享：</strong>本站不向任何第三方共享你的个人信息，不接入第三方 SDK。</li>
+    <li><strong>不转让：</strong>本站不会将你的个人信息转让给任何公司或个人。</li>
+    <li><strong>公开披露：</strong>仅你的昵称、成绩（难度/用时）会作为游戏动态公开展示，除此之外不公开披露任何信息。</li>
+  </ul>
+
+  <h2>四、信息的存储</h2>
+  <ul>
+    <li><strong>存储地点：</strong>所有数据存储于本站服务器本地（中华人民共和国境内的服务器）。</li>
+    <li><strong>存储期限：</strong>在你的账号存续期间保存上述信息，以支撑成绩累计与等级计算（等级基于历史累计数据，删除后无法恢复）。</li>
+  </ul>
+
+  <h2>五、你的权利</h2>
+  <ul>
+    <li><strong>查询与更正：</strong>你可在"我的等级"卡片中查看自己的成绩与等级；如需更正昵称，可通过联系方式提出。</li>
+    <li><strong>删除：</strong>你可以要求删除自己的全部游戏记录与成绩（注意：等级基于累计数据，删除后将归零重算）。</li>
+    <li><strong>注销：</strong>你可以申请注销账号。注销后，本站将删除该账号的昵称、密码哈希、clientId 关联及全部游戏记录，且不可恢复。</li>
+    <li>行使上述权利均<strong>免费</strong>，本站将在收到请求后 15 个工作日内响应。</li>
+  </ul>
+
+  <h2>六、未成年人保护</h2>
+  <p>本站面向数谜爱好者，不面向 14 周岁以下儿童单独提供服务，也不主动收集儿童的个人信息。如你是未成年人的监护人，发现被监护人在本站注册或产生了个人信息记录，可联系我们删除相关数据。</p>
+
+  <h2>七、信息安全措施</h2>
+  <ul>
+    <li>密码采用 <strong>scrypt 加盐哈希</strong>存储，即使数据泄露也无法反推原始密码。</li>
+    <li>数据文件仅限服务器进程访问，不做公开目录暴露。</li>
+    <li>本站收集的信息量本身极小且不含实名信息，泄露风险与影响天然受限。</li>
+  </ul>
+
+  <h2>八、政策的更新</h2>
+  <p>本站可能适时修订本政策。当政策的重大变更（如新增收集字段）发生时，本站将在首页显著位置公告，并注明更新日期。</p>
+
+  <h2>九、联系我们</h2>
+  <p>如你对本政策或个人信息保护有任何疑问、意见或请求，可通过以下方式联系本站：</p>
+  <ul>
+    <li>电子邮箱：<strong>support@shumi.example</strong></li>
+  </ul>
+  <p style="margin-top:28px;color:var(--text-3);font-size:12.5px">注：本政策按本站当前实际收集的数据字段如实编写。若后续功能新增收集项（如邮箱找回密码），须先更新本政策。</p>
+</main>
+
+<footer class="doc-footer">
+  <a href="index.html">首页</a>
+  <a href="privacy.html">隐私政策</a>
+  <a href="terms.html">服务条款</a>
+</footer>
+
+  <script>
+  if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){});});}
+  </script>
+</body>
+</html>

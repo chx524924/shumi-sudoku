@@ -3,10 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>数独 Sudoku · 数谜</title>
+<title>数独大本营 · 数谜</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Sans+Mono:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0e1116">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="icon.svg">
 </head>
 <body>
 
@@ -31,7 +37,7 @@
 
 <!-- ========== 大厅状态：选难度 + 开始 ========== -->
 <div class="lobby-state" id="lobby">
-  <h1 class="lobby-title">数独 Sudoku</h1>
+  <h1 class="lobby-title">数独大本营</h1>
   <p class="lobby-sub">选择难度，然后点击「开始挑战」正式开局。计时从你填入第一个数字开始。</p>
 
   <div class="lobby-profile-row" id="lobby-profile">
@@ -49,7 +55,6 @@
   <div class="lobby-diff">
     <span class="lobby-section-label">常规难度</span>
     <div class="lobby-pills" id="lobby-pills">
-      <button class="lobby-pill" data-level="入门">入门</button>
       <button class="lobby-pill active" data-level="简单">简单</button>
       <button class="lobby-pill" data-level="中等">中等</button>
       <button class="lobby-pill" data-level="困难">困难</button>
@@ -87,7 +92,7 @@
     <div class="stats-card" style="flex:1">
       <span class="c-title">我的纪录</span>
       <div class="stats-grid" id="lobby-stats">
-        <div class="stat-item"><span class="si-label">算力值</span><span class="si-value si-accent" id="ls-score">0</span></div>
+        <div class="stat-item"><span class="si-label">已通关</span><span class="si-value si-accent" id="ls-score">0</span></div>
         <div class="stat-item"><span class="si-label">最佳成绩</span><span class="si-value" id="ls-best">--:--</span></div>
         <div class="stat-item"><span class="si-label">总场次</span><span class="si-value" id="ls-total">0</span></div>
         <div class="stat-item"><span class="si-label">平均(3局)</span><span class="si-value" id="ls-avg3">--:--</span></div>
@@ -107,7 +112,7 @@
 
   <!-- 算力天梯（排行榜入口） -->
   <div class="rank-card lobby-rank" style="width:100%;max-width:720px;margin-top:8px">
-    <span class="c-title">&#x1F3C6; 算力天梯 · 排行榜</span>
+    <span class="c-title">&#x1F3C6; 最快榜单 · 排行榜</span>
     <div class="rank-tabs" id="lobby-rank-tabs">
       <button class="rank-tab active" data-tab="day">日榜</button>
       <button class="rank-tab" data-tab="week">周榜</button>
@@ -115,6 +120,9 @@
     </div>
     <div class="rank-list" id="lobby-rank-list"></div>
   </div>
+
+  <!-- 游玩日志（按游戏） -->
+  <div class="playlog" id="playlog-mount"></div>
 </div>
 
 <!-- ========== 游戏进行中状态 ========== -->
@@ -124,7 +132,7 @@
 <div class="game-header">
   <div class="left">
     <div class="title-row">
-      <h1>数独 Sudoku</h1>
+      <h1>数独大本营</h1>
       <a href="tutorial.html#rules" class="rules-link">查看规则</a>
     </div>
     <div class="diff-section">
@@ -137,8 +145,8 @@
   <div class="stats">
     <div class="stat"><span class="l">计时</span><span class="v mono" id="timer">00:00</span></div>
     <div class="stat err"><span class="l">错误</span><span class="v mono" id="errors">0</span></div>
-    <div class="stat score"><span class="l">本局积分</span><span class="v mono" id="score">0</span></div>
-    <div class="stat score"><span class="l">算力值</span><span class="v mono" id="score-total">0</span></div>
+    <div class="stat score"><span class="l">本局用时</span><span class="v mono" id="score">00:00</span></div>
+    <div class="stat score"><span class="l">已通关</span><span class="v mono" id="score-total">0</span></div>
     <button class="gear-btn" id="btn-settings" title="设置" aria-label="设置">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
         <circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="1.8"/>
@@ -175,7 +183,7 @@
 
     <!-- 算力天梯（排行榜） -->
     <div class="rank-card" id="rank-panel">
-      <span class="c-title">&#x1F3C6; 算力天梯</span>
+      <span class="c-title">&#x1F3C6; 最快榜单</span>
       <div class="rank-tabs">
         <button class="rank-tab active" data-tab="day">日榜</button>
         <button class="rank-tab" data-tab="week">周榜</button>
@@ -204,7 +212,7 @@
       新游戏
     </button>
     <button class="new-game" id="btn-back-lobby" style="background:var(--surface-3);color:var(--text);border:1px solid var(--line)">
-      &larr; 返回大厅换难度
+      &larr; 返回大厅
     </button>
 
     <!-- 进度条 -->
@@ -262,7 +270,7 @@
     <div class="stats2">
       <div class="s"><span class="l">用时</span><span class="v" id="m-time">00:00</span></div>
       <div class="s"><span class="l">错误</span><span class="v" id="m-err">0</span></div>
-      <div class="s"><span class="l">积分</span><span class="v" id="m-score">0</span></div>
+      <div class="s"><span class="l">状态</span><span class="v" id="m-score">—</span></div>
     </div>
     <div style="display:flex;gap:12px;width:100%">
       <button class="new-game" id="btn-again" style="flex:1">再来一局</button>
@@ -271,27 +279,18 @@
   </div>
 </div>
 
-<!-- 登录/设置昵称弹窗 -->
-<div class="login-pop" id="login-pop">
-  <div class="login-backdrop" id="login-backdrop"></div>
-  <div class="login-panel">
-    <div class="login-head">
-      <span class="login-title">欢迎来到数谜</span>
-    </div>
-    <form class="login-form" id="login-form">
-      <label for="login-name">昵称</label>
-      <input class="login-input" id="login-name" maxlength="16" placeholder="给自己起个名字" autocomplete="off" required />
-      <label for="login-pass">密码</label>
-      <input class="login-input" id="login-pass" type="password" maxlength="32" placeholder="设置或输入密码" autocomplete="off" required />
-      <div class="login-err" id="login-err"></div>
-      <button class="login-submit" type="submit">登录 / 注册</button>
-      <button class="login-skip" type="button" id="login-skip">游客试玩（不需密码）</button>
-    </form>
-    <div class="login-foot">昵称 + 密码即你的账号，可随时切换；成绩按昵称显示在算力天梯上。</div>
-  </div>
-</div>
-
+<script src="js/auth.js"></script>
+<script src="js/playlog.js"></script>
+  <script src="js/level.js"></script>
+<script src="js/puzzle-bank.js"></script>
 <script src="js/sudoku.js"></script>
 <script src="js/game.js"></script>
+
+<script src="js/game-grid.js"></script>
+<script src="js/winbar.js"></script>
+<script src="js/game-shell.js"></script>
+  <script>
+  if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){});});}
+  </script>
 </body>
 </html>

@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>九联数独 · 天才数独棋 | 数谜</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Sans+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+
+<style>
+  /* ===== 九联数独专属：21×21 棋盘（9 张标准数独 3×3 拼接） ===== */
+  /* 侧栏收窄约 1/3（A区 213→140、D区 200→130），给棋盘让出最大宽度 */
+  .game-ab .zone-a{width:140px}
+  .game-ab .zone-d{width:130px}
+  .game-ab .zone-a .panel{padding:10px}
+  .game-ab .zone-a .dp-head,.game-ab .zone-a .gr-title{font-size:11px}
+  .game-ab .zone-a .gr-body{font-size:11px;line-height:1.5}
+  .game-ab .zone-a .pill{font-size:12px;padding:6px 10px}
+  .game-ab .zone-d .rank-entry{font-size:11px}
+  /* 中栏 padding 收窄，棋盘尽可能撑大；右内栏也收窄约 1/3（360→230） */
+  .game-main{padding:12px 4px 40px;gap:14px}
+  .game-main .control-col{width:230px}
+  .game-main .control-col .card{padding:10px}
+  .game-main .control-col .action-btn{height:38px;font-size:12.5px;padding:0 10px}
+  .game-main .control-col .c-title{font-size:11px}
+  .game-main .control-col .rank-entry{font-size:11px}
+  .game-main .control-col .rank-entry .rank-detail{font-size:10px}
+  .game-main .control-col .new-game{padding:10px;font-size:13px}
+  .board-col{align-items:stretch}
+  .genius-board{
+    position:relative;
+    box-sizing:border-box;
+    width:100%; max-width:none; aspect-ratio:1/1; height:auto;
+    background:#FFFFFF;              /* 白底 */
+    border:3px solid #1F2937;
+    border-radius:10px;
+    box-shadow:0 0 0 1px #9CA3AF,0 8px 32px rgba(0,0,0,.25);
+    display:grid;
+    grid-template-columns:repeat(21,1fr);
+    grid-template-rows:repeat(21,1fr);
+    gap:0; overflow:hidden;
+  }
+  .genius-board .cell{
+    box-sizing:border-box;
+    border-right:1px solid #D1D5DB;
+    border-bottom:1px solid #D1D5DB;
+    font-size:17px; font-family:var(--mono);
+    color:#111827;                  /* 黑字 */
+    display:flex;align-items:center;justify-content:center;
+    position:relative; background:transparent;
+  }
+  .genius-board .cell.given{background:transparent;color:#111827;font-weight:700}
+  .genius-board .cell.user{color:#1A73E8;font-weight:600}
+  .genius-board .cell.br{border-right:2px solid #1F2937}
+  .genius-board .cell.bb{border-bottom:2px solid #1F2937}
+  .genius-board .cell:nth-child(21n){border-right:none}
+  .genius-board .cell:nth-last-child(-n+21){border-bottom:none}
+  .genius-board .notes{font-size:9px;line-height:1;color:#6B7280}
+  .genius-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4}
+  /* 高亮：整张子数独浅黄 → 行/列/宫用更明显的琥珀色（后定义覆盖） */
+  .genius-board .cell.sub-hl{background:#FFF4C2}
+  .genius-board .cell.peer{background:#FFD966}
+  .genius-board .cell.same{background:#FFD966}
+  .genius-board .cell.selected{background:#FFC94D;box-shadow:inset 0 0 0 2px #D97706}
+  .genius-board .cell.error{color:#DC2626}
+  /* 九联页不需要数字键盘与进度条（与其他数独页一致），给棋盘腾空间 */
+  .game-play-state .num-pad,.game-play-state .progress-card{display:none}
+  .genius-legend{
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+    font-size:12px;color:var(--text-2);margin-top:6px;
+  }
+  .genius-legend .lg-red{
+    display:inline-flex;align-items:center;gap:6px;
+  }
+  .genius-legend .sw{width:14px;height:14px;border-radius:3px;background:rgba(239,68,68,.22);box-shadow:inset 0 0 0 2px rgba(239,68,68,.85)}
+  @media(max-width:1100px){
+    .game-header,.game-main{padding-left:24px;padding-right:24px}
+  }
+</style>
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0e1116">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="icon.svg">
+</head>
+<body>
+
+<!-- 顶栏 -->
+<div class="game-top">
+  <a class="logo" href="index.html">
+    <span class="logo-mark">数</span>
+    <span class="logo-text">数谜</span>
+  </a>
+  <div style="display:flex;gap:16px;align-items:center">
+    <a class="btn btn-ghost" href="tutorial.html" style="padding:8px 14px;font-size:14px">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="#97A2B3" stroke-width="2"/><path d="M12 8v4M12 16h.01" stroke="#97A2B3" stroke-width="2" stroke-linecap="round"/></svg>
+      玩法教程
+    </a>
+    <a class="btn btn-ghost" href="variants.html" style="padding:8px 14px;font-size:14px">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M15 18l-6-6 6-6" stroke="#97A2B3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      变形大全
+    </a>
+    <button class="btn btn-ghost" id="btn-share" style="padding:8px 14px;font-size:14px">分享</button>
+  </div>
+</div>
+
+<!-- ========== 大厅状态：选难度 + 开始 ========== -->
+<div class="lobby-state" id="lobby">
+  <h1 class="lobby-title">九联数独</h1>
+  <p class="lobby-sub">9 张标准 9×9 数独以 3×3 拼接、相邻共享边界宫，整盘 21×21=441 格，每张子盘各自满足行/列/宫 1-9 不重复。标红的宫为「重复宫」，数字被相邻两张数独共用。选择难度，点击「开始挑战」开局。</p>
+
+  <div class="lobby-profile-row" id="lobby-profile">
+    <div class="lp-guest" id="lp-guest">
+      <span class="lp-text">登录后即可上榜，和朋友一较高下</span>
+      <button class="btn btn-primary" id="btn-login" style="padding:8px 16px;font-size:13px">登录 / 设置昵称</button>
+    </div>
+    <div class="lp-user" id="lp-user" style="display:none">
+      <span class="lp-text">欢迎你，<strong id="lp-name">--</strong></span>
+      <button class="btn btn-ghost" id="btn-switch" style="padding:8px 14px;font-size:13px">切换账号</button>
+    </div>
+  </div>
+
+  <!-- 常规难度 -->
+  <div class="lobby-diff">
+    <span class="lobby-section-label">常规难度</span>
+    <div class="lobby-pills" id="lobby-pills">
+      <button class="lobby-pill active" data-level="简单">简单</button>
+      <button class="lobby-pill" data-level="中等">中等</button>
+      <button class="lobby-pill" data-level="困难">困难</button>
+    </div>
+  </div>
+
+  <!-- 挑战模式 -->
+  <div class="lobby-diff">
+    <span class="lobby-section-label">挑战模式 <span style="font-size:10px;color:var(--warn);background:var(--warn);color:#fff;padding:1px 6px;border-radius:4px;font-weight:700;margin-left:4px">限时</span></span>
+    <div class="lobby-challenge-grid" id="lobby-challenge">
+      <button class="lobby-chal" data-level="每日数独">
+        <div class="lc-top"><span class="lc-icon">&#9733;</span><span class="lc-name">每日数独</span></div>
+        <span class="lc-desc">难度超过困难，每日一题</span>
+        <span class="lc-badge">HOT</span>
+      </button>
+      <button class="lobby-chal" data-level="每周数独">
+        <div class="lc-top"><span class="lc-icon">&#9760;</span><span class="lc-name">每周数独</span></div>
+        <span class="lc-desc">高手进阶，每周更新</span>
+      </button>
+      <button class="lobby-chal" data-level="每月数独">
+        <div class="lc-top"><span class="lc-icon">&#9812;</span><span class="lc-name">每月数独</span></div>
+        <span class="lc-desc">大师级，月度终极挑战</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- 开始按钮 -->
+  <button class="lobby-start" id="btn-start-game">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><polygon points="5,3 19,12 5,21" fill="#fff"/></svg>
+    开始挑战
+  </button>
+
+  <!-- 个人数据预览（大厅右侧可看） -->
+  <div style="display:flex;gap:16px;width:100%;max-width:720px;margin-top:8px">
+    <div class="stats-card" style="flex:1">
+      <span class="c-title">我的纪录</span>
+      <div class="stats-grid" id="lobby-stats">
+        <div class="stat-item"><span class="si-label">已通关</span><span class="si-value si-accent" id="ls-score">0</span></div>
+        <div class="stat-item"><span class="si-label">最佳成绩</span><span class="si-value" id="ls-best">--:--</span></div>
+        <div class="stat-item"><span class="si-label">总场次</span><span class="si-value" id="ls-total">0</span></div>
+        <div class="stat-item"><span class="si-label">平均(3局)</span><span class="si-value" id="ls-avg3">--:--</span></div>
+        <div class="stat-item"><span class="si-label">胜率</span><span class="si-value si-good" id="ls-winrate">--%</span></div>
+      </div>
+    </div>
+    <div class="stats-card" style="flex:1;max-width:220px">
+      <span class="c-title">最近战绩</span>
+      <div class="history-list" id="lobby-history">
+        <div style="font-size:12px;color:var(--text-3);text-align:center;padding:20px 0">暂无记录，来完成第一局吧</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 每日结算提示 -->
+  <div class="settle-banner" id="settle-banner" style="display:none"></div>
+
+  <!-- 最快榜单（排行榜入口） -->
+  <div class="rank-card lobby-rank" style="width:100%;max-width:720px;margin-top:8px">
+    <span class="c-title">&#x1F3C6; 九联数独最快榜单 · 排行榜</span>
+    <div class="rank-tabs" id="lobby-rank-tabs">
+      <button class="rank-tab active" data-tab="day">日榜</button>
+      <button class="rank-tab" data-tab="week">周榜</button>
+      <button class="rank-tab" data-tab="month">月榜</button>
+    </div>
+    <div class="rank-list" id="lobby-rank-list"></div>
+  </div>
+  <div class="playlog" id="playlog-mount"></div>
+</div>
+
+<!-- ========== 游戏进行中状态 ========== -->
+<div class="game-play-state" id="play-state" style="display:none">
+
+<!-- 游戏信息头 -->
+<div class="game-header">
+  <div class="left">
+    <div class="title-row">
+      <h1>九联数独</h1>
+      <a href="tutorial.html#rules" class="rules-link">查看规则</a>
+    </div>
+    <div class="diff-section">
+      <span class="diff-label">当前难度</span>
+      <span class="pill active" id="current-level" style="cursor:default">简单</span>
+      <a href="javascript:void(0)" id="btn-change-diff" style="font-size:13px;color:var(--accent);margin-left:8px;text-decoration:none">&larr; 换难度</a>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><span class="l">计时</span><span class="v mono" id="timer">00:00</span></div>
+    <div class="stat err"><span class="l">错误</span><span class="v mono" id="errors">0</span></div>
+    <div class="stat score"><span class="l">本局用时</span><span class="v mono" id="score">0</span></div>
+    <div class="stat score"><span class="l">已通关</span><span class="v mono" id="score-total">0</span></div>
+    <button class="gear-btn" id="btn-settings" title="设置" aria-label="设置">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+        <circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="1.8"/>
+        <path d="M12 2.5v2.6M12 18.9v2.6M21.5 12h-2.6M5.1 12H2.5M18.7 5.3l-1.8 1.8M7.1 16.9l-1.8 1.8M18.7 18.7l-1.8-1.8M7.1 7.1 5.3 5.3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>
+    </button>
+  </div>
+</div>
+
+<!-- 主区：棋盘 + 控制栏 -->
+<div class="game-main">
+  <div class="board-col">
+      <div class="board-wrap" style="display:block;position:relative"><div class="genius-board" id="board"></div></div>
+      <div class="genius-legend"><span class="lg-red"><span class="sw"></span>重复宫（两张数独共用）</span><span>①-⑨ 为 9 张子数独编号</span><span id="clue-info">提示 —</span></div>
+    <div class="num-pad" id="pad"></div>
+  </div>
+
+  <div class="control-col">
+
+    <!-- 操作卡 -->
+    <div class="card">
+      <span class="c-title">操作</span>
+      <div class="actions-grid">
+        <button class="action-btn" id="btn-hint"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10c1 1 1 2 1 3h6c0-1 0-2 1-3a6 6 0 0 0-4-10Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>提示 <small class="hint-left">(3)</small></button>
+        <button class="action-btn" id="btn-undo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>撤销</button>
+        <button class="action-btn" id="btn-erase"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 15l7-7 8 8-4 4H8l-4-4Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 10l5 5" stroke="currentColor" stroke-width="2"/></svg>擦除</button>
+        <button class="action-btn" id="btn-check"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>检查</button>
+      </div>
+    </div>
+
+    <!-- 最快榜单（排行榜） -->
+    <div class="rank-card" id="rank-panel">
+      <span class="c-title">&#x1F3C6; 九联数独最快榜单</span>
+      <div class="rank-tabs">
+        <button class="rank-tab active" data-tab="day">日榜</button>
+        <button class="rank-tab" data-tab="week">周榜</button>
+        <button class="rank-tab" data-tab="month">月榜</button>
+      </div>
+      <div class="rank-list" id="rank-list">
+        <!-- JS 动态填充 -->
+      </div>
+    </div>
+
+    <!-- 输入模式：确认 / 笔记 -->
+    <div class="card">
+      <span class="c-title">输入模式</span>
+      <button class="mode-toggle off" id="tg-notes" aria-pressed="false">
+        <span class="tg-dot"></span>
+        <span class="tg-label">笔记模式：关</span>
+      </button>
+      <span class="mode-hint">按 <kbd>空格</kbd> 快速切换</span>
+    </div>
+
+    <!-- 模式与设置已合并到齿轮图标弹出的设置面板中 -->
+
+    <!-- 新游戏 / 返回大厅 -->
+    <button class="new-game" id="btn-new">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      新游戏
+    </button>
+    <button class="new-game" id="btn-back-lobby" style="background:var(--surface-3);color:var(--text);border:1px solid var(--line)">
+      &larr; 返回大厅
+    </button>
+
+    <!-- 进度条 -->
+    <div class="progress-card">
+      <div class="progress-head"><span>进度</span><span class="p" id="progress-pct">0%</span></div>
+      <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+    </div>
+
+    <!-- 快捷键提示 -->
+    <div class="shortcuts-card">
+      <span class="c-title">快捷键</span>
+      <div class="shortcuts-list">
+        <span><kbd>1</kbd>-<kbd>9</kbd> 填数字</span>
+        <span><kbd>空格</kbd> 切换笔记模式</span>
+        <span><kbd>&#8592;</kbd><kbd>&#8593;</kbd><kbd>&#8595;</kbd><kbd>&#8594;</kbd> 移动</span>
+        <span><kbd>Backspace</kbd> 擦除</span>
+      </div>
+    </div>
+  </div>
+</div><!-- /game-main -->
+
+</div><!-- /play-state -->
+
+<!-- 设置弹出面板（齿轮图标触发） -->
+<div class="settings-pop" id="settings-pop">
+  <div class="settings-backdrop" id="settings-backdrop"></div>
+  <div class="settings-panel">
+    <div class="sp-head">
+      <span class="sp-title">设置</span>
+      <button class="sp-close" id="sp-close" aria-label="关闭">&times;</button>
+    </div>
+    <div class="sp-body">
+      <div class="toggle-row">
+        <div class="lbl"><span class="t">高亮相同数字</span></div>
+        <button class="toggle" id="tg-same" aria-pressed="true"><span class="knob"></span></button>
+      </div>
+      <div class="toggle-row">
+        <div class="lbl"><span class="t">高亮行/列/宫</span></div>
+        <button class="toggle" id="tg-peer" aria-pressed="true"><span class="knob"></span></button>
+      </div>
+      <div class="toggle-row">
+        <div class="lbl"><span class="t">自动校验错误</span><span class="s">填错即标红</span></div>
+        <button class="toggle off" id="tg-auto" aria-pressed="false"><span class="knob"></span></button>
+      </div>
+    </div>
+    <div class="sp-foot">提示：默认「确认模式」直接填入确定的大数字；开启「笔记模式」（按空格切换）后，输入会变成铅笔候选数，方便标记可能的解。擦除可清除当前格的内容或候选。</div>
+  </div>
+</div>
+
+<!-- 完成弹窗 -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h2 id="modal-title">完成！</h2>
+    <p class="ms" id="modal-sub">干得漂亮，这道题被你拿下了。</p>
+    <div class="stats2">
+      <div class="s"><span class="l">用时</span><span class="v" id="m-time">00:00</span></div>
+      <div class="s"><span class="l">错误</span><span class="v" id="m-err">0</span></div>
+      <div class="s"><span class="l">状态</span><span class="v" id="m-score">—</span></div>
+    </div>
+    <div style="display:flex;gap:12px;width:100%">
+      <button class="new-game" id="btn-again" style="flex:1">再来一局</button>
+      <button class="new-game" id="btn-to-lobby" style="flex:1;background:var(--surface-3);color:var(--text);border:1px solid var(&#45;line)">返回大厅</button>
+    </div>
+  </div>
+</div>
+
+
+<script src="js/auth.js"></script>
+<script src="js/playlog.js"></script>
+  <script src="js/level.js"></script>
+<script src="js/puzzle-bank.js"></script>
+<script src="js/genius-engine.js"></script>
+<script src="js/genius-controller.js"></script>
+
+<script src="js/game-grid.js"></script>
+<script src="js/winbar.js"></script>
+<script src="js/game-shell.js"></script>
+  <script>
+  if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){});});}
+  </script>
+</body>
+</html>

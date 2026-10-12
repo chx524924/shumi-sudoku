@@ -116,6 +116,12 @@
     .diff-table{font-size:13px}
   }
 </style>
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0e1116">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="icon.svg">
 </head>
 <body>
 
@@ -230,7 +236,7 @@
   </ul>
 
   <h3>胜利条件</h3>
-  <p>填满所有 81 个格子，且<strong>错误不超过 3 个</strong>，即视为完成。错误越少、用时越短，积分越高。</p>
+  <p>填满所有 81 个格子，且<strong>错误不超过 3 个</strong>，即视为完成。错误越少、用时越短，排名越靠前。</p>
 </div>
 
 <!-- ===== 3. 解题技巧 ===== -->
@@ -290,7 +296,6 @@
         <th>给定数字约</th>
         <th>需填数字</th>
         <th>预计用时</th>
-        <th>基础积分</th>
       </tr>
     </thead>
     <tbody>
@@ -300,7 +305,6 @@
         <td>46 个</td>
         <td>35 格</td>
         <td>5–10 分钟</td>
-        <td>500</td>
       </tr>
       <tr>
         <td><strong>简单</strong></td>
@@ -308,7 +312,6 @@
         <td>36 个</td>
         <td>45 格</td>
         <td>10–15 分钟</td>
-        <td>800</td>
       </tr>
       <tr>
         <td><strong>中等</strong></td>
@@ -316,7 +319,6 @@
         <td>29 个</td>
         <td>52 格</td>
         <td>15–25 分钟</td>
-        <td>1200</td>
       </tr>
       <tr>
         <td><strong>困难</strong></td>
@@ -324,7 +326,6 @@
         <td>23 个</td>
         <td>58 格</td>
         <td>25–45 分钟</td>
-        <td>1600</td>
       </tr>
       <tr>
         <td><strong>每日数独</strong></td>
@@ -332,7 +333,6 @@
         <td>19 个</td>
         <td>62 格</td>
         <td>30–60 分钟</td>
-        <td>2000</td>
       </tr>
       <tr>
         <td><strong>每周数独</strong></td>
@@ -340,7 +340,6 @@
         <td>16 个</td>
         <td>65 格</td>
         <td>45–90 分钟</td>
-        <td>2800</td>
       </tr>
       <tr>
         <td><strong>每月数独</strong></td>
@@ -348,7 +347,6 @@
         <td>13 个</td>
         <td>68 格</td>
         <td>60–120 分钟</td>
-        <td>4000</td>
       </tr>
     </tbody>
   </table>
@@ -383,27 +381,26 @@
     </div>
     <div class="footer-links">
       <div class="footer-col">
-        <div class="ct">产品</div>
-        <a href="sudoku.html">数独</a>
-        <a href="#">排行榜</a>
-      </div>
-      <div class="footer-col">
         <div class="ct">帮助</div>
         <a href="tutorial.html">玩法教程</a>
-        <a href="#">常见问题</a>
+        <a href="index.html#games">数谜大集合</a>
       </div>
       <div class="footer-col">
         <div class="ct">关于</div>
-        <a href="#">关于我们</a>
-        <a href="#">联系我们</a>
+        <a href="index.html#about">关于我们</a>
+        <a href="index.html#about">联系我们</a>
+        <a href="privacy.html">隐私政策</a>
+        <a href="terms.html">服务条款</a>
       </div>
     </div>
   </div>
   <div class="footer-bottom">
     <span>2026 数谜 ShuMi · 保留所有权利</span>
-    <span>隐私政策 · 服务条款</span>
   </div>
 </div>
 
+  <script>
+  if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){});});}
+  </script>
 </body>
 </html>

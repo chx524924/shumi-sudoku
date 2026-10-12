@@ -1,0 +1,200 @@
+/* ===== 数谜 ShuMi — 游戏页统一外壳 =====
+ * 作用：把任意"数独家族"游戏页（sudoku / 变形 / 天才 / 逻辑谜题）现有的
+ *       #lobby（大厅）、#play-state / #board-wrap（对局）、难度等节点，
+ *       重新挂载成三栏布局（左·中·右，贴边）：
+ *         A区（左、贴左）：品牌返回 + 账号(极简) + 玩法规则 + 难度选择
+ *         C区（中、主棋盘）：顶部广告条 + 对局棋盘 + 大厅(今日游玩日志)
+ *         D区（右、贴右）：今日榜单 + 广告栏
+ *       B区已取消，原 B 区顶部广告条移到 C 区顶部。
+ *       点击难度即开局（控制器负责），无开始按钮、无棋盘预览。
+ * 约定（与控制器复用）：
+ *       #lobby 大厅容器；#play-state 或 #board-wrap 对局容器；
+ *       #lobby-pills 难度; #lobby-challenge 挑战模式; #btn-start-game / #start-btn 开始。
+ */
+(function () {
+  'use strict';
+
+  function ready(fn) {
+    if (document.readyState !== 'loading') fn();
+    else document.addEventListener('DOMContentLoaded', fn);
+  }
+
+  ready(function () {
+    const body = document.body;
+    const lobby = document.getElementById('lobby');
+    const playState = document.getElementById('play-state') || document.getElementById('board-wrap');
+    if (!lobby || !playState) return; // 非游戏页（如首页/玩法页）不处理
+
+    const pills = document.getElementById('lobby-pills');
+    const challenge = document.getElementById('lobby-challenge');
+    const startBtn = document.getElementById('btn-start-game') || document.getElementById('start-btn');
+    const shareBtn = document.getElementById('btn-share');
+    const backBtn = document.getElementById('back-btn'); // 仅 puzzle 页有，A区已有"返回游戏库"，忽略
+
+    // —— 游戏名 / 规则（优先用页面显式变量，否则自动从现有 DOM 抽取）——
+    const gameName =
+      window.__GAME_NAME__ ||
+      (document.querySelector('.lobby-title') && document.querySelector('.lobby-title').textContent) ||
+      (document.getElementById('game-title') && document.getElementById('game-title').textContent) ||
+      '数谜';
+    let rules = window.__GAME_RULES__;
+    if (!rules) {
+      const gd = document.getElementById('game-desc');
+      const ls = document.querySelector('.lobby-sub');
+      rules =
+        (gd && gd.textContent.trim()) ||
+        (ls && ls.textContent.trim()) ||
+        '按规则推理求解，填满且全部正确即通关。';
+    }
+    // 当前游戏 key（用于底部网格高亮）：URL ?g=xxx 优先，否则文件名
+    let key = '';
+    try {
+      const g = new URLSearchParams(location.search).get('g');
+      if (g) key = g;
+      else key = location.pathname.split('/').pop().replace(/\.html$/, '');
+    } catch (e) {}
+
+    // —— 构建三栏框架（A | C | D，贴边）——
+    const ab = document.createElement('div');
+    ab.className = 'game-ab game-mode';
+    ab.innerHTML =
+      '<section class="zone-a">' +
+        '<a class="gb-brand" href="index.html#games">' +
+          '<span class="logo-mark">数</span><span class="logo-text">数谜</span>' +
+          '<span class="gb-back">返回游戏库</span>' +
+        '</a>' +
+        '<div class="user-card" id="user-card"></div>' +
+        '<div class="panel game-rules" id="game-rules">' +
+          '<h4 class="gr-title">' + esc(gameName) + ' · 玩法</h4>' +
+          '<p class="gr-body">' + esc(rules) + '</p>' +
+        '</div>' +
+        '<div class="panel diff-panel" id="diff-panel">' +
+          '<div class="dp-head">选择难度（点击即开局）</div>' +
+          '<div class="dp-pills" id="dp-pills"></div>' +
+          '<div class="dp-challenge" id="dp-challenge"></div>' +
+        '</div>' +
+        '<a class="gb-brand ly-entry" href="rank.html?g=' + encodeURIComponent(key) + '" style="justify-content:flex-start;font-size:13px" title="查看本游戏琅琊榜">' +
+          '<span style="font-size:15px">🏆</span><span class="logo-text" style="font-size:13px">解谜琅琊榜</span>' +
+        '</a>' +
+      '</section>' +
+      '<section class="zone-c" id="zone-c">' +
+        '<div class="ad-strip" id="ad-top">栏位建设中</div>' +
+      '</section>' +
+      '<section class="zone-d" id="zone-d">' +
+        '<div class="rank-d" id="rank-d"></div>' +
+        '<div class="ad-box" id="ad-d">栏位建设中</div>' +
+      '</section>';
+
+    // —— 搬运现有节点进框架（appendChild 会脱离原父节点）——
+    const zoneC = ab.querySelector('#zone-c');
+    // C区顺序：顶部广告条 → 真实棋盘(点难度即开局) → 大厅(今日游玩日志在底)
+    zoneC.appendChild(playState);
+    zoneC.appendChild(lobby);
+
+    // 今日榜单：移到 D区（广告栏上方）。
+    // 数独家族的"今日榜单"是 .lobby-rank（在 #lobby 内），它才是要挪走的那个；
+    // #play-state 内的 #rank-panel 是"最快榜单"（对局天梯），留在 C区与棋盘同区。
+    // 逻辑谜题页没有 .lobby-rank，则回退到 .rank-panel / .rank-card（即其"今日榜单"）。
+    // 注意：搬节点前 #play-state/#lobby 已被重新挂到 ab（脱离 document），故先在 ab 内查，
+    // 再回退到 document（逻辑谜题页的 .rank-panel 是 body 直接子节点，尚未搬入 ab）。
+    const rankD = ab.querySelector('#rank-d');
+    let rankPanel = ab.querySelector('.lobby-rank') || ab.querySelector('.rank-panel') || ab.querySelector('.rank-card');
+    if (!rankPanel) rankPanel = document.querySelector('.lobby-rank') || document.querySelector('.rank-panel') || document.querySelector('.rank-card');
+    if (rankPanel && rankD) rankD.appendChild(rankPanel);
+
+    const dpPills = ab.querySelector('#dp-pills');
+    const dpChallenge = ab.querySelector('#dp-challenge');
+    if (pills) dpPills.appendChild(pills);
+    if (challenge) dpChallenge.appendChild(challenge);
+    // 统一「选择难度」为数织 .pills > .pill 结构：给容器补 pills、给按钮补 pill
+    // （只新增类，不移除各页原有 class，避免破坏数据/事件绑定）
+    [pills, challenge].forEach(function (box) {
+      if (!box) return;
+      box.classList.add('pills');
+      box.querySelectorAll('button').forEach(function (b) { b.classList.add('pill'); });
+    });
+    // 开始按钮取消：点击难度即开局，按钮直接移除
+    if (startBtn && startBtn.parentNode) startBtn.remove();
+
+    // 分享按钮：优先放进右侧「操作」卡（作为第 5 个操作按钮），没有操作卡再挂品牌右侧
+    const brand = ab.querySelector('.gb-brand');
+    if (shareBtn) {
+      const actionsGrid = (playState && playState.querySelector('.actions-grid')) || ab.querySelector('.actions-grid') || document.querySelector('.actions-grid');
+      if (actionsGrid) {
+        shareBtn.className = 'action-btn';
+        shareBtn.removeAttribute('style');
+        shareBtn.innerHTML =
+          '<svg width="18" height="18" viewBox="0 0 24 24" fill="none">' +
+          '<circle cx="6" cy="12" r="2.6" stroke="currentColor" stroke-width="2"/>' +
+          '<circle cx="17.5" cy="5.5" r="2.6" stroke="currentColor" stroke-width="2"/>' +
+          '<circle cx="17.5" cy="18.5" r="2.6" stroke="currentColor" stroke-width="2"/>' +
+          '<path d="M8.3 10.8l7-4.1M8.3 13.2l7 4.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' +
+          '</svg><span class="share-label">分享</span>';
+        actionsGrid.appendChild(shareBtn);
+      } else {
+        brand.insertAdjacentElement('afterend', shareBtn);
+      }
+    }
+    if (backBtn && backBtn.parentNode) backBtn.remove();
+
+    // 移除原顶部导航栏（首页无导航，保持一致）
+    const topNav = document.querySelector('.game-top') || document.querySelector('nav.nav');
+    if (topNav) topNav.remove();
+
+    // 隐藏 lobby 内与 A区 重复的标题/简介/登录提示/游戏描述（避免重复）
+    const lt = lobby.querySelector('.lobby-title'); if (lt) lt.style.display = 'none';
+    const lsub = lobby.querySelector('.lobby-sub'); if (lsub) lsub.style.display = 'none';
+    const ldesc = lobby.querySelector('#game-desc') || lobby.querySelector('.pdesc'); if (ldesc) ldesc.style.display = 'none';
+    const lp = lobby.querySelector('#lobby-profile'); if (lp) lp.style.display = 'none';
+
+    // 保留浮层（完成弹窗 / 设置面板），否则 body 清空后会丢失
+    ['overlay', 'settings-pop', 'login-pop'].forEach(function (id) {
+      const el = document.getElementById(id);
+      if (el) ab.appendChild(el);
+    });
+
+    // 底部：数谜大集合（切换游戏）
+    const bottom = document.createElement('section');
+    bottom.className = 'games-bottom';
+    bottom.id = 'games-bottom';
+
+    // 组装：清空 body，放入框架 + 底部
+    body.innerHTML = '';
+    body.appendChild(ab);
+    body.appendChild(bottom);
+
+    // 渲染账号卡（极简版）与底部游戏网格
+    if (window.Level) Level.renderInto(ab.querySelector('#user-card'));
+    if (window.GameGrid) GameGrid.renderInto(bottom, key);
+
+    // 「重来一遍」：同一道题重新开始（各控制器暴露 window.__SHUMI_RESTART__）
+    // 有「新游戏」按钮就贴它下面同款样式；没有（数织等逻辑谜题）就放到对局区顶部
+    (function injectRestart() {
+      const btn = document.createElement('button');
+      btn.id = 'btn-restart-same';
+      btn.type = 'button';
+      btn.textContent = '重来一遍';
+      btn.title = '同一道题重新开始：清空填写、计时归零';
+      btn.addEventListener('click', function () {
+        if (typeof window.__SHUMI_RESTART__ === 'function') window.__SHUMI_RESTART__();
+        else if (window.__PC__ && typeof window.__PC__.startGame === 'function') window.__PC__.startGame(true);
+      });
+      const bn = document.getElementById('btn-new');
+      if (bn && bn.parentNode) {
+        btn.className = bn.className;
+        btn.style.marginTop = '8px';
+        bn.parentNode.insertBefore(btn, bn.nextSibling);
+      } else {
+        btn.className = 'btn btn-ghost';
+        btn.style.cssText = 'display:inline-block;margin:0 0 10px;padding:8px 14px;font-size:13px';
+        playState.insertBefore(btn, playState.firstChild);
+      }
+    })();
+  });
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+})();

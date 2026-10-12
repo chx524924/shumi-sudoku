@@ -1,0 +1,70 @@
+/* 数谜 ShuMi — service worker：离线缓存，支持「添加到主屏幕」当 APP 用 */
+const CACHE = 'shumi-v5';
+const CORE = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './icon.svg',
+  './icon-maskable.svg',
+  './css/style.css',
+  './js/common.js',
+  './js/game.js',
+  './js/genius-controller.js',
+  './js/honeycomb.js',
+  './js/puzzle-core.js'
+];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(
+    caches.open(CACHE).then((c) => c.addAll(CORE).catch(() => {})).then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil(
+    caches.keys()
+      .then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (e) => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+
+  // 同站导航：网络优先，失败回退缓存
+  if (url.origin === location.origin) {
+    if (req.mode === 'navigate') {
+      e.respondWith(
+        fetch(req)
+          .then((r) => { const cp = r.clone(); caches.open(CACHE).then((c) => c.put(req, cp)); return r; })
+          .catch(() => caches.match(req).then((m) => m || caches.match('./index.html')))
+      );
+      return;
+    }
+    // 静态资源：缓存优先（stale-while-revalidate）
+    e.respondWith(
+      caches.match(req).then((cached) => {
+        const net = fetch(req).then((r) => {
+          if (r && (r.ok || r.type === 'opaque')) {
+            const cp = r.clone();
+            caches.open(CACHE).then((c) => c.put(req, cp));
+          }
+          return r;
+        }).catch(() => cached);
+        return cached || net;
+      })
+    );
+    return;
+  }
+
+  // 跨域（如 Google Fonts）：能抓就缓存，失败用缓存
+  e.respondWith(
+    fetch(req).then((r) => {
+      const cp = r.clone();
+      caches.open(CACHE).then((c) => c.put(req, cp));
+      return r;
+    }).catch(() => caches.match(req))
+  );
+});

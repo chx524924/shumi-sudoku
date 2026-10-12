@@ -7,76 +7,23 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Sans+Mono:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0e1116">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="icon.svg">
 </head>
 <body>
 
-<!-- 顶部导航 -->
-<nav class="nav">
-  <a class="logo" href="index.html">
-    <span class="logo-mark">数</span>
-    <span class="logo-text">数谜</span>
-  </a>
-  <div class="nav-links">
-    <a href="#games">游戏库</a>
-    <a href="#rank">算力天梯</a>
-    <a href="tutorial.html">玩法</a>
-    <a href="#about">关于</a>
-  </div>
-  <a class="btn btn-primary" href="sudoku.html">进入大厅</a>
-</nav>
+<!-- 主内容：A 区（左）/ B 区（右） -->
+<div class="home-ab">
 
-<!-- 主内容：左右布局 -->
-<div class="home-layout">
+  <!-- A 区：用户信息 + 实时动态 + 唠叨的AI来捧场 + 脑力小贴士 -->
+  <section class="zone-a">
 
-  <!-- 左侧：主区域 -->
-  <div class="home-main">
-
-    <!-- Hero -->
-    <div class="home-hero">
-      <span class="eyebrow">逻辑 · 算力 · 最强大脑</span>
-      <h1>数谜，给大脑来场<span style="color:var(--accent)">硬核体操</span></h1>
-      <p class="sub">40+ 款经典数谜——数独、数织、数回、点灯、搭桥……每天十分钟专注解谜，让逻辑思维 sharper。随时开一局，随时存档。</p>
-    </div>
-
-    <!-- 游戏库 -->
-    <section id="games">
-      <div class="section-head" style="padding:0">
-        <span class="sec-eyebrow">游戏库</span>
-        <h2 class="sec-title">选一款，开始烧脑</h2>
-        <p class="sec-desc">点击卡片进入游戏大厅，选择难度后正式开局。</p>
-      </div>
-      <div class="game-grid">
-        <a class="game-card" href="sudoku.html">
-          <div class="thumb"><svg viewBox="0 0 245 150"><rect width="245" height="150" rx="12" fill="#0F141D"/><g stroke="#3C4A60" stroke-width="1.5"><line x1="81.6" y1="20" x2="81.6" y2="130"/><line x1="163.3" y1="20" x2="163.3" y2="130"/><line x1="20" y1="56.6" x2="225" y2="56.6"/><line x1="20" y1="93.3" x2="225" y2="93.3"/></g><g stroke="#2A3546" stroke-width="1"><line x1="54.4" y1="20" x2="54.4" y2="130"/><line x1="122.5" y1="20" x2="122.5" y2="130"/><line x1="190.5" y1="20" x2="190.5" y2="130"/><line x1="20" y1="38.3" x2="225" y2="38.3"/><line x1="20" y1="75" x2="225" y2="75"/><line x1="20" y1="111.6" x2="225" y2="111.6"/></g><g font-family="monospace" font-size="18" font-weight="600" fill="#E8ECF4" text-anchor="middle"><text x="37" y="52">5</text><text x="99" y="52">3</text><text x="143" y="52">8</text><text x="207" y="52">1</text><text x="37" y="89">9</text><text x="68" y="89">7</text><text x="143" y="89">4</text><text x="207" y="89">6</text><text x="99" y="124">2</text></g></svg></div>
-          <h3>数独 Sudoku</h3>
-          <span class="meta">7档难度 · 约 5-25 分钟</span>
-          <span class="play-btn">进入大厅</span>
-        </a>
-        <div class="game-card disabled">
-          <div class="thumb"><svg viewBox="0 0 245 150"><rect width="245" height="150" rx="12" fill="#0F141D"/><g fill="#3E8BFF"><rect x="95" y="30" width="55" height="14" rx="3"/><rect x="80" y="49" width="85" height="14" rx="3"/><rect x="65" y="68" width="115" height="14" rx="3"/><rect x="80" y="87" width="85" height="14" rx="3"/><rect x="95" y="106" width="55" height="14" rx="3"/></g><g fill="#1B2230"><rect x="65" y="30" width="14" height="14" rx="3"/><rect x="166" y="30" width="14" height="14" rx="3"/></g></svg></div>
-          <h3>数织 Nonogram</h3>
-          <span class="meta">像素逻辑画 · 约 8 分钟</span>
-          <span class="play-btn soon">即将上线</span>
-        </div>
-        <div class="game-card disabled">
-          <div class="thumb"><svg viewBox="0 0 245 150"><rect width="245" height="150" rx="12" fill="#0F141D"/><g stroke="#243044" stroke-width="1"><line x1="70" y1="40" x2="70" y2="120"/><line x1="120" y1="40" x2="120" y2="120"/><line x1="170" y1="40" x2="170" y2="120"/><line x1="20" y1="65" x2="220" y2="65"/><line x1="20" y1="100" x2="220" y2="100"/></g><g font-family="monospace" font-size="11" font-weight="600" fill="#7DB4FF"><text x="24" y="58">3</text><text x="74" y="58">4</text><text x="124" y="58">7</text><text x="24" y="93">6</text><text x="74" y="93">9</text><text x="124" y="93">2</text></g><g font-family="monospace" font-size="15" font-weight="700" fill="#E8ECF4" text-anchor="middle"><text x="45" y="82">2</text><text x="95" y="82">1</text><text x="145" y="82">3</text><text x="45" y="117">4</text><text x="95" y="117">8</text><text x="145" y="117">5</text></g></svg></div>
-          <h3>卡库罗 Kakuro</h3>
-          <span class="meta">加法填空 · 约 20 分钟</span>
-          <span class="play-btn soon">即将上线</span>
-        </div>
-        <div class="game-card disabled">
-          <div class="thumb"><svg viewBox="0 0 245 150"><rect width="245" height="150" rx="12" fill="#0F141D"/><g><rect x="25" y="45" width="46" height="46" rx="8" fill="#3E8BFF" opacity=".85"/><rect x="79" y="45" width="46" height="46" rx="8" fill="#1B2230"/><rect x="133" y="45" width="46" height="46" rx="8" fill="#34D399" opacity=".85"/><rect x="52" y="99" width="46" height="46" rx="8" fill="#1B2230"/><rect x="106" y="99" width="46" height="46" rx="8" fill="#FBBF24" opacity=".85"/><rect x="160" y="99" width="46" height="46" rx="8" fill="#1B2230"/></g><g font-family="monospace" font-size="18" font-weight="700" fill="#FFFFFF" text-anchor="middle"><text x="48" y="68">2</text><text x="156" y="68">8</text><text x="129" y="122">4</text></g></svg></div>
-          <h3>2048</h3>
-          <span class="meta">滑动合成 · 不限时</span>
-          <span class="play-btn soon">即将上线</span>
-        </div>
-      </div>
-    </section>
-
-  </div><!-- /home-main -->
-
-  <!-- 右侧：消息栏 -->
-  <aside class="home-sidebar">
+    <!-- 用户信息卡（游客显示登录/注册；登录后显示名字 + 大脑等级） -->
+    <div class="user-card" id="user-card"><!-- JS 渲染 --></div>
 
     <!-- 实时动态 -->
     <div class="sidebar-panel">
@@ -86,99 +33,131 @@
       </div>
       <div class="feed-list" id="feed-list">
         <div class="feed-item">
-          <div class="feed-avatar">沈</div>
           <div class="feed-body">
-            <div class="feed-line"><strong>沈砚之</strong> 在 <span class="hl">数独·困难</span> 中破了新纪录！成绩 <span class="hl-green">06:42</span></div>
+            <div class="feed-line"><span class="feed-mark">•</span><strong>沈砚之</strong> 在 <span class="hl">数独·困难</span> 中破了新纪录！成绩 <span class="hl-green">06:42</span></div>
             <div class="feed-time">刚刚</div>
           </div>
         </div>
         <div class="feed-item">
-          <div class="feed-avatar">林</div>
           <div class="feed-body">
-            <div class="feed-line"><strong>林知夏</strong> 正在 <span class="hl">数独·每日挑战</span> 中挥洒算力……已用 <span class="hl-warn">08:31</span></div>
+            <div class="feed-line"><span class="feed-mark">•</span><strong>林知夏</strong> 正在 <span class="hl">数独·每日挑战</span> 中挥洒脑力……已用 <span class="hl-warn">08:31</span></div>
             <div class="feed-time">2 分钟前</div>
           </div>
         </div>
         <div class="feed-item">
-          <div class="feed-avatar">周</div>
           <div class="feed-body">
-            <div class="feed-line"><strong>周慕白</strong> 连续 7 天完成 <span class="hl">每日数独</span>，获得 <span class="hl-warn">&#9733; 七日连击</span> 徽章</div>
+            <div class="feed-line"><span class="feed-mark">•</span><strong>周慕白</strong> 连续 7 天完成 <span class="hl">每日数独</span>，获得 <span class="hl-warn">&#9733; 七日连击</span> 徽章</div>
             <div class="feed-time">8 分钟前</div>
           </div>
         </div>
         <div class="feed-item">
-          <div class="feed-avatar">苏</div>
           <div class="feed-body">
-            <div class="feed-line"><strong>苏砚清</strong> 在 <span class="hl">数独·每月大师</span> 中以 <span class="hl-green">零失误</span> 完成解题！用时 18:05</div>
+            <div class="feed-line"><span class="feed-mark">•</span><strong>苏砚清</strong> 在 <span class="hl">数独·每月大师</span> 中以 <span class="hl-green">零失误</span> 完成解题！用时 18:05</div>
             <div class="feed-time">15 分钟前</div>
           </div>
         </div>
         <div class="feed-item">
-          <div class="feed-avatar">陈</div>
           <div class="feed-body">
-            <div class="feed-line"><strong>陈未央</strong> 解开了人生第 <span class="hl-accent" style="color:var(--accent);font-weight:700">100 局</span> 数独！平均用时 09:33</div>
+            <div class="feed-line"><span class="feed-mark">•</span><strong>陈未央</strong> 解开了人生第 <span class="hl-accent" style="color:var(--accent);font-weight:700">100 局</span> 数独！平均用时 09:33</div>
             <div class="feed-time">半小时前</div>
           </div>
         </div>
         <div class="feed-item">
-          <div class="feed-avatar">李</div>
           <div class="feed-body">
-            <div class="feed-line"><strong>李算盘</strong> 登上了 <span class="hl">算力天梯</span> 周榜 <span class="hl-warn">#3</span>，综合分 1456</div>
+            <div class="feed-line"><span class="feed-mark">•</span><strong>李算盘</strong> 登上了周榜第 3 名，用时 02:11</div>
             <div class="feed-time">1 小时前</div>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- 今日速览排行 -->
-    <div class="sidebar-panel">
-      <div class="sp-header">
-        <span class="sp-title"><span class="sp-icon">&#x1F3C6;</span> 数独·今日速览</span>
-        <a href="sudoku.html#rank" class="sp-more">完整榜单 &rarr;</a>
-      </div>
-      <div class="mini-rank" id="mini-rank">
-        <div class="mr-row mr-top"><span class="mr-name">#1 沈砚之</span><span class="mr-val">06:42 · 1420分</span></div>
-        <div class="mr-row"><span class="mr-name">#2 林知夏</span><span class="mr-val">07:18 · 1388分</span></div>
-        <div class="mr-row"><span class="mr-name">#3 周慕白</span><span class="mr-val">08:03 · 1355分</span></div>
-        <div class="mr-row"><span class="mr-name">#4 苏砚清</span><span class="mr-val">08:41 · 1312分</span></div>
-        <div class="mr-row"><span class="mr-name">#5 陈未央</span><span class="mr-val">09:28 · 1287分</span></div>
-      </div>
-    </div>
+    <!-- 解谜琅琊榜入口 -->
+    <a class="sidebar-panel ly-home-entry" href="rank.html">
+      <span class="sp-title"><span class="sp-icon">&#x1F3C6;</span> 解谜琅琊榜</span>
+      <p class="ly-home-desc">总排名 · 今日/本周/本月 · AO3/AO5/AO10，各数谜各难度英雄榜。</p>
+    </a>
 
-    <!-- 小贴士 -->
-    <div class="sidebar-panel" style="background:var(--accent-deep);border-color:#2A4A7A">
+    <!-- 脑力小贴士 -->
+    <div class="sidebar-panel tip-panel">
       <span class="sp-title" style="color:#7DB4FF;font-size:13px">&#x1F4A1; 脑力小贴士</span>
       <p style="font-size:13px;color:var(--text-2);line-height:1.7">每天坚持解一道数独，可以有效提升逻辑推理能力和专注力。研究表明，规律性的脑力训练能延缓认知衰退。</p>
     </div>
 
-  </aside>
+  </section>
 
-</div><!-- /home-layout -->
+  <!-- B 区：中部（顶部广告窄条 + 首页内容） + 右侧 D 区 —— 左中右三栏 -->
+  <section class="zone-b">
 
-<!-- 排行榜样式区（保留作为底部展示） -->
-<section class="section" id="rank">
-  <div class="section-head">
-    <span class="sec-eyebrow">算力天梯</span>
-    <h2 class="sec-title">本周高手榜</h2>
-    <p class="sec-desc">按综合分实时排序，数据每 5 分钟刷新。</p>
-  </div>
-  <div class="lb-card" id="lb-list">
-    <div class="lb-row top"><span class="name">#1 沈砚之</span><span class="time">用时 06:42</span><span class="score">1420 分</span></div>
-    <div class="lb-row"><span class="name">#2 林知夏</span><span class="time">用时 07:18</span><span class="score">1388 分</span></div>
-    <div class="lb-row"><span class="name">#3 周慕白</span><span class="time">用时 08:03</span><span class="score">1355 分</span></div>
-    <div class="lb-row"><span class="name">#4 苏砚清</span><span class="time">用时 08:41</span><span class="score">1312 分</span></div>
-    <div class="lb-row"><span class="name">#5 陈未央</span><span class="time">用时 09:28</span><span class="score">1287 分</span></div>
-  </div>
-</section>
+    <div class="zone-bd">
 
-<!-- 行动召唤 -->
-<section class="final" id="about">
-  <div class="final-card">
-    <h2>今天，给你的大脑来场硬核体操</h2>
-    <p>设置昵称即可上榜，和朋友一同比拼算力。从数独开始，十分钟你就会上瘾。</p>
-    <a class="btn btn-primary" href="sudoku.html" style="padding:16px 32px;font-size:16px">进入游戏大厅</a>
-  </div>
-</section>
+      <!-- C 区：顶部广告窄条 + 首页描述 + 数谜大集合 -->
+      <div class="zone-c">
+        <div class="ad-strip" id="ad-top">栏位建设中</div>
+        <div class="home-hero">
+          <span class="pill-title">燃烧吧！大脑！</span>
+          <p class="sub">20+ 款经典数谜——数独、数织、数回、点灯、搭桥……每天十分钟专注解谜，让逻辑思维 sharper。随时开一局，随时存档。</p>
+        </div>
+
+        <section id="games">
+          <div class="section-head" style="padding:0">
+            <span class="pill-title">数谜大集合</span>
+            <p class="sec-desc">点击卡片进入游戏大厅，选择难度后正式开局。</p>
+          </div>
+          <div class="game-grid">
+            <a class="game-card" href="variants.html">
+              <div class="thumb"><svg viewBox="0 0 245 150"><rect width="245" height="150" rx="12" fill="#0F141D"/><g stroke="#3C4A60" stroke-width="1.5"><line x1="81.6" y1="20" x2="81.6" y2="130"/><line x1="163.3" y1="20" x2="163.3" y2="130"/><line x1="20" y1="56.6" x2="225" y2="56.6"/><line x1="20" y1="93.3" x2="225" y2="93.3"/></g><g stroke="#2A3546" stroke-width="1"><line x1="54.4" y1="20" x2="54.4" y2="130"/><line x1="122.5" y1="20" x2="122.5" y2="130"/><line x1="190.5" y1="20" x2="190.5" y2="130"/><line x1="20" y1="38.3" x2="225" y2="38.3"/><line x1="20" y1="75" x2="225" y2="75"/><line x1="20" y1="111.6" x2="225" y2="111.6"/></g><g font-family="monospace" font-size="18" font-weight="600" fill="#E8ECF4" text-anchor="middle"><text x="37" y="52">5</text><text x="99" y="52">3</text><text x="143" y="52">8</text><text x="207" y="52">1</text><text x="37" y="89">9</text><text x="68" y="89">7</text><text x="143" y="89">4</text><text x="207" y="89">6</text><text x="99" y="124">2</text></g></svg></div>
+              <h3>独！数之天下</h3>
+              <span class="meta">标准 + 12 种变形数独</span>
+            </a>
+            <a class="game-card" href="puzzle.html?g=nonogram">
+              <div class="thumb"><svg viewBox="0 0 245 150"><rect width="245" height="150" rx="12" fill="#0F141D"/><g fill="#1B2230"><rect x="60" y="35" width="125" height="105" rx="6"/></g><g fill="#E8ECF4"><rect x="70" y="45" width="18" height="18"/><rect x="106" y="45" width="18" height="18"/><rect x="142" y="63" width="18" height="18"/><rect x="88" y="81" width="18" height="18"/><rect x="124" y="99" width="18" height="18"/><rect x="160" y="99" width="18" height="18"/></g><g font-family="monospace" font-size="10" fill="#7DB4FF"><text x="46" y="56">2</text><text x="46" y="92">3</text><text x="70" y="32">1</text><text x="124" y="32">2</text></g></svg></div>
+              <h3>数织 Nonogram</h3>
+              <span class="meta">像素逻辑画</span>
+            </a>
+            <a class="game-card" href="puzzle.html?g=thermometers">
+              <div class="thumb"><svg viewBox="0 0 245 150"><rect width="245" height="150" rx="12" fill="#0F141D"/><g transform="translate(122,75)"><rect x="-7" y="-45" width="14" height="70" rx="7" fill="#1B2230" stroke="#3C4A60"/><circle cx="0" cy="35" r="18" fill="#EF4444"/><rect x="-4" y="-40" width="8" height="62" rx="4" fill="#EF4444"/><g stroke="#243044"><line x1="-32" y1="-18" x2="32" y2="-18"/><line x1="-32" y1="2" x2="32" y2="2"/></g></g></svg></div>
+              <h3>温度计 Thermometers</h3>
+              <span class="meta">行列计数</span>
+            </a>
+            <a class="game-card" href="puzzle.html?g=slant">
+              <div class="thumb"><svg viewBox="0 0 245 150"><rect width="245" height="150" rx="12" fill="#0F141D"/><g transform="translate(70,30)"><g stroke="#3C4A60" stroke-width="1"><line x1="0" y1="0" x2="105" y2="0"/><line x1="0" y1="35" x2="105" y2="35"/><line x1="0" y1="70" x2="105" y2="70"/><line x1="0" y1="0" x2="0" y2="70"/><line x1="35" y1="0" x2="35" y2="70"/><line x1="70" y1="0" x2="70" y2="70"/><line x1="105" y1="0" x2="105" y2="70"/></g><g stroke="#3E8BFF" stroke-width="3"><line x1="2" y1="33" x2="33" y2="2"/><line x1="37" y1="68" x2="68" y2="37"/><line x1="72" y1="33" x2="103" y2="2"/><line x1="72" y1="68" x2="103" y2="37"/></g><g font-family="monospace" font-size="11" fill="#FBBF24"><text x="-3" y="-4">2</text><text x="33" y="-4">1</text><text x="70" y="-4">3</text></g></g></svg></div>
+              <h3>划斜线 Slant</h3>
+              <span class="meta">对角逻辑</span>
+            </a>
+            <a class="game-card" href="puzzle.html?g=lightup">
+              <div class="thumb"><svg viewBox="0 0 245 150"><rect width="245" height="150" rx="12" fill="#0F141D"/><g transform="translate(70,30)"><g fill="#1B2230"><rect x="35" y="0" width="35" height="35"/><rect x="0" y="70" width="35" height="35"/><rect x="70" y="70" width="35" height="35"/></g><circle cx="52" cy="52" r="11" fill="#FBBF24"/><g stroke="#FBBF24" stroke-width="2" opacity=".7"><line x1="52" y1="52" x2="52" y2="10"/><line x1="52" y1="52" x2="52" y2="115"/><line x1="52" y1="52" x2="10" y2="52"/><line x1="52" y1="52" x2="115" y2="52"/></g></g></svg></div>
+              <h3>点灯 Light Up</h3>
+              <span class="meta">照明排布</span>
+            </a>
+            <a class="game-card" href="puzzle.html?g=slitherlink">
+              <div class="thumb"><svg viewBox="0 0 245 150"><rect width="245" height="150" rx="12" fill="#0F141D"/><g transform="translate(72,32)" fill="none" stroke="#34D399" stroke-width="3"><polyline points="0,0 70,0 70,35 35,35 35,70 105,70 105,35 105,0 140,0 140,105 0,105 0,0"/></g></svg></div>
+              <h3>数回 Slitherlink</h3>
+              <span class="meta">一笔回路</span>
+            </a>
+            <a class="game-card" href="puzzle.html?g=bridges">
+              <div class="thumb"><svg viewBox="0 0 245 150"><rect width="245" height="150" rx="12" fill="#0F141D"/><g transform="translate(75,35)"><g fill="#3E8BFF"><circle cx="20" cy="20" r="13"/><circle cx="100" cy="20" r="13"/><circle cx="60" cy="80" r="13"/><circle cx="140" cy="80" r="13"/></g><g stroke="#E8ECF4" stroke-width="3"><line x1="33" y1="20" x2="87" y2="20"/><line x1="20" y1="33" x2="20" y2="67"/><line x1="100" y1="33" x2="100" y2="67"/><line x1="73" y1="80" x2="127" y2="80"/></g><g font-family="monospace" font-size="12" fill="#fff" text-anchor="middle"><text x="20" y="25">3</text><text x="100" y="25">2</text><text x="60" y="85">4</text><text x="140" y="85">1</text></g></g></svg></div>
+              <h3>搭桥 Bridges</h3>
+              <span class="meta">岛屿连桥</span>
+            </a>
+            <a class="game-card" href="puzzle.html?g=kakuro">
+              <div class="thumb"><svg viewBox="0 0 245 150"><rect width="245" height="150" rx="12" fill="#0F141D"/><g transform="translate(72,33)"><rect x="0" y="0" width="105" height="84" rx="4" fill="#1B2230"/><g fill="#0F141D" stroke="#3C4A60"><rect x="0" y="0" width="35" height="28"/><rect x="0" y="56" width="35" height="28"/><rect x="70" y="0" width="35" height="28"/><rect x="35" y="28" width="35" height="28"/><rect x="70" y="56" width="35" height="28"/></g><g font-family="monospace" font-size="10" fill="#7DB4FF"><text x="4" y="18">12</text><text x="4" y="74">9</text><text x="74" y="18">15</text><text x="74" y="74">7</text></g><g font-family="monospace" font-size="12" fill="#E8ECF4" text-anchor="middle"><text x="52" y="20">3</text><text x="17" y="48">1</text><text x="52" y="48">4</text><text x="87" y="48">2</text><text x="17" y="76">2</text><text x="52" y="76">3</text><text x="87" y="76">1</text></g></g></svg></div>
+              <h3>卡库罗 Kakuro</h3>
+              <span class="meta">加法填空</span>
+            </a>
+          </div>
+        </section>
+      </div>
+
+      <!-- D 区：栏位建设中 + 广告位 -->
+      <div class="zone-d">
+        <div class="slot-building">栏位建设中</div>
+        <div class="ad-box" id="ad-d">栏位建设中</div>
+      </div>
+
+    </div>
+  </section>
+
+</div><!-- /home-ab -->
 
 <!-- 页脚 -->
 <footer class="footer">
@@ -188,17 +167,20 @@
       <div class="brand-tag">最强大脑的游乐场 · 2026</div>
     </div>
     <div class="footer-links">
-      <div class="footer-col"><span class="ct">产品</span><a href="sudoku.html">数独</a><a href="#games">数织</a><a href="#rank">算力天梯</a></div>
-      <div class="footer-col"><span class="ct">资源</span><a href="tutorial.html">玩法说明</a><a href="#rank">每日挑战</a></div>
-      <div class="footer-col"><span class="ct">关于</span><a href="#about">关于我们</a><a href="#about">联系我们</a></div>
+      <div class="footer-col"><span class="ct">资源</span><a href="tutorial.html">玩法说明</a><a href="rank.html">解谜琅琊榜</a></div>
+      <div class="footer-col"><span class="ct">关于</span><a href="#about">关于我们</a><a href="#about">联系我们</a><a href="privacy.html">隐私政策</a><a href="terms.html">服务条款</a></div>
     </div>
   </div>
   <div class="footer-bottom">
     <span>2026 数谜 ShuMi · 保留所有权利</span>
-    <span>隐私政策 · 服务条款 · 联系我们</span>
   </div>
 </footer>
 
+<script src="js/auth.js"></script>
+<script src="js/level.js"></script>
 <script src="js/home.js"></script>
+  <script>
+  if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){});});}
+  </script>
 </body>
 </html>

@@ -91,7 +91,6 @@ const Sudoku = (() => {
   }
 
   const DIFFICULTY = {
-    '入门':     35,
     '简单':     45,
     '中等':     52,
     '困难':     58,

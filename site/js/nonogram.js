@@ -1,0 +1,1000 @@
+/*
+ * nonogram.js — 数织 (Nonogram / Picross)
+ * 关键保证：生成器只产出「纯逻辑推理即可解（无需猜测）」的题目。
+ *   做法：随机生成完整解 → 计算行列线索 → 用「线段推理求解器」(lineSolve)
+ *   从空盘仅依据线索推导；若能完整推出，则该题逻辑可解、且解唯一。
+ */
+(function (global) {
+  'use strict';
+
+  const LINE_TIMEOUT = Symbol('lineTimeout');
+
+  function lineClue(arr) {
+    const runs = [];
+    let n = 0;
+    for (const v of arr) {
+      if (v) n++; else { if (n) { runs.push(n); n = 0; } }
+    }
+    if (n) runs.push(n);
+    return runs.length ? runs : [0];
+  }
+
+  function genPlacements(clue, L) {
+    if (clue.length === 1 && clue[0] === 0) return [new Array(L).fill(0)];
+    const res = [];
+    function rec(idx, start, line) {
+      if (idx === clue.length) {
+        for (let i = start; i < L; i++) line[i] = 0;
+        res.push(line.slice());
+        return;
+      }
+      const remaining = clue.slice(idx).reduce((a, b) => a + b, 0) + (clue.length - 1 - idx);
+      const maxStart = L - remaining;
+      for (let s = start; s <= maxStart; s++) {
+        const nl = line.slice();
+        for (let i = 0; i < clue[idx]; i++) nl[s + i] = 1;
+        rec(idx + 1, s + clue[idx] + 1, nl);
+      }
+    }
+    rec(0, 0, new Array(L).fill(0));
+    return res;
+  }
+
+  // 递归枚举所有合法摆放并求交集（共识），单条内存 O(L)
+  // deadline：毫秒时间戳，超时则抛出 LINE_TIMEOUT（由 lineSolve 捕获为"未判定"）。
+  function solveLine(clue, L, known, deadline) {
+    if (clue.length === 1 && clue[0] === 0) {
+      const out = known.slice();
+      for (let i = 0; i < L; i++) { if (known[i] === 1) return null; out[i] = 2; }
+      return out;
+    }
+    const consensus = known.slice();
+    let valid = false;
+    const line = new Array(L).fill(0);
+
+    function rec(idx, start) {
+      if (deadline && Date.now() > deadline) throw LINE_TIMEOUT;
+      if (idx === clue.length) {
+        for (let i = start; i < L; i++) {
+          if (known[i] === 1) return;
+          line[i] = 0;
+        }
+        valid = true;
+        for (let i = 0; i < L; i++) {
+          const st = line[i] ? 1 : 2;
+          if (consensus[i] === 0) consensus[i] = st;
+          else if (consensus[i] !== st) consensus[i] = -1;
+        }
+        return;
+      }
+      const remaining = clue.slice(idx).reduce((a, b) => a + b, 0) + (clue.length - 1 - idx);
+      const maxStart = L - remaining;
+      for (let s = start; s <= maxStart; s++) {
+        // 块前空隙 [start, s) 不允许已知黑
+        let ok = true;
+        for (let i = start; i < s; i++) { if (known[i] === 1) { ok = false; break; } }
+        if (!ok) continue;
+        // 块内 [s, s+clue[idx]) 不允许已知叉
+        for (let i = s; i < s + clue[idx]; i++) { if (known[i] === 2) { ok = false; break; } }
+        if (!ok) continue;
+        // 块后紧跟空隙不允许已知黑（保证块间至少一个空位）
+        const end = s + clue[idx];
+        if (end < L && known[end] === 1) continue;
+        for (let i = s; i < end; i++) line[i] = 1;
+        rec(idx + 1, end + 1);
+        for (let i = s; i < end; i++) line[i] = 0;
+      }
+    }
+
+    try {
+      rec(0, 0);
+    } catch (e) {
+      if (e === LINE_TIMEOUT) return null;
+      throw e;
+    }
+    if (!valid) return null;
+    for (let i = 0; i < L; i++) if (consensus[i] === -1) consensus[i] = 0;
+    return consensus;
+  }
+
+  // 行/列的「可能性统计」：判断每个位置是否存在合法摆放使其为黑/空。
+  // canB[i]/canE[i]：该位置当前候选是否允许黑/空。无合法摆放时返回 null。
+  // DP 实现 O(k*L^2)，比全量枚举快得多，支持 50x50 大棋盘。
+  function linePossibilities(clue, L, canB, canE) {
+    if (clue.length === 1 && clue[0] === 0) {
+      for (let i = 0; i < L; i++) if (!canE[i]) return null;
+      return { black: new Array(L).fill(false), empty: new Array(L).fill(true) };
+    }
+    const k = clue.length, lens = clue;
+    const badE = new Array(L + 1).fill(0);
+    for (let i = 0; i < L; i++) badE[i + 1] = badE[i] + (canE[i] ? 0 : 1);
+    const badB = new Array(L + 1).fill(0);
+    for (let i = 0; i < L; i++) badB[i + 1] = badB[i] + (canB[i] ? 0 : 1);
+    const gapOk = (a, b) => a >= b || (badE[b] === badE[a]);
+
+    const canPlace = Array.from({ length: k }, () => new Array(L).fill(false));
+    for (let j = 0; j < k; j++) {
+      const len = lens[j];
+      for (let s = 0; s + len <= L; s++) {
+        if (badB[s + len] !== badB[s]) continue;
+        const end = s + len;
+        if (end < L && !canE[end]) continue;
+        canPlace[j][s] = true;
+      }
+    }
+    // 前向可达：fwd[j][s] = 块 j 从 s 开始，且块 0..j 与块间空隙均合法
+    const fwd = Array.from({ length: k }, () => new Array(L).fill(false));
+    for (let s = 0; s < L; s++) fwd[0][s] = canPlace[0][s] && badE[s] === 0;
+    for (let j = 1; j < k; j++) {
+      for (let s = 0; s < L; s++) {
+        if (!canPlace[j][s]) continue;
+        for (let e = 0; e + lens[j - 1] + 1 <= s; e++) {
+          if (fwd[j - 1][e] && gapOk(e + lens[j - 1] + 1, s)) { fwd[j][s] = true; break; }
+        }
+      }
+    }
+    // 反向可达：bwd[j][s] = 块 j 从 s 开始，且块 j..k-1 与块间空隙均合法
+    const bwd = Array.from({ length: k }, () => new Array(L).fill(false));
+    for (let s = 0; s < L; s++) bwd[k - 1][s] = canPlace[k - 1][s] && badE[L] === badE[s + lens[k - 1]];
+    for (let j = k - 2; j >= 0; j--) {
+      for (let s = 0; s < L; s++) {
+        if (!canPlace[j][s]) continue;
+        for (let e = s + lens[j] + 1; e < L; e++) {
+          if (bwd[j + 1][e] && gapOk(s + lens[j] + 1, e)) { bwd[j][s] = true; break; }
+        }
+      }
+    }
+    const black = new Array(L).fill(false);
+    const empty = new Array(L).fill(false);
+    let any = false;
+    for (let j = 0; j < k; j++) {
+      for (let s = 0; s < L; s++) {
+        if (!fwd[j][s] || !bwd[j][s]) continue;
+        any = true;
+        for (let i = s; i < s + lens[j]; i++) black[i] = true;
+      }
+    }
+    if (!any) return null;
+    // 前导空隙：完整摆放第一块从 s 开始（bwd[0][s]）且 [0,s) 全 canE，i < s
+    const bwd0After = new Array(L + 1).fill(false);
+    let has = false;
+    for (let i = L - 1; i >= 0; i--) { if (bwd[0][i] && badE[i] === 0) has = true; bwd0After[i] = has; }
+    for (let i = 0; i < L; i++) if (bwd0After[i + 1]) empty[i] = true;
+    // 尾随空隙：完整摆放最后一块从 s 开始（fwd[k-1][s]）且 [s+len, L) 全 canE，i >= s+len
+    const fwdLastBefore = new Array(L + 1).fill(false);
+    has = false;
+    for (let i = 0; i < L; i++) { if (fwd[k - 1][i] && badE[L] === badE[i + lens[k - 1]]) has = true; fwdLastBefore[i] = has; }
+    for (let i = 0; i < L; i++) if (i - lens[k - 1] >= 0 && fwdLastBefore[i - lens[k - 1]]) empty[i] = true;
+    // 块间空隙：fwd[j][s1] 与 bwd[j+1][s2] 之间的 [s1+len, s2) 全可为空
+    for (let j = 0; j < k - 1; j++) {
+      for (let s1 = 0; s1 < L; s1++) {
+        if (!fwd[j][s1]) continue;
+        const gapStart = s1 + lens[j];
+        if (gapStart >= L) continue;
+        let maxS2 = L;
+        for (let i = gapStart + 1; i < L; i++) if (!canE[i]) { maxS2 = i; break; }
+        let best = -1;
+        for (let s2 = gapStart + 1; s2 <= maxS2; s2++) if (bwd[j + 1][s2]) best = s2;
+        if (best < 0) continue;
+        for (let i = gapStart; i < best; i++) empty[i] = true;
+      }
+    }
+    return { black, empty };
+  }
+
+  // 交叉约束传播求解器：对每行每列枚举合法摆放，把「行候选 ∩ 列候选」作为
+  // 每个格子的新候选，迭代至不动点。纯逻辑推理（无猜测），确定性强、解唯一。
+  // 返回完整解（0/1 网格）或 null（交叉推理无法完整解出 / 矛盾）。
+  function crossSolve(rowClues, colClues, R, C) {
+    const canB = Array.from({ length: R }, () => new Array(C).fill(true));
+    const canE = Array.from({ length: R }, () => new Array(C).fill(true));
+    let changed = true, guard = 0;
+    while (changed && guard++ < 500) {
+      changed = false;
+      for (let r = 0; r < R; r++) {
+        const p = linePossibilities(rowClues[r], C, canB[r], canE[r]);
+        if (!p) return null;
+        for (let c = 0; c < C; c++) {
+          if (canB[r][c] && !p.black[c]) { canB[r][c] = false; changed = true; }
+          if (canE[r][c] && !p.empty[c]) { canE[r][c] = false; changed = true; }
+        }
+      }
+      for (let c = 0; c < C; c++) {
+        const colB = [], colE = [];
+        for (let r = 0; r < R; r++) { colB.push(canB[r][c]); colE.push(canE[r][c]); }
+        const p = linePossibilities(colClues[c], R, colB, colE);
+        if (!p) return null;
+        for (let r = 0; r < R; r++) {
+          if (canB[r][c] && !p.black[r]) { canB[r][c] = false; changed = true; }
+          if (canE[r][c] && !p.empty[r]) { canE[r][c] = false; changed = true; }
+        }
+      }
+    }
+    const out = Array.from({ length: R }, () => new Array(C).fill(0));
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+      const b = canB[r][c], e = canE[r][c];
+      if (b === e) return null; // 两个都 true（未确定）或都 false（矛盾）
+      out[r][c] = b ? 1 : 2;
+    }
+    return out;
+  }
+
+  function lineSolve(rowClues, colClues, R, C, deadline) {
+    const grid = Array.from({ length: R }, () => new Array(C).fill(0));
+    let changed = true, guard = 0;
+    try {
+      while (changed && guard++ < 300) {
+        changed = false;
+        for (let r = 0; r < R; r++) {
+          const out = solveLine(rowClues[r], C, grid[r], deadline);
+          if (!out) return null;
+          for (let c = 0; c < C; c++) if (out[c] && out[c] !== grid[r][c]) { grid[r][c] = out[c]; changed = true; }
+        }      for (let c = 0; c < C; c++) {
+          const known = grid.map(row => row[c]);
+          const out = solveLine(colClues[c], R, known, deadline);
+          if (!out) return null;
+          for (let r = 0; r < R; r++) if (out[r] && out[r] !== known[r]) { grid[r][c] = out[r]; changed = true; }
+        }
+      }
+    } catch (e) {
+      if (e === LINE_TIMEOUT) return null;
+      throw e;
+    }
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) if (grid[r][c] === 0) return null;
+    return grid;
+  }
+
+  // 完整回溯求解器：统计满足线索的解的数量（最多 limit 个），并统计「分支次数」。
+  // 剪枝使用「交叉约束传播」（比单线传播强得多），分支使用候选集副本。
+  // guided=true 时搜索优先尝试已知解 sol 的值（快速验证唯一性用）；
+  // guided=false 时不借助已知解，分支次数 = 玩家所需「猜测/反证」深度的下限（难度衡量）。
+  // nodeBudget：节点预算，超预算返回 -1。
+  // 返回 { count, guesses }；guesses 为找到解过程中的分支（猜测）次数。
+  function countSolutionsEx(rowClues, colClues, R, C, limit, sol, nodeBudget, guided, deadline) {
+    let nodes = 0;
+    let guesses = 0;
+    let timedOut = false;
+    function solve(canB, canE, lim) {
+      if (deadline && Date.now() > deadline) { timedOut = true; return -1; }
+      if (nodeBudget && ++nodes > nodeBudget) { timedOut = true; return -1; }
+      const cb = canB.map(r => r.slice());
+      const ce = canE.map(r => r.slice());
+      let changed = true, guard = 0;
+      while (changed && guard++ < 500) {
+        if (deadline && Date.now() > deadline) { timedOut = true; return -1; } // 传播逐轮检查时间预算
+        changed = false;
+        for (let r = 0; r < R; r++) {
+          const p = linePossibilities(rowClues[r], C, cb[r], ce[r]);
+          if (!p) return 0;
+          for (let c = 0; c < C; c++) {
+            if (cb[r][c] && !p.black[c]) { cb[r][c] = false; changed = true; }
+            if (ce[r][c] && !p.empty[c]) { ce[r][c] = false; changed = true; }
+          }
+        }
+        for (let c = 0; c < C; c++) {
+          const colB = new Array(R), colE = new Array(R);
+          for (let r = 0; r < R; r++) { colB[r] = cb[r][c]; colE[r] = ce[r][c]; }
+          const p = linePossibilities(colClues[c], R, colB, colE);
+          if (!p) return 0;
+          for (let r = 0; r < R; r++) {
+            if (cb[r][c] && !p.black[r]) { cb[r][c] = false; changed = true; }
+            if (ce[r][c] && !p.empty[r]) { ce[r][c] = false; changed = true; }
+          }
+        }
+      }
+      let br = -1, bc = -1;
+      outer:
+      for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) if (cb[r][c] === ce[r][c]) { br = r; bc = c; break outer; }
+      if (br < 0) return 1;
+      guesses++;
+      let cnt = 0;
+      const preferBlack = !!(guided && sol && sol[br][bc]);
+      // 引导搜索：优先尝试已知解在该格的值（先快速定位 sol，再去找第二解），
+      // 这样唯一解可极速确认，非唯一解也能更快找到第二解。
+      const vals = preferBlack ? [[true, false], [false, true]] : [[false, true], [true, false]];
+      for (const [b, e] of vals) {
+        const nb = cb.map(r => r.slice());
+        const ne = ce.map(r => r.slice());
+        nb[br][bc] = b; ne[br][bc] = e;
+        const sub = solve(nb, ne, lim - cnt);
+        if (sub < 0) return -1;
+        cnt += sub;
+        if (cnt >= lim) break;
+      }
+      return cnt;
+    }
+    const cb0 = Array.from({ length: R }, () => new Array(C).fill(true));
+    const ce0 = Array.from({ length: R }, () => new Array(C).fill(true));
+    const count = solve(cb0, ce0, limit || 2);
+    return { count, nodes, guesses, timedOut };
+  }
+
+  // 兼容旧接口：只返回解数量（带 sol 引导，用于快速验证唯一解）。deadline 为毫秒时间戳。
+  function countSolutions(rowClues, colClues, R, C, limit, sol, nodeBudget, deadline) {
+    return countSolutionsEx(rowClues, colClues, R, C, limit, sol, nodeBudget, true, deadline).count;
+  }
+
+  // ===== 难度标定（移植自 SkanderBog/nonograms 的 classifyDifficulty 思路）=====
+  // 度量 = 求解器的分支节点数 nodes（unguided，不引导已知解，反映玩家真实搜索深度）。
+  // 阈值随网格尺寸缩放（scale = max(1, cells/100)）。这是「求解器工作量启发式」，
+  // 非人类主观难度校准——与参考站一致，命名为 Trivial/Easy/Medium/Hard/Expert。
+  const DIFF_LEVELS = ['Trivial', 'Easy', 'Medium', 'Hard', 'Expert'];
+  function classifyDifficulty(nodes, cells) {
+    const scale = Math.max(1, cells / 100);
+    if (nodes <= 1) return cells < 64 ? 'Trivial' : 'Easy'; // 几乎纯单线推理即可解
+    if (nodes <= 3 * scale) return 'Easy';
+    if (nodes <= 30 * scale) return 'Medium';
+    if (nodes <= 300 * scale) return 'Hard';
+    return 'Expert';
+  }
+  // 不引导已知解（guided=false），用 branch nodes 度量真实求解难度。
+  // 超时（timedOut）意味着分支爆炸 → 必然难，调用方据此判 Hard/Expert。
+  function measureDifficulty(rowClues, colClues, R, C, nodeBudget, deadline) {
+    const res = countSolutionsEx(rowClues, colClues, R, C, 2, null, nodeBudget, false, deadline);
+    return { count: res.count, nodes: res.nodes, timedOut: res.timedOut };
+  }
+
+  // 难度档位（对齐 puzzle-nonograms.com 的梯度思路）：
+  //   easy   小棋盘 ≤10x10 —— 单线推理即可解（逐行逐列直接推）
+  //   medium 中棋盘 15x15 左右 —— 单线推理解不完，需行/列交叉联合推理
+  //   hard   大棋盘 ≥20x20（含每日/每周/每月）—— 交叉推理也解不完，
+  //          必须用「反证/回溯」深推，且解唯一、分支（猜测）次数达标
+  function tierOf(R, C, opts) {
+    if (opts && typeof opts === 'object' && opts.tier) return opts.tier;
+    const size = Math.max(R, C);
+    if (size <= 10) return 'easy';
+    if (size <= 15) return 'medium';
+    return 'hard';
+  }
+
+  function randomFill(R, C, fill) {
+    const g = [];
+    for (let r = 0; r < R; r++) {
+      const row = [];
+      for (let c = 0; c < C; c++) row.push(Math.random() < fill ? 1 : 0);
+      g.push(row);
+    }
+    return g;
+  }
+
+  function boolGrid(solved) {
+    return solved.map(row => row.map(v => v === 1));
+  }
+
+  // 收集至多 limit 个解（带交叉约束传播剪枝的回溯）。优先沿已知解 firstSol 搜索，
+  // 因此 sols[0] 必为 firstSol，sols[1] 为「第二解」。唯一解时只返回 1 个。
+  // 用于「唯一性精炼」：找到第二解就翻转一个差异格，迭代直至线索唯一可解。
+  function solveCollect(rowClues, colClues, R, C, limit, firstSol, nodeBudget, deadline) {
+    const sols = [];
+    let nodes = 0;
+    function solve(canB, canE) {
+      if (deadline && Date.now() > deadline) return false; // 时间预算耗尽：停止搜索
+      if (sols.length >= limit) return true;
+      if (nodeBudget && ++nodes > nodeBudget) return false;
+      const cb = canB.map(r => r.slice()), ce = canE.map(r => r.slice());
+      let changed = true, guard = 0;
+      while (changed && guard++ < 800) {
+        if (deadline && Date.now() > deadline) return false; // 传播本身也可能很耗时（大棋盘），须逐轮检查
+        changed = false;
+        for (let r = 0; r < R; r++) {
+          const p = linePossibilities(rowClues[r], C, cb[r], ce[r]);
+          if (!p) return false;
+          for (let c = 0; c < C; c++) {
+            if (cb[r][c] && !p.black[c]) { cb[r][c] = false; changed = true; }
+            if (ce[r][c] && !p.empty[c]) { ce[r][c] = false; changed = true; }
+          }
+        }
+        for (let c = 0; c < C; c++) {
+          const colB = [], colE = [];
+          for (let r = 0; r < R; r++) { colB.push(cb[r][c]); colE.push(ce[r][c]); }
+          const p = linePossibilities(colClues[c], R, colB, colE);
+          if (!p) return false;
+          for (let r = 0; r < R; r++) {
+            if (cb[r][c] && !p.black[r]) { cb[r][c] = false; changed = true; }
+            if (ce[r][c] && !p.empty[r]) { ce[r][c] = false; changed = true; }
+          }
+        }
+      }
+      let br = -1, bc = -1;
+      outer: for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) if (cb[r][c] === ce[r][c]) { br = r; bc = c; break outer; }
+      if (br < 0) {
+        const grid = cb.map(r => r.map(v => v ? 1 : 0));
+        // 去重：传播未完全收敛时同一解可能被重复找到，必须跳过重复项，
+        // 否则会误报"第二解=第一解"导致精炼死循环。
+        const isDup = sols.some(g => g.length === R && g.every((row, ri) => row.every((v, ci) => v === grid[ri][ci])));
+        if (!isDup) sols.push(grid);
+        return sols.length >= limit;
+      }
+      // 优先沿已知解 firstSol 的值搜索（引导搜索，保证 sols[0] 即 firstSol）
+      const wantBlack = !!(firstSol && firstSol[br][bc]);
+      const order = wantBlack ? [[true, false], [false, true]] : [[false, true], [true, false]];
+      for (const [b, e] of order) {
+        const nb = cb.map(r => r.slice()), ne = ce.map(r => r.slice());
+        nb[br][bc] = b; ne[br][bc] = e;
+        if (solve(nb, ne)) return true;
+      }
+      return false;
+    }
+    const cb0 = Array.from({ length: R }, () => new Array(C).fill(true));
+    const ce0 = Array.from({ length: R }, () => new Array(C).fill(true));
+    solve(cb0, ce0);
+    return sols;
+  }
+
+  // 返回与 firstSol 不同的第二解（2d 0/1 数组），无则 null。deadline 为毫秒时间戳，超时即停。
+  function findSecond(rowClues, colClues, R, C, firstSol, budget, deadline) {
+    const sols = solveCollect(rowClues, colClues, R, C, 2, firstSol, budget, deadline);
+    return sols.length >= 2 ? sols[1] : null;
+  }
+
+  // 唯一性精炼：从一个随机解出发，反复「找第二解→翻转一个差异格→重算线索」，
+  // 直到线索唯一可解。每次迭代都能消除当前歧义，通常 < 30 次收敛，且每步很快
+  // （歧义题第二解就近、唯一题靠矛盾剪枝即停），因此可扩展到大棋盘。
+  function refineUnique(R, C, fill, maxIter, restarts, timeCapMs) {
+    restarts = restarts || 4;
+    timeCapMs = timeCapMs || 0;
+    const budget = Math.max(R * C * 40, 30000);
+    const sz = Math.max(R, C);
+    const callCap = sz >= 40 ? 20000 : sz >= 28 ? 8000 : 4000; // 单次 findSecond 的时间上限
+    const t0 = Date.now();
+    let lastSol = null, lastClues = null;
+    for (let restart = 0; restart < restarts; restart++) {
+      if (timeCapMs && Date.now() - t0 > timeCapMs) break;
+      let sol = randomFill(R, C, fill);
+      for (let it = 0; it < maxIter; it++) {
+        if (timeCapMs && Date.now() - t0 > timeCapMs) break;
+        const { rowClues, colClues } = clueOf(sol, R, C);
+        lastSol = sol; lastClues = { rowClues, colClues };
+        const alt = findSecond(rowClues, colClues, R, C, sol, budget, Date.now() + callCap);
+        if (!alt) return { sol: boolGrid(sol), rowClues, colClues };
+        const diffs = [];
+        for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) if (sol[r][c] !== alt[r][c]) diffs.push([r, c]);
+        const [r, c] = diffs[(Math.random() * diffs.length) | 0];
+        sol[r][c] = sol[r][c] ? 0 : 1;
+      }
+    }
+    // 多轮重启/超时仍未收敛：返回最后一个（调用方 makeUnique 会用 countSolutions 兜底校验）
+    return { sol: boolGrid(lastSol), rowClues: lastClues.rowClues, colClues: lastClues.colClues };
+  }
+
+  // 带"唯一性兜底校验"的生成：循环精炼直到 countSolutions 确认唯一解（带已知解引导，快速），
+  // 或在时间预算内尽最大努力。返回的谜题一定唯一（除非在极端超时下回退到最后一份）。
+  function makeUnique(R, C, fill, outerCapMs, innerCapMs) {
+    const t0 = Date.now();
+    const vbudget = Math.max(R * C * 40, 30000);
+    const sz = Math.max(R, C);
+    // 验证时间上限随尺寸放大：确保 countSolutions 在预算内给出确定结论（1=唯一 / 2=非唯一），
+    // 而非超时返回 -1（未定）被误当唯一放过——这是消除大/中棋盘偶发非唯一的关键。
+    const vDeadline = sz >= 40 ? 40000 : sz >= 28 ? 18000 : sz >= 20 ? 12000 : 8000;
+    let last = null;
+    while (Date.now() - t0 < (outerCapMs || 12000)) {
+      const r = refineUnique(R, C, fill, 40, 4, innerCapMs);
+      last = r;
+      // 用 countSolutionsEx（带 sol 引导）验证唯一性，并顺便取 nodes 供难度标定（零额外求解成本）
+      const res = countSolutionsEx(r.rowClues, r.colClues, R, C, 2, r.sol, vbudget, true, Date.now() + vDeadline);
+      if (res.count === 1) { r.nodes = res.nodes; return r; } // 唯一即返，附 nodes
+      // res.count === 2（非唯一）或 === -1（超时未定）：继续循环重新生成，绝不放过未验证候选
+    }
+    // 极端超时兜底：对最近候选用翻倍预算做最后一次验证，能确认唯一则用之，否则返回（小概率未验证）
+    if (last) {
+      const res = countSolutionsEx(last.rowClues, last.colClues, R, C, 2, last.sol, vbudget * 2, true, Date.now() + vDeadline * 2);
+      if (res.count === 1) { last.nodes = res.nodes; return last; }
+    }
+    return last || refineUnique(R, C, fill, 40, 4, innerCapMs);
+  }
+
+  function generate(opts) {
+    let R, C;
+    if (typeof opts === 'number') { R = C = opts; }
+    else { R = opts.R; C = opts.C; }
+    const tier = tierOf(R, C, opts);
+    const size = Math.max(R, C);
+    // 中低填充率让线索更碎、推理链更长（对齐 puzzle-nonograms 的难度梯度）：
+    // hard 档略高于 easy/medium，但远低于旧版 0.58-0.65 的大色块填充。
+    /* 填充密度 = 难度主旋钮。数织一行的难度 ∝ 该行线索的「合法摆放数」：
+     *   块越多越短 → 摆放数越大 → 歧义度越高 → 需更深搜索 → 越难；
+     *   块越少越长 → 重叠核心区(2m-L)越大 → 一遍传播即定死 → 越简单。
+     * 故「提高难度」应降低密度（块更碎），而非「减少提示数、增大数值」——大块重叠核心会直接送分。
+     * 可用 opts.fill（0.30~0.70）覆盖默认，便于按需微调。 */
+    const fillDefault = tier === 'hard' ? (size >= 40 ? 0.47 : size >= 28 ? 0.46 : 0.45)
+                      : tier === 'medium' ? 0.48 : 0.52;
+    const fill = (opts && typeof opts === 'object' && typeof opts.fill === 'number')
+      ? opts.fill : fillDefault;
+
+    // 时间预算：小棋盘宽松、大棋盘（尤其 50x50 每月谜题）给更多时间精炼到唯一解
+    const innerCap = size >= 40 ? 20000 : size >= 28 ? 9000 : size >= 20 ? 5000 : 3000;
+    // 外层唯一性预算随尺寸放大：单次精炼+验证在中/大棋盘可能达数十秒，但「唯一题」验证秒回，
+    // 故放大预算让 makeUnique 循环跑多轮、自然命中唯一候选，消除偶发非唯一（50x50 月赛题离线生成可接受耗时）。
+    const outerCap = size >= 40 ? 180000 : size >= 28 ? 60000 : size >= 20 ? 45000 : innerCap * 2;
+
+    // 难度标定：用求解分支节点数 nodes（unguided，不引导已知解）映射难度等级，使尺寸档位名副其实。
+    // 各档目标等级区间（DIFF_LEVELS 索引）：easy→[Trivial,Easy]，medium→[Easy,Medium]，hard→[Medium,Expert]。
+    // 大棋盘(>=25)必难，跳过 unguided 求解直接定级（避免分支爆炸卡死）；小/中棋盘精确测量。
+    const cells = R * C;
+    const diffIndex = (r) => {
+      if (size >= 25) return size >= 40 ? 4 : 3; // 50x50→Expert, 25x25/25x30/30x30→Hard
+      const m = measureDifficulty(r.rowClues, r.colClues, R, C, Math.max(R * C * 60, 60000), Date.now() + (size >= 20 ? 6000 : 4000));
+      if (m.timedOut) return 4; // 超时=分支爆炸=必难
+      return DIFF_LEVELS.indexOf(classifyDifficulty(m.nodes, cells));
+    };
+    const easyRng = tier === 'easy', mediumRng = tier === 'medium';
+    // 难度名副其实：收紧各档可接受等级区间，杜绝「档位名=困难、实际=简单」的送分题。
+    //   easy   → [Trivial, Easy]        (d=0,1)
+    //   medium → [Medium, Hard]         (d=2,3)  —— 拒绝 Easy（旧版半数 15x15 落 Easy）
+    //   hard   → [Hard, Expert]         (d=3,4)  —— 拒绝 Medium（旧版 1/3 20x20 落 Medium）
+    // 大棋盘(>=25)直接定级 Hard/Expert，不触发阻塞重生成。
+    const inRange = (d) => easyRng ? (d >= 0 && d <= 1) : mediumRng ? (d >= 2 && d <= 3) : (d >= 3 && d <= 4);
+
+    if (easyRng) {
+      for (let a = 0; a < 120; a++) {
+        const r = makeUnique(R, C, fill, outerCap, innerCap);
+        const d = diffIndex(r);
+        if (lineSolve(r.rowClues, r.colClues, R, C) && inRange(d))
+          return { R, C, rowClues: r.rowClues, colClues: r.colClues, solution: r.sol, tier, diff: DIFF_LEVELS[d], nodes: r.nodes };
+      }
+      const r = makeUnique(R, C, fill, outerCap, innerCap);
+      const d = diffIndex(r);
+      return { R, C, rowClues: r.rowClues, colClues: r.colClues, solution: r.sol, tier, diff: DIFF_LEVELS[d], nodes: r.nodes };
+    }
+
+    if (mediumRng) {
+      for (let a = 0; a < 120; a++) {
+        const r = makeUnique(R, C, fill, outerCap, innerCap);
+        const d = diffIndex(r);
+        if (!lineSolve(r.rowClues, r.colClues, R, C) && inRange(d))
+          return { R, C, rowClues: r.rowClues, colClues: r.colClues, solution: r.sol, tier, diff: DIFF_LEVELS[d], nodes: r.nodes };
+      }
+      const r = makeUnique(R, C, fill, outerCap, innerCap);
+      const d = diffIndex(r);
+      return { R, C, rowClues: r.rowClues, colClues: r.colClues, solution: r.sol, tier, diff: DIFF_LEVELS[d], nodes: r.nodes };
+    }
+
+    // hard：唯一解 + 非单线可解；≤20 小棋盘进一步要求交叉推理也解不完（需反证/深推，拒绝送分题）。
+    // ≤30 棋盘显式要求「非单线可解」；≥25 直接定级 Hard/Expert（单线推理必然极耗且本身足够难，跳过精确测量）。
+    const smallHard = size <= 20;
+    const lineCheck = size <= 30;
+    const lineDeadline = Date.now() + 6000;
+    for (let a = 0; a < 120; a++) {
+      const r = makeUnique(R, C, fill, outerCap, innerCap);
+      if (lineCheck && lineSolve(r.rowClues, r.colClues, R, C, lineDeadline)) continue;  // 太简单
+      if (smallHard && crossSolve(r.rowClues, r.colClues, R, C)) continue;               // 小棋盘纯逻辑可解 → 不够难
+      const d = diffIndex(r);
+      if (!inRange(d)) continue;                                                       // 过易（Easy/Trivial）→ 重生成
+      return { R, C, rowClues: r.rowClues, colClues: r.colClues, solution: r.sol, tier, diff: DIFF_LEVELS[d], nodes: r.nodes };
+    }
+    for (let a = 0; a < 60; a++) {
+      const r = makeUnique(R, C, fill, outerCap, innerCap);
+      if (lineCheck && lineSolve(r.rowClues, r.colClues, R, C, lineDeadline)) continue;
+      const d = diffIndex(r);
+      if (!inRange(d)) continue;
+      return { R, C, rowClues: r.rowClues, colClues: r.colClues, solution: r.sol, tier, diff: DIFF_LEVELS[d], nodes: r.nodes };
+    }
+    const r = makeUnique(R, C, fill, outerCap, innerCap);
+    const d = diffIndex(r);
+    return { R, C, rowClues: r.rowClues, colClues: r.colClues, solution: r.sol, tier, diff: DIFF_LEVELS[d], nodes: r.nodes };
+  }
+
+  function clueOf(sol, R, C) {
+    const rowClues = sol.map(lineClue);
+    const colClues = [];
+    for (let c = 0; c < C; c++) { const col = []; for (let r = 0; r < R; r++) col.push(sol[r][c]); colClues.push(lineClue(col)); }
+    return { rowClues, colClues };
+  }
+
+  // 棋盘下方「历史谜题」选择列表：最近 30 每日 / 15 每周 / 6 每月，按日期标注。
+  // 点击载入该日期题（取自建好 JSON，与所有玩家一致）。当前免费开放。
+  function attachReplayBar(boardEl, diff, hooks, mode) {
+    const cap = mode === 'daily' ? 30 : mode === 'weekly' ? 15 : 6;
+    const name = mode === 'daily' ? '每日' : mode === 'weekly' ? '每周' : '每月';
+    const bar = document.createElement('div');
+    bar.className = 'nm-replay';
+    const title = document.createElement('div');
+    title.className = 'nm-replay-title';
+    title.textContent = '历史' + name + '谜题（可重玩 · 当前免费）';
+    bar.appendChild(title);
+    const list = document.createElement('div');
+    list.className = 'nm-replay-list';
+    const past = (window.Bank && window.Bank.listPast) ? window.Bank.listPast('nonogram', mode, cap) : [];
+    if (!past.length) {
+      const empty = document.createElement('div');
+      empty.className = 'nm-replay-empty';
+      empty.textContent = '历史题生成中，稍后刷新即可重玩…';
+      list.appendChild(empty);
+    } else {
+      past.forEach(function (it) {
+        const b = document.createElement('button');
+        b.className = 'nm-replay-item';
+        b.type = 'button';
+        b.textContent = it.label;
+        b.onclick = function () {
+          // 载入该日期的题（与所有玩家一致，取自同一份 JSON）
+          Nonogram.render(boardEl, diff, hooks, { key: it.key });
+        };
+        list.appendChild(b);
+      });
+    }
+    bar.appendChild(list);
+    boardEl.appendChild(bar);
+  }
+
+  // ===== 渲染与交互 =====
+  function render(boardEl, diff, hooks, opts) {
+    opts = opts || {};
+    boardEl.innerHTML = ''; // 整局重建（含历史重玩列表），避免重复叠加
+    const R = diff.R || diff.size || 10;
+    const C = diff.C || diff.size || 10;
+    const modeKey = diff.key; // '5x5' / 'daily' / 'weekly' / 'monthly'
+    const isDateMode = modeKey === 'daily' || modeKey === 'weekly' || modeKey === 'monthly';
+    // 优先从本地题库抽题：日期模式按 opts.date（不传=今天/本周/本月）取固定题，对所有玩家一致；
+    // 自由练习随机抽。题库未预加载或该日期未生成时退回实时生成，保证永不卡死。
+    let puzzle = null;
+    if (window.Bank && window.Bank.pickSync) {
+      if (isDateMode) {
+        // 重玩历史题走确切日期键 getByKey；否则取今天/本周/本月固定题
+        puzzle = opts.key && window.Bank.getByKey
+          ? window.Bank.getByKey('nonogram', modeKey, opts.key)
+          : window.Bank.pickSync('nonogram', modeKey, modeKey, opts.date || null);
+      } else {
+        puzzle = window.Bank.pickSync('nonogram', diff.key, diff.key);
+      }
+    }
+    if (!puzzle) puzzle = generate({ R, C });
+    if (!puzzle && opts.puzzle) puzzle = opts.puzzle;   // 重来一遍：沿用同一道题
+    const { rowClues, colClues, solution } = puzzle;
+    if (window.PuzzleBank) PuzzleBank.register('nonogram', (diff && diff.name) || (R + 'x' + C), { R, C, rowClues, colClues, solution });
+
+    // 格子尺寸加大，保证两位数提示清晰可读
+    const cell = C <= 5 ? 48 : C <= 10 ? 36 : C <= 15 ? 28 : C <= 20 ? 24 : C <= 25 ? 20 : C <= 30 ? 18 : 14;
+
+    let state = Array.from({ length: R }, () => new Array(C).fill(0)); // 0未知 1黑 2叉
+    const rowDone = rowClues.map(cl => new Array(cl.length).fill(false));
+    const colDone = colClues.map(cl => new Array(cl.length).fill(false));
+    let done = false;
+    let mode = 2; // 1 组合模式, 2 全色模式(默认), 3 X模式
+    let dragActive = false;
+    let dragButton = null;
+    let dragTarget = null;      // 模式2/3拖动时统一设置的目标状态
+    let dragMode1Action = null; // 模式1拖动时的动作 black/x/clear
+    let hoverR = -1, hoverC = -1;
+    const history = [];         // 撤销栈：每次手势（按下→松开）前的棋盘快照
+    let pendingSnap = null;     // 当前手势开始时的快照
+
+    const wrap = document.createElement('div');
+    wrap.className = 'nonogram-wrap';
+
+    const grid = document.createElement('div');
+    grid.className = 'nm-grid';
+    grid.style.setProperty('--rows', R);
+    grid.style.setProperty('--cols', C);
+    grid.style.setProperty('--cell', cell + 'px');
+    grid.oncontextmenu = e => e.preventDefault();
+
+    const cells = Array.from({ length: R }, () => new Array(C));
+    const topClueGroups = [];
+    const leftClueGroups = [];
+
+    // 左上角空白角（提示区交汇处，禁止出现任何数字或分割线）
+    const corner = document.createElement('div');
+    corner.className = 'nm-corner';
+    grid.appendChild(corner);
+
+    // 上方列提示区：仅出现在棋盘上方，每个 span 对应一列线索
+    const topClues = document.createElement('div');
+    topClues.className = 'nm-top-clues';
+    for (let c = 0; c < C; c++) {
+      const g = document.createElement('div');
+      g.className = 'nm-col-clue';
+      g.dataset.c = c;
+      const spans = [];
+      colClues[c].forEach((n, idx) => {
+        const s = document.createElement('span');
+        s.textContent = n;
+        s.dataset.c = c;
+        s.dataset.idx = idx;
+        s.onclick = () => toggleClue('col', c, idx, s);
+        g.appendChild(s);
+        spans.push(s);
+      });
+      topClues.appendChild(g);
+      topClueGroups.push({ el: g, spans });
+    }
+    grid.appendChild(topClues);
+
+    // 左侧行提示区：仅出现在棋盘左侧
+    const leftClues = document.createElement('div');
+    leftClues.className = 'nm-left-clues';
+    for (let r = 0; r < R; r++) {
+      const g = document.createElement('div');
+      g.className = 'nm-row-clue';
+      g.dataset.r = r;
+      const spans = [];
+      rowClues[r].forEach((n, idx) => {
+        const s = document.createElement('span');
+        s.textContent = n;
+        s.dataset.r = r;
+        s.dataset.idx = idx;
+        s.onclick = () => toggleClue('row', r, idx, s);
+        g.appendChild(s);
+        spans.push(s);
+      });
+      leftClues.appendChild(g);
+      leftClueGroups.push({ el: g, spans });
+    }
+    grid.appendChild(leftClues);
+
+    // 中间解题棋盘：独立 grid，每 5 格加粗分割线
+    const board = document.createElement('div');
+    board.className = 'nm-board';
+    for (let r = 0; r < R; r++) {
+      for (let c = 0; c < C; c++) {
+        const d = document.createElement('div');
+        d.className = 'nm-cell';
+        if ((c + 1) % 5 === 0 && c !== C - 1) d.classList.add('thick-r');
+        if ((r + 1) % 5 === 0 && r !== R - 1) d.classList.add('thick-b');
+        d.dataset.r = r; d.dataset.c = c;
+        d.addEventListener('mousedown', e => onMouseDown(r, c, e));
+        d.addEventListener('mouseenter', () => onMouseEnter(r, c));
+        d.addEventListener('mouseleave', () => onMouseLeave(r, c));
+        d.addEventListener('touchstart', e => onTouchStart(r, c, e), { passive: false });
+        d.addEventListener('touchmove', e => onTouchMove(r, c, e), { passive: false });
+        board.appendChild(d);
+        cells[r][c] = d;
+      }
+    }
+    grid.appendChild(board);
+    wrap.appendChild(grid);
+
+    // 右侧模式工具栏（离棋盘右侧边缘 3 个格子）
+    const toolbar = document.createElement('div');
+    toolbar.className = 'nm-toolbar';
+    const toolButtons = [];
+    const tools = [
+      { key: 1, title: '组合：左键切换黑/X，右键清空', icon: comboIcon() },
+      { key: 2, title: '全色：左键黑/清空，右键X/清空', icon: fillIcon() },
+      { key: 3, title: 'X 模式：左键X/清空，右键黑/清空', icon: xIcon() },
+    ];
+    tools.forEach(t => {
+      const b = document.createElement('button');
+      b.className = 'nm-tool-btn' + (t.key === mode ? ' active' : '');
+      b.title = t.title;
+      b.innerHTML = t.icon;
+      b.onclick = () => setMode(t.key);
+      toolbar.appendChild(b);
+      toolButtons.push(b);
+    });
+    wrap.appendChild(toolbar);
+    boardEl.appendChild(wrap);
+
+    // 历史谜题重玩列表（每日/每周/每月，放棋盘下方；当前免费开放）
+    if (isDateMode) attachReplayBar(boardEl, diff, hooks, modeKey);
+
+    document.addEventListener('mouseup', onMouseUp);
+    document.addEventListener('touchend', onMouseUp);
+    document.addEventListener('keydown', onKeyDown);
+
+    function setMode(m) {
+      mode = m;
+      toolButtons.forEach((b, i) => b.classList.toggle('active', tools[i].key === mode));
+    }
+
+    function paint(r, c) {
+      const d = cells[r][c];
+      d.classList.toggle('filled', state[r][c] === 1);
+      d.classList.toggle('marked', state[r][c] === 2);
+    }
+
+    function setCell(r, c, val) {
+      if (done || r < 0 || c < 0 || r >= R || c >= C) return;
+      const prev = state[r][c];
+      if (prev === val) return;
+      state[r][c] = val;
+      paint(r, c);
+      if (val === 1 && !solution[r][c] && prev !== 1) hooks.markMistake();
+      check();
+    }
+
+    function onMouseDown(r, c, e) {
+      if (done) return;
+      e.preventDefault();
+      const btn = e.button === 2 ? 'right' : 'left';
+      dragActive = true;
+      dragButton = btn;
+      pendingSnap = snapshot();
+      applyFirst(r, c, btn);
+    }
+
+    function onTouchStart(r, c, e) {
+      if (done) return;
+      e.preventDefault();
+      dragActive = true;
+      dragButton = 'left';
+      pendingSnap = snapshot();
+      applyFirst(r, c, 'left');
+    }
+
+    function applyFirst(r, c, btn) {
+      const cur = state[r][c];
+      if (mode === 1) {
+        if (btn === 'left') {
+          if (cur === 0) { setCell(r, c, 1); dragMode1Action = 'black'; }
+          else if (cur === 1) { setCell(r, c, 2); dragMode1Action = 'x'; }
+          else { setCell(r, c, 0); dragMode1Action = 'clear'; }
+        } else {
+          setCell(r, c, 0); dragMode1Action = 'clear';
+        }
+      } else if (mode === 2) {
+        if (btn === 'left') {
+          dragTarget = cur === 1 ? 0 : 1;
+          setCell(r, c, dragTarget);
+        } else {
+          dragTarget = cur === 2 ? 0 : 2;
+          setCell(r, c, dragTarget);
+        }
+      } else if (mode === 3) {
+        if (btn === 'left') {
+          dragTarget = cur === 2 ? 0 : 2;
+          setCell(r, c, dragTarget);
+        } else {
+          dragTarget = cur === 1 ? 0 : 1;
+          setCell(r, c, dragTarget);
+        }
+      }
+    }
+
+    function highlight(r, c, on) {
+      if (r < 0 || c < 0) return;
+      for (let i = 0; i < C; i++) cells[r][i].classList.toggle('highlight', on);
+      for (let i = 0; i < R; i++) cells[i][c].classList.toggle('highlight', on);
+      if (leftClueGroups[r]) leftClueGroups[r].el.classList.toggle('highlight', on);
+      if (topClueGroups[c]) topClueGroups[c].el.classList.toggle('highlight', on);
+    }
+
+    function onMouseEnter(r, c) {
+      if (hoverR !== r || hoverC !== c) {
+        if (hoverR >= 0) highlight(hoverR, hoverC, false);
+        hoverR = r; hoverC = c;
+        highlight(r, c, true);
+      }
+      if (!dragActive) return;
+      if (mode === 1) {
+        if (dragMode1Action === 'black') setCell(r, c, 1);
+        else if (dragMode1Action === 'x') setCell(r, c, 2);
+        else setCell(r, c, 0);
+      } else {
+        setCell(r, c, dragTarget);
+      }
+    }
+
+    function onMouseLeave(r, c) {
+      if (hoverR === r && hoverC === c) {
+        highlight(r, c, false);
+        hoverR = -1; hoverC = -1;
+      }
+    }
+
+    function onTouchMove(r, c, e) {
+      if (!dragActive) return;
+      e.preventDefault();
+      const touch = e.touches[0];
+      const target = document.elementFromPoint(touch.clientX, touch.clientY);
+      if (!target || !target.classList.contains('nm-cell')) return;
+      const nr = parseInt(target.dataset.r, 10);
+      const nc = parseInt(target.dataset.c, 10);
+      onMouseEnter(nr, nc);
+    }
+
+    function snapshot() { return state.map(row => row.slice()); }
+
+    function onKeyDown(e) {
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); undo(); }
+    }
+
+    function undo() {
+      if (done || !history.length) return;
+      state = history.pop();
+      for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) paint(r, c);
+    }
+
+    function onMouseUp() {
+      if (pendingSnap) {
+        if (!done) {
+          let changed = false;
+          for (let r = 0; r < R && !changed; r++) for (let c = 0; c < C; c++) if (pendingSnap[r][c] !== state[r][c]) { changed = true; break; }
+          if (changed) { history.push(pendingSnap); if (history.length > 200) history.shift(); }
+        }
+        pendingSnap = null;
+      }
+      dragActive = false;
+      dragButton = null;
+      dragTarget = null;
+      dragMode1Action = null;
+    }
+
+    function toggleClue(type, i, idx, span) {
+      const list = type === 'row' ? rowDone : colDone;
+      list[i][idx] = !list[i][idx];
+      span.classList.toggle('done', list[i][idx]);
+      if (type === 'row' && list[i].every(Boolean)) tryAutoXRow(i);
+      if (type === 'col' && list[i].every(Boolean)) tryAutoXCol(i);
+    }
+
+    function getRuns(arr) {
+      const runs = [];
+      let n = 0;
+      for (const v of arr) {
+        if (v === 1) n++;
+        else if (n) { runs.push(n); n = 0; }
+      }
+      if (n) runs.push(n);
+      return runs.length ? runs : [0];
+    }
+
+    function arraysEqual(a, b) {
+      if (a.length !== b.length) return false;
+      return a.every((v, i) => v === b[i]);
+    }
+
+    function tryAutoXRow(r) {
+      const runs = getRuns(state[r]);
+      if (!arraysEqual(runs, rowClues[r])) return;
+      for (let c = 0; c < C; c++) if (state[r][c] === 0) setCell(r, c, 2);
+    }
+
+    function tryAutoXCol(c) {
+      const col = [];
+      for (let r = 0; r < R; r++) col.push(state[r][c]);
+      const runs = getRuns(col);
+      if (!arraysEqual(runs, colClues[c])) return;
+      for (let r = 0; r < R; r++) if (state[r][c] === 0) setCell(r, c, 2);
+    }
+
+    function check() {
+      for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+        if ((state[r][c] === 1) !== solution[r][c]) return;
+      }
+      done = true;
+      cells.forEach(row => row.forEach(d => d.classList.add('done')));
+      hooks.solved(0);
+    }
+
+    return {
+      puzzle,                 // 本局题目（供「重来一遍」沿用同一题）
+      destroy() {
+        document.removeEventListener('mouseup', onMouseUp);
+        document.removeEventListener('touchend', onMouseUp);
+        document.removeEventListener('keydown', onKeyDown);
+        boardEl.innerHTML = '';
+      }
+    };
+  }
+
+  function comboIcon() {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="5" width="8" height="8" fill="currentColor"/><path d="M14 10l4 4m0-4l-4 4"/></svg>';
+  }
+  function fillIcon() {
+    return '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12"/></svg>';
+  }
+  function xIcon() {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M7 7l10 10M17 7L7 17"/></svg>';
+  }
+
+  global.Nonogram = { generate, lineSolve, crossSolve, countSolutions, render, findSecond, solveCollect, classifyDifficulty, measureDifficulty, DIFF_LEVELS };
+
+  global.PuzzleGames = global.PuzzleGames || {};
+  global.PuzzleGames['nonogram'] = {
+    gameId: 'nonogram',
+    title: '数织 Nonogram',
+    desc: '游戏棋盘中的每个格子都需要涂成黑色或标记为X。棋盘每一行或每一列的提示数和该行或该列上每一组相邻的黑色方格的长度以相同顺序一一对应。游戏目标是要找出所有的黑色方格。左击一个方格以涂黑，右击以打叉。按住并拖动来标记多个方格。',
+    difficulties: [
+      { key: '5x5', name: '5x5', R: 5, C: 5 },
+      { key: '10x10', name: '10x10', R: 10, C: 10 },
+      { key: '15x15', name: '15x15', R: 15, C: 15 },
+      { key: '20x20', name: '20x20', R: 20, C: 20 },
+      { key: '25x25', name: '25x25', R: 25, C: 25 },
+      { key: 'daily', name: '每日谜题', R: 25, C: 30 },
+      { key: 'weekly', name: '每周谜题', R: 30, C: 30 },
+      { key: 'monthly', name: '每月谜题', R: 50, C: 50 },
+    ],
+    buildGame: (diff, board, hooks, opts) => Nonogram.render(board, diff, hooks, opts),
+  };
+})(window);

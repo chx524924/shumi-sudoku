@@ -1,8 +1,6 @@
-/* 首页动态：实时拉取后端共享的算力天梯与动态，所有玩家可见 */
+/* 首页动态：实时动态 + 用户等级卡（大脑） */
 (function () {
   const feedEl = document.getElementById('feed-list');
-  const miniEl = document.getElementById('mini-rank');
-  const lbEl = document.getElementById('lb-list');
 
   function esc(s) {
     return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -24,14 +22,9 @@
 
   async function load() {
     try {
-      const [f, b] = await Promise.all([
-        fetch('/api/feed'),
-        fetch('/api/board?period=day'),
-      ]);
+      const f = await fetch('/api/feed');
       const feed = f.ok ? await f.json() : null;
-      const board = b.ok ? await b.json() : null;
       if (feed && feed.feed) renderFeed(feed.feed);
-      if (board && board.board) { renderMini(board.board); renderLb(board.board); }
     } catch (e) { /* 接口不可用时保留静态兜底内容 */ }
   }
 
@@ -39,30 +32,23 @@
     if (!feedEl || !items.length) return;
     feedEl.innerHTML = items.map(it => `
       <div class="feed-item">
-        <div class="feed-avatar">${esc((it.name || '?').slice(0, 1))}</div>
         <div class="feed-body">
-          <div class="feed-line">${esc(it.text)}</div>
+          <div class="feed-line"><span class="feed-mark">•</span>${esc(it.text)}</div>
           <div class="feed-time">${ago(it.ts)}</div>
         </div>
       </div>`).join('');
   }
-  function renderMini(list) {
-    if (!miniEl) return;
-    const top = list.slice(0, 5);
-    if (!top.length) return;
-    miniEl.innerHTML = top.map((r, i) =>
-      `<div class="mr-row ${i === 0 ? 'mr-top' : ''}"><span class="mr-name">#${i + 1} ${esc(r.name)}</span><span class="mr-val">${fmt(r.time)} · ${r.score}分</span></div>`
-    ).join('');
-  }
-  function renderLb(list) {
-    if (!lbEl) return;
-    const top = list.slice(0, 5);
-    if (!top.length) return;
-    lbEl.innerHTML = top.map((r, i) =>
-      `<div class="lb-row ${i === 0 ? 'top' : ''}"><span class="name">#${i + 1} ${esc(r.name)}</span><span class="time">用时 ${fmt(r.time)}</span><span class="score">${r.score} 分</span></div>`
-    ).join('');
+  // 用户等级卡（首页显示总等级；由 Level 模块渲染大脑 + 等级）
+  function refreshUserCard() {
+    const el = document.getElementById('user-card');
+    if (el && window.Level) Level.renderInto(el);
   }
 
   load();
   setInterval(load, 30000);
+  refreshUserCard();
+  setInterval(refreshUserCard, 20000);   // 登录态/等级变化后自动同步
+
+  // 导航栏身份徽标（游客 / 已登录 + 登录按钮），由 Auth 统一维护
+  try { if (window.Auth) Auth.renderBadge(document.getElementById('auth-badge')); } catch (e) {}
 })();

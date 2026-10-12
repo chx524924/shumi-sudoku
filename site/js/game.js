@@ -67,16 +67,6 @@
   let gameStarted = false;       // 是否已进入游戏状态
   let notesMode = false;         // 笔记模式：false=确认模式(填确定数字)，true=笔记模式(填候选铅笔数)
 
-  const BASE = {
-    '入门': 500, '简单': 800, '中等': 1200, '困难': 1600,
-    '每日数独': 2000, '每周数独': 2800, '每月数独': 4000,
-  };
-
-  const LEVEL_BASE_POINTS = {
-    '入门': 5, '简单': 10, '中等': 15, '困难': 20,
-    '每日数独': 25, '每周数独': 30, '每月数独': 40,
-  };
-
   /* ========== 玩家身份 + 后端 API ========== */
   // 每个浏览器一个稳定 clientId（不登录也能跨会话记住你）；昵称由玩家自定
   const CLIENT = (() => {
@@ -93,7 +83,7 @@
     };
   })();
 
-  let serverTotalScore = null; // 来自后端的算力值，优先展示
+  let serverCompletedGames = 0; // 来自后端的已完成局数
 
   async function apiGet(path) {
     try { const r = await fetch(path); if (!r.ok) return null; return await r.json(); }
@@ -106,19 +96,7 @@
     } catch { return null; }
   }
 
-  /* ========== 登录 / 账号流程 ========== */
-  function openLoginModal() {
-    if (!loginPop) return;
-    if (loginInput) loginInput.value = CLIENT.getName() || '';
-    if (loginPass) loginPass.value = '';
-    showLoginErr('');
-    loginPop.classList.add('show');
-    // 已填昵称则聚焦密码框，否则聚焦昵称框
-    setTimeout(() => (CLIENT.getName() ? loginPass : loginInput)?.focus(), 50);
-  }
-  function closeLoginModal() { loginPop?.classList.remove('show'); }
-  function showLoginErr(msg) { if (loginErr) loginErr.textContent = msg || ''; }
-
+  /* ========== 身份 / 账号状态（统一走 Auth） ========== */
   function updateProfileUI() {
     const name = CLIENT.getName();
     if (name) {
@@ -132,51 +110,41 @@
     }
   }
 
-  function refreshAfterLogin() {
-    // 刷新排行榜，确保 isMe 与昵称展示最新
-    renderRank(currentRankTab || 'day', rankListEl);
-    renderRank('day', lobbyRankListEl);
-    // 重新拉后端 profile，刷新算力值
-    apiGet('/api/me?clientId=' + encodeURIComponent(CLIENT.id())).then(me => {
-      if (me && me.ok && me.profile) {
-        serverTotalScore = me.profile.totalScore;
-        updateScoreTotal();
-      }
+  // 刷新「已通关」计数（后端按昵称聚合）
+  async function updateCompleted() {
+    const me = await apiGet('/api/me?clientId=' + encodeURIComponent(CLIENT.id()));
+    serverCompletedGames = (me && me.ok && me.profile) ? (me.profile.completedGames || 0) : 0;
+    if (scoreTotalEl) scoreTotalEl.textContent = serverCompletedGames;
+    if (lsScoreEl) lsScoreEl.textContent = serverCompletedGames;
+  }
+
+  // 通关后记录成绩：已登录直接记；未登录（游客）弹登录/注册，成功后再记
+  let sessionId = null;
+  async function startPlaylog() {
+    sessionId = null;
+    const st = await apiPost('/api/playlog/start', {
+      clientId: CLIENT.id(), name: CLIENT.getName() || '', level, game: 'sudoku',
     });
+    if (st && st.ok) sessionId = st.id;
   }
-
-  // 登录 / 注册合一：昵称 + 密码；guest=true 时免密码游客试玩
-  async function doLogin(rawName, rawPass, opts) {
-    opts = opts || {};
-    if (opts.guest) {
-      const gname = (rawName || '').trim() || ('游客' + Math.floor(Math.random() * 9000 + 1000));
-      CLIENT.setName(gname);
-      localStorage.setItem('shumi_logged_in', '1');
-      updateProfileUI();
-      closeLoginModal();
-      refreshAfterLogin();
-      return true;
+  async function finishRecording() {
+    let identity;
+    if (CLIENT.getName()) {
+      identity = { name: CLIENT.getName(), clientId: CLIENT.id() };
+    } else {
+      try { identity = await Auth.requireSession(); } catch { identity = null; }
+      if (identity) { CLIENT.setName(identity.name); localStorage.setItem('shumi_logged_in', '1'); }
     }
-    const name = (rawName || '').trim();
-    const pass = rawPass || '';
-    if (!name) { showLoginErr('请填写昵称'); return false; }
-    if (!pass) { showLoginErr('请填写密码'); return false; }
-    const res = await apiPost('/api/login', { name, password: pass });
-    if (!res) { showLoginErr('网络错误，请稍后再试'); return false; }
-    if (!res.ok) { showLoginErr(res.error || '登录失败'); return false; }
-    CLIENT.setName(name);
-    localStorage.setItem('shumi_logged_in', '1');
     updateProfileUI();
-    closeLoginModal();
-    refreshAfterLogin();
-    return true;
-  }
-
-  function doSwitchAccount() {
-    CLIENT.setName('');
-    localStorage.removeItem('shumi_logged_in');
-    updateProfileUI();
-    openLoginModal();
+    if (!identity) return null;
+    if (!sessionId) {
+      const st = await apiPost('/api/playlog/start', { clientId: identity.clientId, name: identity.name, level, game: 'sudoku' });
+      if (st && st.ok) sessionId = st.id;
+    }
+    if (sessionId) {
+      await apiPost('/api/playlog/complete', { id: sessionId, time: elapsed, mistakes, name: identity.name, clientId: identity.clientId });
+    }
+    return identity;
   }
 
   /* ========== localStorage 数据管理 ========== */
@@ -197,28 +165,16 @@
   function createEmptyStats() {
     return {
       history: [], best: null, total: 0, wins: 0,
-      totalScore: 0,                       // 累计「算力值」
-      daily: { date: todayStr(), games: [], score: 0 }, // 当日对局
-      settlementLog: [],                   // 结算记录
     };
   }
 
-  /* ========== 计分系统：算力值 + 每日 0 点名次结算 ========== */
-
-  function todayStr(d = new Date()) {
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  }
-
-  // 说明：排行榜对手与每日结算已移至后端（server.js）统一计算，前端只负责展示。
-
-  /** 记录一局结果（本地个人统计：最佳/平均/历史，仅用于个人回顾，不影响全局排行）*/
-  function recordGame(lv, timeSec, errCount, sc, won) {
+  /** 记录一局结果（本地个人统计：最佳/平均/历史，仅用于个人回顾）*/
+  function recordGame(lv, timeSec, errCount, won) {
     const s = loadStats();
     const entry = {
       level: lv,
       time: timeSec,
       errors: errCount,
-      score: sc,
       won: won,
       date: new Date().toISOString(),
     };
@@ -228,7 +184,7 @@
     if (won) {
       s.wins++;
       if (!s.best || timeSec < s.best.time) {
-        s.best = { time: timeSec, level: lv, score: sc, date: entry.date };
+        s.best = { time: timeSec, level: lv, date: entry.date };
       }
     }
     saveStats(s);
@@ -252,12 +208,8 @@
     return `${m}:${s}`;
   }
 
-  /** 更新「算力值」展示（游戏内 + 大厅共用），优先使用后端返回值 */
-  function updateScoreTotal() {
-    const v = (serverTotalScore != null) ? serverTotalScore : (loadStats().totalScore || 0);
-    if (scoreTotalEl) scoreTotalEl.textContent = v;
-    if (lsScoreEl) lsScoreEl.textContent = v;
-  }
+  /** 更新「已通关」计数展示（大厅 + 游戏内共用），优先使用后端返回值 */
+  function updateScoreTotal() { updateCompleted(); }
 
   /** 更新大厅个人数据显示 */
   function renderLobbyStats() {
@@ -278,7 +230,7 @@
       lsHistoryEl.innerHTML = recent.map(h => `
         <div class="history-entry">
           <span class="he-left"><span class="he-level">${h.level}</span><span class="he-time">${fmtSec(h.time)}</span></span>
-          <span class="he-score">${h.won ? h.score : '失败'}</span>
+          <span class="he-score">${h.won ? '完成' : '失败'}</span>
         </div>
       `).join('');
     }
@@ -291,15 +243,25 @@
   }
 
   let rankRenderToken = 0;
+  // 分难度过滤后，把当前难度写到榜单标题上，否则用户看不出这是哪一档的榜
+  function markRankLevel(el, lv) {
+    const card = el && el.closest ? el.closest('.rank-card') : null;
+    const t = card && card.querySelector ? card.querySelector('.c-title') : null;
+    if (!t) return;
+    const base = t.dataset.baseText || (t.dataset.baseText = t.textContent.trim());
+    t.textContent = `${base} · ${lv}`;
+  }
   async function renderRank(tab, target) {
     const el = target || rankListEl;
     if (!el) return;
     const token = ++rankRenderToken; // 防止并发渲染错乱
-    const data = await apiGet(`/api/board?period=${tab || 'day'}&clientId=${encodeURIComponent(CLIENT.id())}`);
+    markRankLevel(el, level);
+    // 补 game 过滤（此前连 game 都没带）+ 按当前难度过滤
+    const data = await apiGet(`/api/board?period=${tab || 'day'}&game=sudoku&level=${encodeURIComponent(level)}&clientId=${encodeURIComponent(CLIENT.id())}`);
     if (!data || !data.board || token !== rankRenderToken) return;
     const list = data.board.slice(0, 10);
     if (list.length === 0) {
-      el.innerHTML = '<div style="font-size:12px;color:var(--text-3);text-align:center;padding:20px 0">还没有人上榜，来当第一名！</div>';
+      el.innerHTML = `<div style="font-size:12px;color:var(--text-3);text-align:center;padding:20px 0">「${escapeHtml(level)}」还没有人上榜，来当第一名！</div>`;
       return;
     }
     el.innerHTML = list.map((r, i) => {
@@ -315,7 +277,7 @@
             <span class="rank-name">${escapeHtml(r.name)}${meTag}</span>
             <span class="rank-detail">${escapeHtml(r.level)} · ${fmtSec(r.time)}</span>
           </div>
-          <span class="rank-score">${r.score}</span>
+          <span class="rank-score">${fmtSec(r.time)}</span>
         </div>
       `;
     }).join('');
@@ -331,6 +293,9 @@
     gameStarted = false;
     renderLobbyStats();
     renderRank(currentRankTab, lobbyRankListEl);
+    const pm = document.getElementById('playlog-mount');
+    if (pm && window.Playlog) Playlog.render(pm, 'sudoku');
+    const lm = window.Level && Level.ensureMount('lobby'); if (lm) Level.renderInto(lm, 'sudoku');
   }
 
   function showPlayState() {
@@ -341,21 +306,24 @@
 
   /* ========== 初始化 / 新游戏 ========== */
 
-  function newGame(lv) {
+  // keepPuzzle=true：「重来一遍」——沿用同一道题，只清空填写 / 计时 / 撤销 / 提示次数
+  function newGame(lv, keepPuzzle) {
     if (lv) level = lv;
     currentLevelEl.textContent = level;
 
-    try {
-      const result = Sudoku.newGame(level);
-      if (!result || !result.puzzle || !result.solution) {
-        console.error('[数独] 引擎返回异常', result);
+    if (!keepPuzzle) {
+      try {
+        const result = Sudoku.newGame(level);
+        if (!result || !result.puzzle || !result.solution) {
+          console.error('[数独] 引擎返回异常', result);
+          return;
+        }
+        puzzle = result.puzzle.flat();
+        solution = result.solution.flat();
+      } catch (e) {
+        console.error('[数独] 引擎报错', e);
         return;
       }
-      puzzle = result.puzzle.flat();
-      solution = result.solution.flat();
-    } catch (e) {
-      console.error('[数独] 引擎报错', e);
-      return;
     }
 
     board = puzzle.slice();
@@ -382,9 +350,16 @@
     buildBoard();
     buildLabels();
     renderAll();
-    // 不自动启动计时！等用户填第一个数字再开始
+    // 棋盘完整显示即开始计时（不再等第一次输入）
     stopTimer();
     timerEl.textContent = '00:00';
+    startTimer();
+    startPlaylog(); // 记录本局游玩日志（开始时间 / 难度），通关时补全
+    // 题目入库：登记全局唯一题目 ID（供后续按 ID 重玩 / 收费回放）
+    if (window.PuzzleBank) PuzzleBank.register('sudoku', level, { puzzle, solution });
+    // 难度切换后立即同步「最快榜单」到当前难度（此前切难度后榜单停在默认/旧难度）
+    renderRank(currentRankTab, rankListEl);
+    renderRank(currentRankTab, lobbyRankListEl);
   }
 
   function buildLabels() {
@@ -480,7 +455,7 @@
   }
 
   function updateHighlights() {
-    for (let i = 0; i < 81; i++) cellEls[i]?.classList.remove('peer', 'same', 'selected');
+    for (let i = 0; i < 81; i++) cellEls[i]?.classList.remove('peer', 'same', 'selected', 'nm-on');
     if (selected < 0) return;
     const sr = Math.floor(selected / 9), sc = selected % 9;
     const sv = board[selected];
@@ -492,6 +467,7 @@
       if (settings.same && sv !== 0 && board[i] === sv) cellEls[i]?.classList.add('same');
     }
     cellEls[selected]?.classList.add('selected');
+    if (notesMode) cellEls[selected]?.classList.add('nm-on'); // 笔记模式红色虚线框
   }
 
   function updateStats() {
@@ -511,9 +487,8 @@
     pctEl.textContent = pct + '%';
     fillEl.style.width = pct + '%';
 
-    const baseScore = BASE[level] || 1600;
-    const sc = Math.max(0, baseScore - mistakes * 100 - Math.floor(elapsed / 3));
-    scoreEl.textContent = sc;
+    const sc = fmtSec(elapsed);
+    if (scoreEl) scoreEl.textContent = sc;
 
     // 取消失败机制：填满且全部正确即成功，无失败、无上限
     if (filled === 81 && mistakes === 0 && !finished) win();
@@ -552,6 +527,7 @@
       const lab = notesToggleEl.querySelector('.tg-label');
       if (lab) lab.textContent = notesMode ? '笔记模式：开' : '笔记模式：关';
     }
+    updateHighlights(); // 刷新红色虚线框
   }
 
   function snapshot() {
@@ -569,29 +545,28 @@
   }
 
   /* 输入数字：
-     - 笔记模式 OFF（确认模式）：直接填入/替换/清除确定的大数字；不写候选数
-     - 笔记模式 ON：在空格内增删候选铅笔数（已填确定数字的格子不处理） */
+     - 笔记模式 ON（空格切换）：在空格内增删「候选数」；已填确认数的格子忽略
+     - 笔记模式 OFF（确认模式）：
+       · 按下数字           → 直接落为确认数，并清同行/列/宫相同候选
+       · 已有确认数再输同数  → 清除该格 */
   function inputNumber(n) {
     if (selected < 0 || finished || given[selected]) return;
     const i = selected;
-    if (notesMode) {
-      if (board[i] !== 0) return;                  // 已填确定数字，笔记模式不处理
-      ensureTimerRunning();
-      snapshot();
-      if (notes[i].has(n)) notes[i].delete(n);     // 取消候选
-      else notes[i].add(n);                        // 添加候选
+    ensureTimerRunning();
+    snapshot();
+    if (notesMode) {                        // 手动笔记模式：增删候选
+      if (board[i] !== 0) return;
+      if (notes[i].has(n)) notes[i].delete(n); else notes[i].add(n);
       updateCell(i); renderPad(); updateHighlights(); updateStats();
       return;
     }
-    ensureTimerRunning();
-    snapshot();
-    if (board[i] !== 0) {
-      if (board[i] === n) { board[i] = 0; notes[i].clear(); } // 再输同数 → 清除
-      else { board[i] = n; }                                    // 输不同数 → 直接替换
-    } else {
-      board[i] = n;                                           // 空格首次输入 → 确定数字
+    const cur = board[i];
+    if (cur === n) {                    // 再输同一个确认数 → 清除
+      board[i] = 0; notes[i].clear();
+    } else {                            // 其余情况一律落确认数（覆盖候选），并清同行/列/宫相同候选
+      board[i] = n; notes[i].clear();
+      clearPeerNotes(i, n);
     }
-    if (board[i] !== 0) clearPeerNotes(i, board[i]);
     updateCell(i); renderPad(); updateHighlights(); updateStats();
   }
 
@@ -672,44 +647,44 @@
     return `${m}:${s}`;
   }
 
-  function win() {
+  async function win() {
     finished = true;
     stopTimer();
-    const baseScore = BASE[level] || 1600;
-    const sc = Math.max(0, baseScore - mistakes * 100 - Math.floor(elapsed / 3));
 
     // 记录到个人数据（本地，仅用于个人回顾）
-    recordGame(level, elapsed, mistakes, sc, true);
+    recordGame(level, elapsed, mistakes, true);
+    if (scoreEl) scoreEl.textContent = fmtSec(elapsed);
 
-    // 提交到后端，计入全局算力天梯（跨玩家可见）
-    const name = CLIENT.getName() || '无名氏';
-    apiPost('/api/submit', {
-      clientId: CLIENT.id(), name, level, time: elapsed, mistakes,
-    }).then(res => {
-      if (res && res.ok) {
-        serverTotalScore = (res.profile && res.profile.totalScore != null) ? res.profile.totalScore : serverTotalScore;
-      }
+    // 通关：棋盘上方显示统一祝贺条（不再弹覆盖式弹窗）
+    const wrap = document.querySelector('.board-wrap');
+    if (wrap && window.WinBar) {
+      window.WinBar.show(wrap, {
+        time: elapsed,
+        mistakes: mistakes,
+        onAgain: () => newGame(),
+        onHome: () => { location.href = 'variants.html'; },
+        homeLabel: '返回大厅',
+      });
+    }
+
+    // 记录成绩（游客先弹登录/注册，成功后自动记录并返回继续）
+    // 通关瞬间先刷一次榜单，保证数据即时更新；提交成功后再刷一次并入新纪录。
+    renderRank(currentRankTab || 'day', rankListEl);
+    renderRank(currentRankTab || 'day', lobbyRankListEl);
+    finishRecording().then(() => {
       updateScoreTotal();
-      // 刷新排行榜（可能包含新成绩）
       renderRank(currentRankTab || 'day', rankListEl);
-      renderRank('day', lobbyRankListEl);
+      renderRank(currentRankTab || 'day', lobbyRankListEl);
+      const pm = document.getElementById('playlog-mount');
+      if (pm && window.Playlog) Playlog.render(pm, 'sudoku');
     });
-
-    const gained = LEVEL_BASE_POINTS[level] || 10;
-    document.getElementById('modal-title').textContent = '完成！';
-    document.getElementById('modal-sub').textContent = `干得漂亮，这道题被你拿下了。本局 +${gained} 算力值，成绩已计入算力天梯。`;
-    document.getElementById('m-time').textContent = fmt(elapsed);
-    document.getElementById('m-err').textContent = mistakes;
-    document.getElementById('m-score').textContent = sc;
-    overlay.classList.add('show');
-    scoreEl.textContent = sc;
   }
 
   /* 已移除失败机制：没有失败，只有成功。填满且全部正确即通关。 */
 
   /* ---------- 事件绑定 ---------- */
 
-  /* 大厅：难度选择 */
+  /* 大厅：难度选择（点击难度即开局） */
   function setupLobbyPills(container, selector) {
     if (!container) return;
     container.addEventListener('click', e => {
@@ -719,6 +694,9 @@
       container.querySelectorAll(selector).forEach(p => p.classList.remove('active'));
       b.classList.add('active');
       level = b.dataset.level;
+      // 点击难度即开局：立即生成新棋盘并开始计时
+      showPlayState();
+      newGame(level);
     });
   }
   setupLobbyPills(lobbyPills, '.lobby-pill');
@@ -736,18 +714,14 @@
     });
   }
 
-  /* 开始游戏按钮（未登录先弹出登录） */
+  /* 开始游戏按钮（游客也可直接进入，通关时再登录/注册） */
   btnStartGame?.addEventListener('click', () => {
-    if (localStorage.getItem('shumi_logged_in') !== '1') {
-      openLoginModal();
-      return;
-    }
     showPlayState();
     newGame(level); // 用当前选中的难度生成棋盘
   });
 
   /* 返回大厅按钮（游戏中） */
-  btnBackLobby?.addEventListener('click', showLobby);
+  btnBackLobby?.addEventListener('click', () => { location.href = 'variants.html'; });
   btnChangeDiff?.addEventListener('click', showLobby);
   btnToLobby?.addEventListener('click', () => {
     overlay.classList.remove('show');
@@ -762,6 +736,14 @@
 
   /* 新游戏按钮（侧栏——游戏中直接换一局） */
   document.getElementById('btn-new')?.addEventListener('click', () => newGame());
+
+  /* 重来一遍：同一道题重新开始（清空填写 / 计时 / 撤销 / 提示次数） */
+  function restartSame() {
+    if (window.WinBar) WinBar.clear(document.querySelector('.board-wrap') || document.body);
+    if (!puzzle || !puzzle.length) { newGame(); return; }
+    newGame(level, true);
+  }
+  window.__SHUMI_RESTART__ = restartSame;
 
   /* 再来一局（弹窗内） */
   const btnAgain = document.getElementById('btn-again');
@@ -856,48 +838,45 @@
   });
 
   /* ========== 启动 ========== */
-  // 登录 / 账号流程
-  btnLogin?.addEventListener('click', openLoginModal);
-  btnSwitch?.addEventListener('click', doSwitchAccount);
-  loginBackdrop?.addEventListener('click', closeLoginModal);
-  loginForm?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    showLoginErr('');
-    await doLogin(loginInput?.value, loginPass?.value, { guest: false });
+  // 登录 / 账号：统一走 Auth（登录 / 注册 / 游客），不再强制开局前登录
+  btnLogin?.addEventListener('click', () => {
+    Auth.open().then(updateProfileUI).catch(() => {});
   });
-  loginSkip?.addEventListener('click', () => {
-    showLoginErr('');
-    doLogin('', '', { guest: true }); // 游客试玩，免密码
-  });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && loginPop?.classList.contains('show')) closeLoginModal();
+  btnSwitch?.addEventListener('click', () => {
+    Auth.logout();
+    Auth.open().then(updateProfileUI).catch(() => {});
   });
   updateProfileUI();
-  // 已登录（本机记住过昵称+密码）则直接进入大厅，不再弹窗
-  const alreadyLoggedIn = localStorage.getItem('shumi_logged_in') === '1' && CLIENT.getName();
-  if (!alreadyLoggedIn) openLoginModal();
+  // 游客也能直接玩，不再强制弹出登录
 
   // 默认显示大厅（renderRank 内部会异步从后端拉取共享榜单）
   showLobby();
   updateScoreTotal();
 
-  // 拉取后端算力值（跨玩家共享），并刷新展示
+  // 页面载入自动以默认难度开局（棋盘完整显示即计时；点其他难度会重开新局）
+  setTimeout(() => {
+    if (!gameStarted) { showPlayState(); newGame(level); }
+  }, 300);
+
+  // 拉取后端已通关次数（跨玩家共享），并刷新展示
   (async () => {
     const me = await apiGet('/api/me?clientId=' + encodeURIComponent(CLIENT.id()));
     if (me && me.ok && me.profile) {
-      serverTotalScore = me.profile.totalScore;
+      serverCompletedGames = me.profile.completedGames || 0;
       updateScoreTotal();
     }
   })();
 
   // 分享按钮：复制当前页面地址（部署到公网后可分享给朋友）
+  // 注意：按钮被外壳改造为 图标+<span.share-label>结构，反馈只改文字、不动图标
   const btnShare = document.getElementById('btn-share');
   btnShare?.addEventListener('click', async () => {
+    const label = btnShare.querySelector('.share-label') || btnShare;
+    const old = label.textContent;
     try {
       await navigator.clipboard.writeText(window.location.href);
-      const old = btnShare.textContent;
-      btnShare.textContent = '已复制链接';
-      setTimeout(() => (btnShare.textContent = old), 1500);
+      label.textContent = '已复制链接';
+      setTimeout(() => (label.textContent = old), 1500);
     } catch { /* 忽略 */ }
   });
 

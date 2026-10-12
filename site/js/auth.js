@@ -1,0 +1,194 @@
+/* ===== 数谜 ShuMi — 统一身份与登录/注册 =====
+ * 游客即可游玩；通关时若未登录，弹出登录/注册合一窗口。
+ * 注册 = 用户名 + 密码 + 确认密码（后端 /api/login 在昵称不存在时自动建号）。
+ * 用法：
+ *   Auth.requireSession() -> Promise<{name, clientId}> （已登录立即 resolve；否则弹窗）
+ *   Auth.renderBadge(container) -> 渲染首页身份徽标 + 登录按钮
+ */
+(function (global) {
+  'use strict';
+
+  const LS_CLIENT = 'shumi_client_id';
+  const LS_NAME = 'shumi_player_name';
+  const LS_LOGIN = 'shumi_logged_in';
+
+  function clientId() {
+    let id = localStorage.getItem(LS_CLIENT);
+    if (!id) {
+      id = (crypto.randomUUID && crypto.randomUUID()) || ('c' + Date.now() + Math.random().toString(16).slice(2));
+      localStorage.setItem(LS_CLIENT, id);
+    }
+    return id;
+  }
+  function getName() { return localStorage.getItem(LS_NAME) || ''; }
+  function isLoggedIn() { return localStorage.getItem(LS_LOGIN) === '1' && !!getName(); }
+
+  async function apiPost(path, body) {
+    try {
+      const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      return r.ok ? await r.json() : null;
+    } catch { return null; }
+  }
+
+  function setIdentity(name) {
+    localStorage.setItem(LS_NAME, name);
+    localStorage.setItem(LS_LOGIN, '1');
+  }
+  function logout() {
+    localStorage.removeItem(LS_NAME);
+    localStorage.removeItem(LS_LOGIN);
+  }
+
+  /* ---------- 弹窗 UI（仅注入一次） ---------- */
+  let injected = false;
+  let els = null;
+  function ensureUI() {
+    if (injected) return;
+    injected = true;
+
+    const style = document.createElement('style');
+    style.textContent = `
+.auth-pop{position:fixed;inset:0;z-index:9999;display:none;align-items:center;justify-content:center;background:rgba(6,9,14,.66);backdrop-filter:blur(2px)}
+.auth-pop.show{display:flex}
+.auth-card{width:340px;max-width:92vw;background:var(--surface,#11151c);border:1px solid var(--line,#222a36);border-radius:18px;padding:24px;box-shadow:0 24px 60px -12px rgba(0,0,0,.6)}
+.auth-tabs{display:flex;gap:8px;margin-bottom:16px}
+.auth-tab{flex:1;padding:9px 0;border-radius:11px;background:var(--surface-2,#1a212c);color:var(--text-2,#9aa6b6);font-size:14px;font-weight:600;cursor:pointer;border:1px solid transparent}
+.auth-tab.active{background:var(--accent,#3E8BFF);color:#fff}
+.auth-input{width:100%;box-sizing:border-box;padding:11px 13px;margin-bottom:10px;border-radius:11px;background:var(--surface-2,#1a212c);border:1px solid var(--line,#222a36);color:var(--text,#e8ecf4);font-size:14px}
+.auth-input:focus{outline:none;border-color:var(--accent,#3E8BFF)}
+.auth-err{color:#ff6b6b;font-size:13px;min-height:18px;margin-bottom:8px}
+.auth-actions{display:flex;gap:10px;margin-top:6px}
+.auth-actions .btn{flex:1}
+.auth-hint{font-size:12px;color:var(--text-3,#5b6675);margin-top:12px;text-align:center;line-height:1.6}
+.auth-badge{display:flex;align-items:center;gap:10px}
+.auth-label{font-size:13px;color:var(--text-2,#9aa6b6)}
+.auth-label b{color:var(--text,#e8ecf4)}
+.btn-sm{padding:8px 14px;font-size:13px}`;
+    document.head.appendChild(style);
+
+    const pop = document.createElement('div');
+    pop.className = 'auth-pop';
+    pop.id = 'auth-pop';
+    pop.innerHTML = `
+      <div class="auth-card">
+        <div class="auth-tabs">
+          <div class="auth-tab active" data-tab="login">登录</div>
+          <div class="auth-tab" data-tab="register">注册</div>
+        </div>
+        <input class="auth-input" id="auth-name" placeholder="用户名（最多16字）" maxlength="16" autocomplete="username">
+        <input class="auth-input" id="auth-pass" type="password" placeholder="密码" autocomplete="current-password">
+        <input class="auth-input" id="auth-pass2" type="password" placeholder="再次输入密码" autocomplete="new-password" style="display:none">
+        <div class="auth-err" id="auth-err"></div>
+        <div class="auth-actions">
+          <button class="btn btn-primary" id="auth-ok">登录</button>
+          <button class="btn btn-ghost" id="auth-cancel">取消</button>
+        </div>
+        <div class="auth-hint" id="auth-hint">游客也能直接玩；通关后想留名上榜再来登录 / 注册即可。</div>
+      </div>`;
+    document.body.appendChild(pop);
+
+    els = {
+      pop,
+      tabs: pop.querySelectorAll('.auth-tab'),
+      name: pop.querySelector('#auth-name'),
+      pass: pop.querySelector('#auth-pass'),
+      pass2: pop.querySelector('#auth-pass2'),
+      err: pop.querySelector('#auth-err'),
+      ok: pop.querySelector('#auth-ok'),
+      cancel: pop.querySelector('#auth-cancel'),
+      hint: pop.querySelector('#auth-hint'),
+    };
+
+    els.tabs.forEach(t => t.addEventListener('click', () => switchTab(t.dataset.tab)));
+    els.ok.addEventListener('click', submit);
+    els.cancel.addEventListener('click', () => close(false));
+    pop.addEventListener('click', e => { if (e.target === pop) close(false); });
+    els.pass.addEventListener('keydown', e => { if (e.key === 'Enter') submit(); });
+    els.pass2.addEventListener('keydown', e => { if (e.key === 'Enter') submit(); });
+    els.name.addEventListener('keydown', e => { if (e.key === 'Enter') (mode === 'login' ? els.pass : els.pass2).focus(); });
+  }
+
+  let mode = 'login';
+  let pending = null; // {resolve, reject}
+  function switchTab(m) {
+    mode = m;
+    els.tabs.forEach(t => t.classList.toggle('active', t.dataset.tab === m));
+    const reg = m === 'register';
+    els.pass2.style.display = reg ? '' : 'none';
+    els.ok.textContent = reg ? '注册并登录' : '登录';
+    els.hint.textContent = reg
+      ? '只需用户名 + 密码（两次一致），无需邮箱，立即开玩。'
+      : '游客也能直接玩；通关后想留名上榜再来登录 / 注册即可。';
+    els.err.textContent = '';
+  }
+  function showErr(m) { if (els) els.err.textContent = m || ''; }
+  function open() {
+    ensureUI();
+    return new Promise((resolve, reject) => {
+      pending = { resolve, reject };
+      switchTab(isLoggedIn() ? 'login' : 'login');
+      els.name.value = getName() || '';
+      els.pass.value = '';
+      els.pass2.value = '';
+      showErr('');
+      els.pop.classList.add('show');
+      setTimeout(() => (getName() ? els.pass : els.name).focus(), 50);
+    });
+  }
+  function close(ok) {
+    if (els) els.pop.classList.remove('show');
+    const p = pending; pending = null;
+    if (ok) { if (p) p.resolve({ name: getName(), clientId: clientId() }); }
+    else { if (p) p.reject(new Error('cancelled')); }
+  }
+  async function submit() {
+    const name = (els.name.value || '').trim();
+    const pass = els.pass.value || '';
+    const pass2 = els.pass2.value || '';
+    if (!name) { showErr('请填写用户名'); return; }
+    if (!pass) { showErr('请填写密码'); return; }
+    if (mode === 'register' && pass !== pass2) { showErr('两次密码不一致'); return; }
+    const res = await apiPost('/api/login', { name, password: pass });
+    if (!res) { showErr('网络错误，请稍后再试'); return; }
+    if (!res.ok) { showErr(res.error || '失败'); return; }
+    setIdentity(name);
+    close(true);
+  }
+
+  function requireSession() {
+    if (isLoggedIn()) return Promise.resolve({ name: getName(), clientId: clientId() });
+    return open();
+  }
+
+  function renderBadge(container) {
+    if (!container) return;
+    ensureUI();
+    container.innerHTML = '';
+    const wrap = document.createElement('div');
+    wrap.className = 'auth-badge';
+    const label = document.createElement('span');
+    label.className = 'auth-label';
+    const btn = document.createElement('button');
+    btn.className = 'btn btn-ghost btn-sm';
+    function update() {
+      if (isLoggedIn()) {
+        label.innerHTML = '当前：<b>' + escapeHtml(getName()) + '</b>';
+        btn.textContent = '退出';
+        btn.onclick = () => { logout(); update(); };
+      } else {
+        label.textContent = '游客（未登录）';
+        btn.textContent = '登录 / 注册';
+        btn.onclick = () => { open().then(update).catch(() => {}); };
+      }
+    }
+    wrap.appendChild(label);
+    wrap.appendChild(btn);
+    container.appendChild(wrap);
+    update();
+  }
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  global.Auth = { clientId, getName, isLoggedIn, requireSession, open, logout, renderBadge };
+})(window);

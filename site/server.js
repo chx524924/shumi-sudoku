@@ -18,37 +18,9 @@ const ROOT = __dirname;                 // site/ 目录
 const DATA_DIR = process.env.DATA_DIR || path.join(ROOT, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'scores.json');
 
-/* ============ 基础配置 ============ */
-const BASE = {
-  '入门': 500, '简单': 800, '中等': 1200, '困难': 1600,
-  '每日数独': 2000, '每周数独': 2800, '每月数独': 4000,
-};
-
-// 每完成一局获得的基础算力值（按难度阶梯）
-const LEVEL_BASE_POINTS = {
-  '入门': 5, '简单': 10, '中等': 15, '困难': 20,
-  '每日数独': 25, '每周数独': 30, '每月数独': 40,
-};
-
-// 每日 0 点结算：按当天名次发算力值奖励
-function rankBonus(rank) {
-  if (rank === 1) return 200;
-  if (rank === 2) return 180;
-  if (rank === 3) return 160;
-  if (rank === 4) return 140;
-  if (rank === 5) return 120;
-  if (rank === 6) return 100;
-  if (rank === 7) return 80;
-  if (rank === 8) return 60;
-  if (rank <= 20) return 50;
-  if (rank <= 100) return 40;
-  return 30;
-}
-
-function gameScore(level, time, mistakes) {
-  const base = BASE[level] || 1600;
-  return Math.max(0, base - mistakes * 100 - Math.floor(time / 3));
-}
+/* ============ 计分说明 ============
+ * 成绩仅以「完成用时（秒）」衡量，越快越好；不再使用积分 / 算力值。
+ */
 
 /* ============ 账号 / 密码 ============ */
 // 密码用 scrypt 加盐哈希存储，绝不明文保存
@@ -72,14 +44,64 @@ function handleLogin(name, password) {
   return { ok: true, name, registered: true };
 }
 
+/* ============ 题库持久化（独立文件，避免撑大 scores.json） ============
+ * 每个游戏、每个难度生成的题目都登记入库，拿到全局唯一 ID。
+ * 后续按 ID 重玩历史题 / 每日每周每月固定题 / 收费回放都基于这里。
+ */
+const PUZZLES_FILE = path.join(DATA_DIR, 'puzzles.json');
+function loadPuzzles() {
+  try {
+    if (fs.existsSync(PUZZLES_FILE)) {
+      const obj = JSON.parse(fs.readFileSync(PUZZLES_FILE, 'utf8'));
+      return { byId: obj.byId || {}, order: obj.order || [] };
+    }
+  } catch (e) { console.error('读取题库失败，使用空题库:', e.message); }
+  return { byId: {}, order: [] };
+}
+let puzzles = loadPuzzles();
+let puzzleSaveTimer = null;
+function savePuzzles() {
+  if (puzzleSaveTimer) return;
+  puzzleSaveTimer = setTimeout(() => {
+    puzzleSaveTimer = null;
+    try {
+      if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+      fs.writeFileSync(PUZZLES_FILE, JSON.stringify(puzzles, null, 1));
+    } catch (e) { console.error('题库写盘失败:', e.message); }
+  }, 500);
+}
+const PUZZLE_MAX = 20000; // 题库容量上限（防止无限膨胀），超出时淘汰最旧的题
+const GAME_CODE = {
+  sudoku: 'SD', variants: 'VR', genius: 'GE', nonogram: 'NM',
+  thermometers: 'TH', slant: 'SL', lightup: 'LU',
+  slitherlink: 'SK', bridges: 'BR', kakuro: 'KK'
+};
+
 /* ============ 数据持久化 ============ */
 function loadData() {
   try {
     if (fs.existsSync(DATA_FILE)) {
       const raw = fs.readFileSync(DATA_FILE, 'utf8');
       const obj = JSON.parse(raw);
+      const playlog = obj.playlog || [];
+      // 兼容旧版本：把旧的 submissions 成绩迁移为「已完成」的游玩日志
+      if (obj.submissions && obj.submissions.length && !obj.__migrated) {
+        for (const s of obj.submissions) {
+          const ts = s.ts || Date.now();
+          playlog.push({
+            id: s.id || crypto.randomUUID(),
+            clientId: s.clientId, name: s.name, game: s.game || '',
+            level: s.level, startTs: ts - (s.time || 0) * 1000,
+            completed: true, time: s.time || 0, mistakes: s.mistakes || 0,
+            ts, entryDate: utcDayKey(ts),
+          });
+        }
+        obj.playlog = playlog;
+        obj.__migrated = true;
+        try { fs.writeFileSync(DATA_FILE, JSON.stringify(obj, null, 2)); } catch {}
+      }
       return {
-        submissions: obj.submissions || [],
+        playlog,
         players: obj.players || {},
         accounts: obj.accounts || {},
       };
@@ -87,7 +109,7 @@ function loadData() {
   } catch (e) {
     console.error('读取数据失败，使用空数据:', e.message);
   }
-  return { submissions: [], players: {}, accounts: {} };
+  return { playlog: [], players: {}, accounts: {} };
 }
 
 let data = loadData();
@@ -116,6 +138,10 @@ function utcDayKey(ts) {
 
 function periodRange(period) {
   const now = new Date();
+  if (period === 'all') {
+    // 总排名：不限时段
+    return { start: 0, end: Infinity };
+  }
   if (period === 'week') {
     // 以周一为一周起点（UTC）
     const day = now.getUTCDay(); // 0=Sun..6=Sat
@@ -133,85 +159,105 @@ function periodRange(period) {
   return { start, end };
 }
 
-/* ============ 排行榜 / 算力值计算 ============ */
-// 某 UTC 日内，每个玩家的最佳成绩 { clientId: bestScore }
-function dailyBestByPlayer(dayKey) {
-  const map = {};
-  for (const s of data.submissions) {
-    if (utcDayKey(s.ts) !== dayKey) continue;
-    if (!map[s.clientId] || s.score > map[s.clientId]) map[s.clientId] = s.score;
-  }
-  return map;
+/* ============ 排行榜计算 ============ */
+// 单局经验奖励：按难度类型区分（每日谜题 6 / 每周谜题 45 / 每月谜题 199 / 其他 3）
+function rewardFor(level) {
+  if (!level) return 3;
+  if (level.indexOf('每日') >= 0) return 6;
+  if (level.indexOf('每周') >= 0) return 45;
+  if (level.indexOf('每月') >= 0) return 199;
+  return 3;
 }
 
-// 计算某玩家在某一天的排名（按最佳成绩降序）
-function rankOnDay(clientId, dayKey) {
-  const best = dailyBestByPlayer(dayKey);
-  if (!(clientId in best)) return null;
-  const sorted = Object.entries(best).sort((a, b) => b[1] - a[1]);
-  return sorted.findIndex(([cid]) => cid === clientId) + 1;
-}
-
-// 玩家累计算力值：每完成一局 +1，加上每日结算奖励
+// 玩家档案：仅统计通关对局（经验按难度发放），最佳用时（不再计算积分）
 function computeProfile(clientId) {
-  const subs = data.submissions.filter(s => s.clientId === clientId);
-  const games = subs.length;
-  let bonusTotal = 0;
-  const days = new Set(subs.map(s => utcDayKey(s.ts)));
-  for (const d of days) {
-    const rank = rankOnDay(clientId, d);
-    if (rank) bonusTotal += rankBonus(rank);
-  }
-  const baseTotal = subs.reduce((sum, s) => sum + (LEVEL_BASE_POINTS[s.level] || 10), 0);
-  const totalScore = baseTotal + bonusTotal;
-  // 最佳单局
+  const all = data.playlog.filter(s => s.clientId === clientId);
+  const subs = all.filter(s => s.completed);
+  // 最佳单局（用时最短）+ 累计用时 + 各游戏分项（供等级系统使用）
   let best = null;
+  let totalTime = 0;
+  let xp = 0;
+  const perGame = {};
   for (const s of subs) {
-    if (!best || s.score > best.score) best = { time: s.time, level: s.level, score: s.score };
+    const t = Number(s.time) || 0;
+    totalTime += t;
+    const r = rewardFor(s.level);
+    xp += r;
+    if (!perGame[s.game]) perGame[s.game] = { completed: 0, totalTime: 0, xp: 0 };
+    perGame[s.game].completed += 1;
+    perGame[s.game].totalTime += t;
+    perGame[s.game].xp += r;
+    if (!best || s.time < best.time) best = { time: s.time, level: s.level, game: s.game };
   }
-  return { name: (data.players[clientId] && data.players[clientId].name) || '无名氏', games, totalScore, bonusTotal, best };
+  return {
+    name: (data.players[clientId] && data.players[clientId].name) || '无名氏',
+    games: all.length,
+    completedGames: subs.length,
+    totalTime,
+    xp,
+    perGame,
+    best,
+  };
 }
 
-function getBoard(period, clientId) {
+function getBoard(period, clientId, gameFilter, levelFilter) {
   const { start, end } = periodRange(period);
-  const inRange = data.submissions.filter(s => s.ts >= start && s.ts < end);
+  // time < 10s 视为异常局（历史 bug 产生的 0 秒「已完成」、或开局即完成的不可能成绩），
+  // 不进任何排行榜
+  const inRange = data.playlog.filter(s =>
+    s.completed && s.ts >= start && s.ts < end && Number(s.time) >= 10 &&
+    (!gameFilter || s.game === gameFilter) &&
+    (!levelFilter || s.level === levelFilter));
   const bestByPlayer = {};
   for (const s of inRange) {
-    if (!bestByPlayer[s.clientId] || s.score > bestByPlayer[s.clientId].score) {
+    // 每个玩家取该时段内最短用时
+    if (!bestByPlayer[s.clientId] || s.time < bestByPlayer[s.clientId].time) {
       bestByPlayer[s.clientId] = {
         clientId: s.clientId,
         name: s.name,
-        score: s.score,
         time: s.time,
         level: s.level,
       };
     }
   }
-  const arr = Object.values(bestByPlayer).sort((a, b) => b.score - a.score || a.time - b.time);
+  // 用时升序（越快越靠前），同分按 clientId 保证稳定
+  const arr = Object.values(bestByPlayer).sort((a, b) => a.time - b.time || a.clientId.localeCompare(b.clientId));
   return arr.map((e, i) => ({ rank: i + 1, ...e, isMe: e.clientId === clientId }));
+}
+
+// 平均成绩榜（AO3 / AO5 / AO10）：每个玩家取该游戏+难度下「最快 N 局」的平均用时。
+// 局数不足 N 的玩家不上榜（字面意义：N 次平均成绩）。返回按平均用时升序的前 50 名。
+function getAverageBoard(gameFilter, levelFilter, n, clientId) {
+  n = Math.max(1, Math.min(20, Math.floor(Number(n) || 3)));
+  const byPlayer = {};
+  for (const s of data.playlog) {
+    if (!s.completed || s.time == null || Number(s.time) < 10) continue; // 剔除异常局
+    if (gameFilter && s.game !== gameFilter) continue;
+    if (levelFilter && s.level !== levelFilter) continue;
+    if (!byPlayer[s.clientId]) byPlayer[s.clientId] = [];
+    byPlayer[s.clientId].push({ time: s.time, name: s.name });
+  }
+  const arr = [];
+  for (const cid of Object.keys(byPlayer)) {
+    const times = byPlayer[cid].map(e => e.time).sort((a, b) => a - b).slice(0, n);
+    if (times.length < n) continue;
+    const avg = times.reduce((a, b) => a + b, 0) / n;
+    arr.push({ clientId: cid, name: byPlayer[cid][0].name, avg: Math.round(avg), games: byPlayer[cid].length });
+  }
+  arr.sort((a, b) => a.avg - b.avg || a.clientId.localeCompare(b.clientId));
+  return arr.slice(0, 50).map((e, i) => ({ rank: i + 1, name: e.name, avg: e.avg, games: e.games, isMe: e.clientId === clientId }));
 }
 
 const FEED_VERBS = ['在', '征服了', '速通了', '拿下了', '攻克了'];
 function getFeed(limit = 12) {
-  const recent = data.submissions.slice(-limit).reverse();
-  return recent.map(s => {
-    const prof = computeProfile(s.clientId);
-    const isRecord = prof.best && prof.best.score === s.score && prof.games === 1; // 简化：首局或最佳
-    let text;
-    if (isRecord) {
-      text = `大神「${s.name}」在「${s.level}」数独中刷新了自己的纪录，成绩 ${s.score} 分！`;
-    } else {
-      text = `「${s.name}」刚刚完成了「${s.level}」数独，用时 ${fmtSec(s.time)}，得分 ${s.score}。`;
-    }
-    return {
-      name: s.name,
-      level: s.level,
-      time: s.time,
-      score: s.score,
-      ts: s.ts,
-      text,
-    };
-  });
+  const recent = data.playlog.filter(s => s.completed).slice(-limit).reverse();
+  return recent.map(s => ({
+    name: s.name,
+    level: s.level,
+    time: s.time,
+    ts: s.ts,
+    text: `「${s.name}」刚刚完成了「${s.level}」数谜，用时 ${fmtSec(s.time)}。`,
+  }));
 }
 
 function fmtSec(sec) {
@@ -231,6 +277,7 @@ const MIME = {
   '.jpg': 'image/jpeg',
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
+  '.webmanifest': 'application/manifest+json',
 };
 
 function sendJSON(res, code, obj) {
@@ -273,40 +320,74 @@ async function handleApi(req, res, url) {
     return sendJSON(res, 200, result);
   }
 
-  // 提交成绩
-  if (route === '/api/submit' && req.method === 'POST') {
+  // 开始一局：写入游玩日志（开始时间、难度），通关前 completed=false
+  if (route === '/api/playlog/start' && req.method === 'POST') {
     const b = await readBody(req);
     const clientId = String(b.clientId || '').slice(0, 64);
-    const name = String(b.name || '无名氏').slice(0, 16) || '无名氏';
-    const level = String(b.level || '困难');
+    const name = String(b.name || '').slice(0, 16);
+    const level = String(b.level || '简单').slice(0, 16);
+    const game = String(b.game || '').slice(0, 32);
+    if (!clientId) return sendJSON(res, 400, { ok: false, error: 'missing clientId' });
+    const entry = {
+      id: crypto.randomUUID(),
+      clientId, name, level, game,
+      startTs: Date.now(),
+      completed: false, time: null, mistakes: null,
+      ts: null, entryDate: null,
+    };
+    data.playlog.push(entry);
+    saveData();
+    return sendJSON(res, 200, { ok: true, id: entry.id });
+  }
+
+  // 通关：标记完成、记录用时、写入排行榜
+  if (route === '/api/playlog/complete' && req.method === 'POST') {
+    const b = await readBody(req);
+    const id = String(b.id || '');
     const time = Math.max(0, Math.floor(Number(b.time) || 0));
     const mistakes = Math.max(0, Math.floor(Number(b.mistakes) || 0));
-    if (!clientId) return sendJSON(res, 400, { ok: false, error: 'missing clientId' });
-
-    const score = gameScore(level, time, mistakes);
-    const sub = {
-      id: crypto.randomUUID(),
-      clientId, name, level, time, mistakes, score,
-      ts: Date.now(),
-    };
-    data.submissions.push(sub);
-    data.players[clientId] = { name, lastSeen: Date.now() };
+    const entry = data.playlog.find(s => s.id === id);
+    if (!entry) return sendJSON(res, 404, { ok: false, error: 'session not found' });
+    entry.completed = true;
+    entry.time = time;
+    entry.mistakes = mistakes;
+    entry.ts = Date.now();
+    entry.entryDate = utcDayKey(entry.ts);
+    if (entry.name) data.players[entry.clientId] = { name: entry.name, lastSeen: entry.ts };
     saveData();
-
-    const prof = computeProfile(clientId);
+    const prof = computeProfile(entry.clientId);
     return sendJSON(res, 200, {
       ok: true,
-      score,
-      profile: { name: prof.name, games: prof.games, totalScore: prof.totalScore, best: prof.best },
+      profile: prof,
     });
   }
 
-  // 排行榜
-  if (route === '/api/board' && req.method === 'GET') {
-    const period = ['day', 'week', 'month'].includes(url.searchParams.get('period')) ? url.searchParams.get('period') : 'day';
+  // 游玩日志查询（按游戏过滤，可选按玩家）
+  if (route === '/api/playlog' && req.method === 'GET') {
+    const game = url.searchParams.get('game') || '';
     const clientId = url.searchParams.get('clientId') || '';
-    const board = getBoard(period, clientId).slice(0, 50);
+    let list = data.playlog.filter(s => s.game === game);
+    if (clientId) list = list.filter(s => s.clientId === clientId);
+    list = list.slice(-50).reverse(); // 最近 50 条，新的在前
+    return sendJSON(res, 200, { ok: true, list });
+  }
+
+  // 排行榜（period 支持 day/week/month/all；level 可选按难度过滤；limit 可选返回条数）
+  if (route === '/api/board' && req.method === 'GET') {
+    const period = ['day', 'week', 'month', 'all'].includes(url.searchParams.get('period')) ? url.searchParams.get('period') : 'day';
+    const clientId = url.searchParams.get('clientId') || '';
+    const level = url.searchParams.get('level') || '';
+    const limit = Math.max(1, Math.min(1000, Math.floor(Number(url.searchParams.get('limit')) || 50)));
+    const board = getBoard(period, clientId, url.searchParams.get('game'), level).slice(0, limit);
     return sendJSON(res, 200, { ok: true, period, board });
+  }
+
+  // 平均成绩榜（琅琊榜 AO3/AO5/AO10）：?game=&level=&n=3|5|10&clientId=
+  if (route === '/api/ao' && req.method === 'GET') {
+    const n = ['3', '5', '10'].includes(url.searchParams.get('n')) ? Number(url.searchParams.get('n')) : 3;
+    const clientId = url.searchParams.get('clientId') || '';
+    const board = getAverageBoard(url.searchParams.get('game'), url.searchParams.get('level'), n, clientId);
+    return sendJSON(res, 200, { ok: true, n, board });
   }
 
   // 动态 feed
@@ -314,15 +395,54 @@ async function handleApi(req, res, url) {
     return sendJSON(res, 200, { ok: true, feed: getFeed(12) });
   }
 
-  // 玩家档案（算力值 / 名次）
+  // 题库：登记新题（任何游戏、任何难度）
+  if (route === '/api/puzzle/save' && req.method === 'POST') {
+    const b = await readBody(req);
+    const game = String(b.game || '').slice(0, 32);
+    const level = String(b.level || '').slice(0, 24);
+    if (!game || !b.data) return sendJSON(res, 400, { ok: false, error: 'missing game or data' });
+    const raw = JSON.stringify(b.data);
+    if (raw.length > 2e6) return sendJSON(res, 413, { ok: false, error: 'puzzle too large' });
+    const code = GAME_CODE[game] || game.replace(/[^a-zA-Z]/g, '').slice(0, 2).toUpperCase() || 'PZ';
+    const lv = level.replace(/\s+/g, '').slice(0, 12) || 'default';
+    const id = code + '-' + lv + '-' + Date.now().toString(36).slice(-5) + crypto.randomBytes(2).toString('hex');
+    puzzles.byId[id] = { id, game, level, createdAt: Date.now(), data: b.data };
+    puzzles.order.push(id);
+    while (puzzles.order.length > PUZZLE_MAX) {
+      const old = puzzles.order.shift();
+      delete puzzles.byId[old];
+    }
+    savePuzzles();
+    return sendJSON(res, 200, { ok: true, id });
+  }
+
+  // 题库：按 ID 取题（含完整题目数据，供回放）
+  if (route === '/api/puzzle' && req.method === 'GET') {
+    const id = url.searchParams.get('id') || '';
+    const p = puzzles.byId[id];
+    if (!p) return sendJSON(res, 404, { ok: false, error: 'puzzle not found' });
+    return sendJSON(res, 200, { ok: true, puzzle: p });
+  }
+
+  // 题库：按游戏/难度列历史题（只返回元数据，不含题目数据）
+  if (route === '/api/puzzles' && req.method === 'GET') {
+    const game = url.searchParams.get('game') || '';
+    const level = url.searchParams.get('level') || '';
+    let list = puzzles.order.map(id => puzzles.byId[id]).filter(Boolean);
+    if (game) list = list.filter(p => p.game === game);
+    if (level) list = list.filter(p => p.level === level);
+    list = list.slice(-200).reverse().map(p => ({ id: p.id, game: p.game, level: p.level, createdAt: p.createdAt }));
+    return sendJSON(res, 200, { ok: true, list });
+  }
+
+  // 玩家档案（对局数 / 最佳用时，不再有积分）
   if (route === '/api/me' && req.method === 'GET') {
     const clientId = url.searchParams.get('clientId') || '';
     if (!clientId) return sendJSON(res, 400, { ok: false, error: 'missing clientId' });
     const prof = computeProfile(clientId);
-    const dayRank = rankOnDay(clientId, utcDayKey(Date.now()));
     return sendJSON(res, 200, {
       ok: true,
-      profile: { name: prof.name, games: prof.games, totalScore: prof.totalScore, bonusTotal: prof.bonusTotal, best: prof.best, dayRank },
+      profile: prof,
     });
   }
 
@@ -368,5 +488,5 @@ const server = http.createServer((req, res) => {
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`数谜 ShuMi 后端已启动: http://0.0.0.0:${PORT} (ROOT=${ROOT}, DATA_DIR=${DATA_DIR})`);
-  console.log(`当前记录: ${data.submissions.length} 局, ${Object.keys(data.players).length} 名玩家`);
+  console.log(`当前记录: ${data.playlog.length} 局游玩日志, ${Object.keys(data.players).length} 名玩家`);
 });
