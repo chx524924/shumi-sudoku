@@ -334,25 +334,26 @@ function readDeploySecret() {
   return '';
 }
 
-function runDeploy() {
+function pullCode() {
   const repoRoot = path.join(ROOT, '..'); // 仓库根目录（含 site/ 子目录）
   // 仅快进合并，避免服务器端有本地改动时产生冲突把服务搞挂
-  const pull = execSync('git pull --ff-only', { cwd: repoRoot, timeout: 60000, encoding: 'utf8' });
-  let restart = 'none';
+  return execSync('git pull --ff-only', { cwd: repoRoot, timeout: 60000, encoding: 'utf8' }).trim();
+}
+
+// 重启服务（异步触发，由调用方在 HTTP 响应发出后再调用，避免自杀式重启打断响应）
+function restartService() {
+  const repoRoot = path.join(ROOT, '..');
   try {
     execSync('pm2 restart shumi', { cwd: repoRoot, timeout: 20000, encoding: 'utf8' });
-    restart = 'pm2';
+    return 'pm2';
   } catch (e) {
     try {
       execSync('pm2 restart all', { cwd: repoRoot, timeout: 20000, encoding: 'utf8' });
-      restart = 'pm2-all';
+      return 'pm2-all';
     } catch {
-      // 未使用 PM2：本进程不退出（保持旧代码继续服务），前端静态改动已即时生效；
-      // 若改了 server.js 自身，请在宝塔/PM2 面板手动重启一次。
-      restart = 'manual';
+      return 'manual'; // 未使用 PM2：前端静态改动已即时生效，改了 server.js 请手动重启一次
     }
   }
-  return { pull: pull.trim(), restart };
 }
 
 /* ============ API 路由 ============ */
@@ -368,9 +369,12 @@ async function handleApi(req, res, url) {
     const token = req.headers['x-gitee-token'] || url.searchParams.get('token') || '';
     if (!secret || token !== secret) return sendJSON(res, 403, { ok: false, error: 'forbidden' });
     try {
-      const r = runDeploy();
+      const pull = pullCode();
+      // 关键：先发响应，再延迟重启——否则 pm2 restart 会杀掉正在处理本次请求的进程，
+      // 导致 Gitee/Curl 收到空响应（curl: (52) Empty reply from server）
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-      res.end(JSON.stringify({ ok: true, ...r, at: new Date().toISOString() }));
+      res.end(JSON.stringify({ ok: true, pull, restart: 'pm2', at: new Date().toISOString() }));
+      setTimeout(() => { restartService(); }, 800);
       return;
     } catch (e) {
       return sendJSON(res, 500, { ok: false, error: String(e.message || e) });
