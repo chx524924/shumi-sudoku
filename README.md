@@ -15,29 +15,29 @@ node site/server.js          # 默认 http://localhost:4000
 PORT=8080 node site/server.js   # 自定义端口
 ```
 
-## 部署到 Render（免费、无需信用卡）
-本仓库已包含 `render.yaml`（Render Blueprint），连接仓库后自动按配置创建免费 Web 服务。
+## 部署（自托管：腾讯轻量服务器 + 宝塔 + Gitee）
 
-### 方式 A：一键部署按钮（仓库设为 Public 后）
-把下面链接里的 `USER/REPO` 换成你的 GitHub 仓库地址，浏览器打开即可：
+代码托管在 **Gitee 私有仓库** `chx924/puzzle`，部署到自己服务器（不再用 GitHub / Render）。
+
+- 服务器用 **Node + PM2** 跑 `site/server.js`（端口 4000），宝塔做**反向代理 + HTTPS**。
+- **推 Gitee 自动上线**：Gitee WebHook 调用 `/api/deploy` → 服务器 `git pull` → 重启，详见 **[DEPLOY.md](./DEPLOY.md)**（纯小白手把手版）。
+
+### 极简流程
+```bash
+# 服务器上（一次性）
+git clone git@gitee.com:chx924/puzzle.git /www/wwwroot/puzzle
+cd /www/wwwroot/puzzle && pm2 start ecosystem.config.js && pm2 save
+
+# 以后更新（本机）
+git push        # → Gitee WebHook 自动通知服务器拉取并生效
 ```
-https://render.com/deploy?repo=https://github.com/USER/REPO
-```
 
-### 方式 B：手动 3 步
-1. 把本仓库推送到你的 GitHub（Public 或 Private 均可）。
-2. 打开 https://dashboard.render.com → `New +` → `Blueprint` → 连接 GitHub → 选本仓库 → `Apply`。
-3. 等待约 2 分钟构建完成，Render 会给你一个 `https://shumi-sudoku.onrender.com` 这样的公网地址。
-
-### 免费额度与注意
-- 免费套餐：512MB RAM / 0.1 CPU / 每月 750 小时（单服务基本常驻）。
-- **空闲 15 分钟后会休眠**，首次访问有约 30 秒冷启动；访问即唤醒。
-- 数据写在服务磁盘的 `site/data/scores.json`，**休眠/重启不丢；只有重新部署（git push）会重置**。
-  若需永久持久化，可改用 Fly.io 挂载卷，或把存储迁移到免费数据库（Neon/Supabase/Turso）。
-
-## 环境变量
+### 环境变量
 | 变量 | 说明 | 默认 |
 |------|------|------|
-| `PORT` | 监听端口（云平台注入） | 4000 |
-| `DATA_DIR` | 排行榜数据目录（可指向持久卷） | `site/data` |
+| `PORT` | 监听端口（宝塔反代指向它） | 4000 |
+| `DATA_DIR` | 排行榜数据目录 | `site/data`（已被 .gitignore 排除，线上数据不丢失） |
+| `DEPLOY_TOKEN` | 自动部署令牌（也可放 `site/deploy.secret`） | — |
 | `NODE_ENV` | 运行环境 | — |
+
+> 旧的 `render.yaml` 仅作历史参考，已不再使用。

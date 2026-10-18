@@ -16,6 +16,7 @@ Thumbs.db
 .ghtoken
 .deploy_key*
 .push_*
+site/deploy.secret
 
 # 会话/构建过程残留（非部署源码）
 /*.png

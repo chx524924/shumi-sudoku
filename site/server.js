@@ -11,6 +11,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { URL } = require('url');
+const { execSync } = require('child_process');
 
 const PORT = process.env.PORT || 4000;
 const ROOT = __dirname;                 // site/ 目录
@@ -318,12 +319,63 @@ function safePath(urlPath) {
   return full;
 }
 
+/* ============ 自动部署（Gitee WebHook） ============
+ * 推送到 Gitee 后，Gitee 自动 POST 到本接口 → 拉取最新代码 → 重启服务（若用 PM2）。
+ * 校验：Gitee WebHook 的「密码」会放在 X-Gitee-Token 请求头，需与本机密钥一致。
+ * 密钥优先级：环境变量 DEPLOY_TOKEN > site/deploy.secret 文件（已被 .gitignore 排除，不入库）。
+ * 适用：宝塔反代 + PM2 常驻；纯前端改动（HTML/JS/CSS）git pull 后即生效，无需重启。
+ */
+function readDeploySecret() {
+  if (process.env.DEPLOY_TOKEN) return String(process.env.DEPLOY_TOKEN);
+  try {
+    const f = path.join(ROOT, 'deploy.secret');
+    if (fs.existsSync(f)) return fs.readFileSync(f, 'utf8').trim();
+  } catch {}
+  return '';
+}
+
+function runDeploy() {
+  const repoRoot = path.join(ROOT, '..'); // 仓库根目录（含 site/ 子目录）
+  // 仅快进合并，避免服务器端有本地改动时产生冲突把服务搞挂
+  const pull = execSync('git pull --ff-only', { cwd: repoRoot, timeout: 60000, encoding: 'utf8' });
+  let restart = 'none';
+  try {
+    execSync('pm2 restart shumi', { cwd: repoRoot, timeout: 20000, encoding: 'utf8' });
+    restart = 'pm2';
+  } catch (e) {
+    try {
+      execSync('pm2 restart all', { cwd: repoRoot, timeout: 20000, encoding: 'utf8' });
+      restart = 'pm2-all';
+    } catch {
+      // 未使用 PM2：本进程不退出（保持旧代码继续服务），前端静态改动已即时生效；
+      // 若改了 server.js 自身，请在宝塔/PM2 面板手动重启一次。
+      restart = 'manual';
+    }
+  }
+  return { pull: pull.trim(), restart };
+}
+
 /* ============ API 路由 ============ */
 async function handleApi(req, res, url) {
   const route = url.pathname;
 
   // 健康检查
   if (route === '/api/health') return sendJSON(res, 200, { ok: true, players: Object.keys(data.players).length });
+
+  // 自动部署（Gitee WebHook）：校验令牌后拉取最新代码并重载
+  if (route === '/api/deploy' && req.method === 'POST') {
+    const secret = readDeploySecret();
+    const token = req.headers['x-gitee-token'] || url.searchParams.get('token') || '';
+    if (!secret || token !== secret) return sendJSON(res, 403, { ok: false, error: 'forbidden' });
+    try {
+      const r = runDeploy();
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ ok: true, ...r, at: new Date().toISOString() }));
+      return;
+    } catch (e) {
+      return sendJSON(res, 500, { ok: false, error: String(e.message || e) });
+    }
+  }
 
   // 登录 / 注册（昵称 + 密码，scrypt 加盐哈希）
   if (route === '/api/login' && req.method === 'POST') {
