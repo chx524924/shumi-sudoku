@@ -20,8 +20,9 @@
   if (descEl) descEl.textContent = reg.desc || '';
   document.title = '数谜 ShuMi — ' + reg.title;
   window.PuzzleCore.init(reg);
-  // 预热本地题库（各难度静态 JSON），render 内用同步 pickSync 抽题
+  // 预热本地题库（各难度静态 JSON），render 内用同步 pickSync 抽题。
+  // 注意必须用 d.name（render 的 pickSync 也用 name → fileKey 映射文件名），用 d.key 会预热到不存在的文件。
   if (window.Bank && reg.difficulties) {
-    window.Bank.preload(reg.gameId, reg.difficulties.map(function (d) { return d.key; }));
+    window.Bank.preload(reg.gameId, reg.difficulties.map(function (d) { return d.name || d.key; }));
   }
 })();

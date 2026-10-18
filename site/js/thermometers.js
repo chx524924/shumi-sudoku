@@ -22,10 +22,13 @@
    * 每步只落在未覆盖的邻格上 → 管道连续、不自交、不重叠，且铺满全盘。
    * 路径首格 = bulb（圆泡）；水银只能从 bulb 开始连续填充。
    * 难度递进：maxLen 越长、turnProb 越高 → 跨越多行多列 → 交叉约束更强 → 越难。
-   * （旧版只能生成直线，且 size>7 时长度被压到 2，大棋盘退化成一堆单格温度计。） */
+   * 硬性规则：
+   *   1) turnProb=0（直管档）时只能直行，前方被堵就断管——绝不产生弯管；
+   *   2) 每支温度计至少 2 格（温度计必须有"身体"），落单的格子并入相邻温度计的首/尾端，
+   *      并不进去则本次布局作废重来。 */
   function makeThermometers(R, C, opt) {
     opt = opt || {};
-    const maxLen = Math.max(1, Math.min(opt.maxLen || 3, Math.min(R, C)));
+    const maxLen = Math.max(2, Math.min(opt.maxLen || 3, Math.min(R, C)));
     const turnProb = typeof opt.turnProb === 'number' ? opt.turnProb : 0.2;
     const owner = Array.from({ length: R }, () => new Array(C).fill(-1));
     const thermos = [];
@@ -38,42 +41,95 @@
       const t = order[i]; order[i] = order[j]; order[j] = t;
     }
 
+    function freeNeighbors(r, c) {
+      return DIRS
+        .map(d => [r + d[0], c + d[1]])
+        .filter(([ar, ac]) => inBounds(ar, ac, R, C) && owner[ar][ac] === -1);
+    }
+
     for (const [r0, c0] of order) {
       if (owner[r0][c0] !== -1) continue;
+      // 本次游走的目标长度：在 [2, maxLen] 内随机（参考站长短混合，长管约束强）
+      const target = 2 + ((Math.random() * (maxLen - 1)) | 0);
       const path = [[r0, c0]];
       owner[r0][c0] = thermos.length;
       let cr = r0, cc = c0, dir = null;
-      while (path.length < maxLen) {
+      while (path.length < target) {
         let nd = dir;
-        // 首步或按概率转向
-        if (!dir || Math.random() < turnProb) nd = DIRS[(Math.random() * 4) | 0];
+        if (!dir) {
+          // 起步朝向按四个方向的空位长度加权随机 → 长管概率大增（对齐参考站长管风格；弯曲档首步同样受益）
+          const freeRun = (r, c, dr, dc) => {
+            let n = 0; r += dr; c += dc;
+            while (inBounds(r, c, R, C) && owner[r][c] === -1) { n++; r += dr; c += dc; }
+            return n;
+          };
+          const runs = DIRS.map(d => freeRun(r0, c0, d[0], d[1]));
+          const total = runs[0] + runs[1] + runs[2] + runs[3];
+          if (total === 0) break; // 四面全被占 → 单格，交给下方并入逻辑
+          let pick = Math.random() * total;
+          nd = DIRS[runs[0] > pick ? 0 : runs[0] + runs[1] > pick ? 1 : runs[0] + runs[1] + runs[2] > pick ? 2 : 3];
+        } else if (Math.random() < turnProb) {
+          nd = DIRS[(Math.random() * 4) | 0];
+        }
         let nr = cr + nd[0], nc = cc + nd[1];
         if (!inBounds(nr, nc, R, C) || owner[nr][nc] !== -1) {
-          // 该方向走不通 → 退而求其次，取任意可行方向（避免过早断管）
-          const alts = DIRS.filter(d => {
-            const ar = cr + d[0], ac = cc + d[1];
-            return inBounds(ar, ac, R, C) && owner[ar][ac] === -1;
-          });
+          // 前方走不通：直管档直接断管（保持「直」的语义），弯曲档才换向
+          if (dir && turnProb <= 0) break;
+          const alts = freeNeighbors(cr, cc);
           if (!alts.length) break;
-          nd = alts[(Math.random() * alts.length) | 0];
-          nr = cr + nd[0]; nc = cc + nd[1];
+          const pick = alts[(Math.random() * alts.length) | 0];
+          nr = pick[0]; nc = pick[1];
         }
+        // 记录实际位移方向（改道时 nd 可能仍是失效方向，必须按实际走向重算）
+        const moveDir = [nr - cr, nc - cc];
         path.push([nr, nc]);
         owner[nr][nc] = thermos.length;
-        cr = nr; cc = nc; dir = nd;
+        cr = nr; cc = nc; dir = moveDir;
       }
-      thermos.push(path);
+      if (path.length >= 2) {
+        thermos.push(path);
+        continue;
+      }
+      // 单格温度计：必须有身体 —— 并入相邻温度计的头部或尾部（只有两端可并入而不破坏连续性）
+      // 直管档（turnProb=0）只允许沿端段直线方向并入，否则会产生弯管
+      owner[r0][c0] = -1;
+      const straight = turnProb <= 0;
+      const near = ([a, b], [x, y]) => Math.abs(a - x) + Math.abs(b - y) === 1;
+      let merged = false;
+      for (let t = 0; t < thermos.length && !merged; t++) {
+        const p = thermos[t];
+        // 尾端：singleton 接在最后
+        if (near(p[p.length - 1], path[0])) {
+          const okDir = !straight || p.length < 2 ||
+            (p[p.length - 1][0] - p[p.length - 2][0] === path[0][0] - p[p.length - 1][0] &&
+             p[p.length - 1][1] - p[p.length - 2][1] === path[0][1] - p[p.length - 1][1]);
+          if (okDir) { p.push(path[0]); merged = true; }
+        }
+        // 头部：singleton 成为新圆泡（沿原首段反向延长）
+        if (!merged && near(p[0], path[0])) {
+          const okDir = !straight || p.length < 2 ||
+            (p[0][0] - path[0][0] === p[1][0] - p[0][0] && p[0][1] - path[0][1] === p[1][1] - p[0][1]);
+          if (okDir) { p.unshift(path[0]); merged = true; }
+        }
+        if (merged) owner[r0][c0] = t;
+      }
+      if (!merged) return null; // 并不进去 → 本次布局作废，generate() 换下一次尝试
     }
-    // 兜底补漏（理论上不会触发，保证每格都归属某支温度计）
-    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) if (owner[r][c] === -1) thermos.push([[r, c]]);
     return thermos;
   }
 
   // 随机填充长度 → 完整解
-  function buildSolution(thermos, R, C) {
+  // extremeFill：以该概率把整支温度计填满或清空（产生 0/满 行列线索，约束更强，
+  // 大棋盘直管档唯一解命中率显著提高）
+  function buildSolution(thermos, R, C, extremeFill) {
     const sol = Array.from({ length: R }, () => new Array(C).fill(0));
     for (const t of thermos) {
-      const k = Math.floor(Math.random() * (t.length + 1));
+      let k;
+      if (extremeFill && Math.random() < extremeFill) {
+        k = Math.random() < 0.5 ? 0 : t.length;
+      } else {
+        k = Math.floor(Math.random() * (t.length + 1));
+      }
       for (let i = 0; i < k; i++) sol[t[i][0]][t[i][1]] = 1;
     }
     return sol;
@@ -142,6 +198,73 @@
     return progress;
   }
 
+  // ===== 行/列线索引 + 强化推理（纯求解器与解数器共用）=====
+  // cellInfo[r][c] = {t,p}；rowCells/colCells 预展开每条线的格子序列
+  function buildLineIndex(thermos, R, C) {
+    const cellInfo = Array.from({ length: R }, () => new Array(C).fill(null));
+    for (let t = 0; t < thermos.length; t++) {
+      for (let p = 0; p < thermos[t].length; p++) {
+        const [r, c] = thermos[t][p];
+        cellInfo[r][c] = { t, p };
+      }
+    }
+    const rowCells = [], colCells = [];
+    for (let r = 0; r < R; r++) {
+      const arr = [];
+      for (let c = 0; c < C; c++) arr.push(cellInfo[r][c]);
+      rowCells.push(arr);
+    }
+    for (let c = 0; c < C; c++) {
+      const arr = [];
+      for (let r = 0; r < R; r++) arr.push(cellInfo[r][c]);
+      colCells.push(arr);
+    }
+    return { cellInfo, rowCells, colCells };
+  }
+
+  // 加强推理：每行/列若只剩一个未知格，按缺额/超额强制「必填 / 必空」。
+  // 返回 true 表示有进展。lo/hi 就地收紧。
+  function strengthenLines(ctx, state, lo, hi, rowCounts, colCounts, R, C) {
+    const { cellInfo } = ctx;
+    function cellState(t, p) {
+      if (lo[t] > p) return 1;
+      if (hi[t] <= p) return 2;
+      return 0;
+    }
+    let progress = false;
+    for (let r = 0; r < R; r++) {
+      const clue = rowCounts[r];
+      let defFill = 0, unk = 0, lastUnk = null;
+      for (let c = 0; c < C; c++) {
+        const s = cellState(cellInfo[r][c].t, cellInfo[r][c].p);
+        if (s === 1) defFill++;
+        else if (s === 0) { unk++; lastUnk = cellInfo[r][c]; }
+      }
+      if (unk === 1 && defFill + 1 === clue) {
+        if (lo[lastUnk.t] < lastUnk.p + 1) { lo[lastUnk.t] = lastUnk.p + 1; progress = true; }
+      }
+      if (unk === 1 && defFill === clue) {
+        if (hi[lastUnk.t] > lastUnk.p) { hi[lastUnk.t] = lastUnk.p; progress = true; }
+      }
+    }
+    for (let c = 0; c < C; c++) {
+      const clue = colCounts[c];
+      let defFill = 0, unk = 0, lastUnk = null;
+      for (let r = 0; r < R; r++) {
+        const s = cellState(cellInfo[r][c].t, cellInfo[r][c].p);
+        if (s === 1) defFill++;
+        else if (s === 0) { unk++; lastUnk = cellInfo[r][c]; }
+      }
+      if (unk === 1 && defFill + 1 === clue) {
+        if (lo[lastUnk.t] < lastUnk.p + 1) { lo[lastUnk.t] = lastUnk.p + 1; progress = true; }
+      }
+      if (unk === 1 && defFill === clue) {
+        if (hi[lastUnk.t] > lastUnk.p) { hi[lastUnk.t] = lastUnk.p; progress = true; }
+      }
+    }
+    return progress;
+  }
+
   // ===== 纯约束传播求解器（逻辑推理，无猜测）=====
   // 每支温度计 t 的填充长度 k_t ∈ [lo_t, hi_t] ⊆ [0, len_t]
   // 格子 (r,c) 属于温度计 t、位置 p：填充 iff p < k_t
@@ -153,31 +276,13 @@
     const lo = new Array(Tn).fill(0);
     const hi = thermos.map(t => t.length);
 
-    const cellInfo = Array.from({ length: R }, () => new Array(C).fill(null));
-    for (let t = 0; t < Tn; t++) {
-      for (let p = 0; p < thermos[t].length; p++) {
-        const [r, c] = thermos[t][p];
-        cellInfo[r][c] = { t, p };
-      }
-    }
+    const ctx = buildLineIndex(thermos, R, C);
+    const { rowCells, colCells } = ctx;
 
     function cellState(t, p) {
       if (lo[t] > p) return 1;
       if (hi[t] <= p) return 2;
       return 0;
-    }
-
-    // 预先展开每条线涉及的格子（静态信息，避免每轮重复查表）
-    const rowCells = [], colCells = [];
-    for (let r = 0; r < R; r++) {
-      const arr = [];
-      for (let c = 0; c < C; c++) arr.push(cellInfo[r][c]);
-      rowCells.push(arr);
-    }
-    for (let c = 0; c < C; c++) {
-      const arr = [];
-      for (let r = 0; r < R; r++) arr.push(cellInfo[r][c]);
-      colCells.push(arr);
     }
 
     // 单轮传播
@@ -209,14 +314,58 @@
         if (res) progress = true;
       }
 
+      // 强化推理：单未知格行/列的必填/必空
+      if (strengthenLines(ctx, null, lo, hi, rowCounts, colCounts, R, C)) progress = true;
+
       return progress;
     }
 
     let guard = 0;
+    // 传播到不动点的辅助（试错推理用）
+    function fix() {
+      for (;;) {
+        const r = propagate();
+        if (r === 'contra') return 'contra';
+        if (!r) return true;
+      }
+    }
+    function allDet() {
+      for (let t = 0; t < Tn; t++) if (lo[t] !== hi[t]) return false;
+      return true;
+    }
+    // 深度-1 试错推理（严格逻辑——归谬法，不是猜答案）：
+    // 对每支未确定的温度计，假设 k=lo 或 k=hi 后做完整传播；假设导致矛盾
+    // ⇒ 该值被排除，收紧界限。注意：假设分支「推出完整解」不能作为唯一性依据
+    // （另一分支可能也有解），只有矛盾才可靠，因此成功分支一律还原。
+    function lookahead() {
+      let progress = false;
+      for (let t = 0; t < Tn; t++) {
+        if (lo[t] >= hi[t]) continue;
+        const lo0 = lo.slice(), hi0 = hi.slice();
+        const restore = () => { for (let i = 0; i < Tn; i++) { lo[i] = lo0[i]; hi[i] = hi0[i]; } };
+        // 试 k = lo0[t]：矛盾 ⇒ k ≥ lo0[t]+1
+        lo[t] = hi[t] = lo0[t];
+        if (fix() === 'contra') {
+          restore(); lo[t] = lo0[t] + 1; progress = true; continue;
+        }
+        restore();
+        // 试 k = hi0[t]：矛盾 ⇒ k ≤ hi0[t]-1
+        lo[t] = hi[t] = hi0[t];
+        if (fix() === 'contra') {
+          restore(); hi[t] = hi0[t] - 1; progress = true;
+        } else {
+          restore();
+        }
+      }
+      return progress;
+    }
     while (guard++ < 10000) {
       const r = propagate();
       if (r === 'contra') return null;
-      if (!r) break;
+      if (r) continue;
+      const lr = lookahead();
+      if (lr === 'contra') return null;
+      if (!lr) break;
     }
 
     for (let t = 0; t < Tn; t++) if (lo[t] !== hi[t]) return null;
@@ -237,31 +386,13 @@
     const lo = new Array(Tn).fill(0);
     const hi = thermos.map(t => t.length);
 
-    const cellInfo = Array.from({ length: R }, () => new Array(C).fill(null));
-    for (let t = 0; t < Tn; t++) {
-      for (let p = 0; p < thermos[t].length; p++) {
-        const [r, c] = thermos[t][p];
-        cellInfo[r][c] = { t, p };
-      }
-    }
+    const ctx = buildLineIndex(thermos, R, C);
+    const { rowCells, colCells } = ctx;
 
     function cellState(t, p) {
       if (lo[t] > p) return 1;
       if (hi[t] <= p) return 2;
       return 0;
-    }
-
-    // 预先展开每条线涉及的格子（静态信息，避免每轮重复查表）
-    const rowCells = [], colCells = [];
-    for (let r = 0; r < R; r++) {
-      const arr = [];
-      for (let c = 0; c < C; c++) arr.push(cellInfo[r][c]);
-      rowCells.push(arr);
-    }
-    for (let c = 0; c < C; c++) {
-      const arr = [];
-      for (let r = 0; r < R; r++) arr.push(cellInfo[r][c]);
-      colCells.push(arr);
     }
 
     function propagate() {
@@ -289,45 +420,10 @@
       return progress;
     }
 
-    // 加强推理：对每对共享行/列的温度计，检查是否可推出必然填充/空
-    function strengthen() {
-      let progress = false;
-      // 对每行：若某温度计在该行的格子是唯一未知格，且该行缺额恰好为 1 → 该格必须填充
-      for (let r = 0; r < R; r++) {
-        const clue = rowCounts[r];
-        let defFill = 0, unk = 0, lastUnk = null;
-        for (let c = 0; c < C; c++) {
-          const s = cellState(cellInfo[r][c].t, cellInfo[r][c].p);
-          if (s === 1) defFill++;
-          else if (s === 0) { unk++; lastUnk = { t: cellInfo[r][c].t, p: cellInfo[r][c].p }; }
-        }
-        if (unk === 1 && defFill + 1 === clue) {
-          if (lo[lastUnk.t] < lastUnk.p + 1) { lo[lastUnk.t] = lastUnk.p + 1; progress = true; }
-        }
-        if (unk === 1 && defFill === clue) {
-          if (hi[lastUnk.t] > lastUnk.p) { hi[lastUnk.t] = lastUnk.p; progress = true; }
-        }
-      }
-      for (let c = 0; c < C; c++) {
-        const clue = colCounts[c];
-        let defFill = 0, unk = 0, lastUnk = null;
-        for (let r = 0; r < R; r++) {
-          const s = cellState(cellInfo[r][c].t, cellInfo[r][c].p);
-          if (s === 1) defFill++;
-          else if (s === 0) { unk++; lastUnk = { t: cellInfo[r][c].t, p: cellInfo[r][c].p }; }
-        }
-        if (unk === 1 && defFill + 1 === clue) {
-          if (lo[lastUnk.t] < lastUnk.p + 1) { lo[lastUnk.t] = lastUnk.p + 1; progress = true; }
-        }
-        if (unk === 1 && defFill === clue) {
-          if (hi[lastUnk.t] > lastUnk.p) { hi[lastUnk.t] = lastUnk.p; progress = true; }
-        }
-      }
-      return progress;
-    }
-
     let count = 0;
+    let nodes = 0;
     const LIMIT = 2;
+    const NODE_LIMIT = 4000; // 分支节点上限：超过视为「多解/过难」直接淘汰，防止解数器卡死
 
     function snapshot() {
       return { lo: lo.slice(), hi: hi.slice() };
@@ -338,12 +434,13 @@
 
     function rec() {
       if (count >= LIMIT) return;
+      if (++nodes > NODE_LIMIT) { count = LIMIT; return; } // 超限按多解淘汰
       // 传播 + 加强推理直到稳定
       let guard = 0;
       while (guard++ < 1000) {
         const r1 = propagate();
         if (r1 === 'contra') return;
-        const r2 = strengthen();
+        const r2 = strengthenLines(ctx, null, lo, hi, rowCounts, colCounts, R, C);
         if (!r1 && !r2) break;
       }
       // 检查是否全部确定
@@ -380,9 +477,13 @@
     // 难度递进：温度计更长、更易拐弯 → 跨越多行多列 → 交叉约束更强 → 更难
     const maxLen = opt.maxLen || (size <= 6 ? 3 : size <= 8 ? 4 : 5);
     const turnProb = typeof opt.turnProb === 'number' ? opt.turnProb : (size <= 6 ? 0.15 : size <= 8 ? 0.35 : 0.55);
+    // 极端填充概率（0/满 整支），大棋盘直管档提高唯一解与纯逻辑命中率
+    const extremeFill = typeof opt.extremeFill === 'number' ? opt.extremeFill : (size >= 10 ? 0.45 : 0);
     const start = Date.now();
     const MAX_ATTEMPTS = 8000;
-    const MAX_TIME = 3000;
+    // 时间预算按尺寸放宽：15x15 搜索空间远大于 10x10，沿用 3s 会超时 fallback 成多解题（实测 0/3 唯一）。
+    // 15x15 允许 15s 以换取唯一解保证；小于等于 10x10 维持 3s（实测均可稳定拿到唯一解）。
+    const MAX_TIME = opt.maxMs || (size >= 15 ? 15000 : 3000);
     let last = null;
 
     let uniqueFallback = null;   // 已验证「解唯一」但纯逻辑推不出来的兜底题
@@ -390,16 +491,13 @@
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
       if (Date.now() - start > MAX_TIME) break;
       const thermos = makeThermometers(R, C, { maxLen, turnProb });
-      const sol = buildSolution(thermos, R, C);
+      if (!thermos) continue; // 布局作废（有落单格无法并入），换下一次
+      const sol = buildSolution(thermos, R, C, extremeFill);
       const { rowCounts, colCounts } = computeClues(sol, R, C);
       const clues = { rowCounts, colCounts };
       last = { R, C, thermos, rowCounts, colCounts, clues, solution: sol };
 
-      // 先验证解唯一（这一步是硬门槛：多解题绝不采用）
-      if (countSolutions(clues, thermos, R, C) !== 1) continue;
-      if (!uniqueFallback) uniqueFallback = last;
-
-      // 再验证「纯逻辑可解」：从空盘用约束传播能完整推出且与原解一致
+      // 纯逻辑优先：从空盘约束传播能完整推出 → 天然唯一且可逻辑解（质量最高、判定最便宜）
       const deduced = deduce(clues, thermos, R, C);
       if (deduced) {
         let match = true;
@@ -408,9 +506,13 @@
         }
         if (match) return last;
       }
+      // 唯一解兜底（已验证解唯一但需更深的推理）。题库构建传 requireLogic 时不收——题库只收纯逻辑题。
+      if (!opt.requireLogic && !uniqueFallback && countSolutions(clues, thermos, R, C) === 1) {
+        uniqueFallback = last;
+      }
     }
-    // 兜底：优先返回已验证唯一解的题（宁可多几步推理，也不能给多解题）
-    return uniqueFallback || last;
+    // 兜底：宁可不出题也不给多解题
+    return uniqueFallback || null;
   }
 
   // ===== 渲染与交互 =====
@@ -419,8 +521,7 @@
     const style = document.createElement('style');
     style.id = 'style-thermometers';
     style.textContent = `
-/* 外层：显式 2x2 网格 = [角落][顶部列线索] / [左侧行线索][棋盘]
- * 旧版缺少 grid-template-*，4 个子元素被塞进单列 → 棋盘被压到线索下方，布局完全错乱。 */
+/* 外层：显式 2x2 网格 = [角落][顶部列线索] / [左侧行线索][棋盘] */
 .th-board{
   display:grid;
   grid-template-columns:auto auto;
@@ -428,27 +529,34 @@
   gap:4px;
   width:max-content;
   margin:0 auto;
-  color:var(--text);
   user-select:none;
   font-family:inherit;
 }
+/* 对齐参考站 puzzle-thermometers.com：
+   白底棋盘、浅灰网格线、大号加粗线索数字；
+   温度计 = 深色描边 + 浅灰内芯 + 格界刻度线的「玻璃管」结构，圆泡大而圆；
+   选中后水银（红）填满内芯，刻度线仍可见。 */
 .th-corner{}
-/* 线索区必须是 grid（旧版是 flex，grid-template-* 完全不生效 → 数字对不齐列） */
-.th-top-clues{display:grid;align-items:end;justify-items:center;font-size:14px;font-weight:700;color:var(--text);}
-.th-left-clues{display:grid;align-items:center;justify-items:end;padding-right:6px;font-size:14px;font-weight:700;color:var(--text);}
-.th-clue-done{color:var(--text-3,#5b6675);opacity:.65;}
-.th-clue-hl{color:var(--accent,#3E8BFF);}
-/* 棋盘：格子用 1px 间隙漏出底色充当网格线 */
-.th-grid{position:relative;display:grid;background:var(--line);gap:1px;padding:1px;}
-.th-cell{box-sizing:border-box;cursor:pointer;background:var(--surface-2,#141a23);position:relative;z-index:1;display:flex;align-items:center;justify-content:center;}
-.th-cell.hl{background:var(--surface-3,#1c242f);}
+.th-top-clues{display:grid;align-items:end;justify-items:center;font-size:20px;font-weight:800;color:#111;}
+.th-left-clues{display:grid;align-items:center;justify-items:end;padding-right:8px;font-size:20px;font-weight:800;color:#111;}
+.th-clue-done{color:#b5bcc4;}
+.th-clue-hl{color:#e03131;}
+/* 棋盘：白底，格子间 1px 缝隙漏出浅灰底色当网格线 */
+.th-grid{position:relative;display:grid;background:#c9d1d9;gap:1px;padding:1px;}
+.th-cell{box-sizing:border-box;cursor:pointer;background:#ffffff;position:relative;z-index:1;display:flex;align-items:center;justify-content:center;}
+.th-cell.hl{background:#fff3f3;}
 .th-svg{position:absolute;inset:0;z-index:2;pointer-events:none;}
-.th-tube{fill:none;stroke:var(--tube,#7e92b2);stroke-linecap:round;stroke-linejoin:round;}
-.th-bulb{fill:var(--bulb,#2a3543);stroke:var(--tube,#7e92b2);}
-.th-merc{fill:none;stroke:var(--accent,#3E8BFF);stroke-linecap:round;stroke-linejoin:round;}
-.th-merc-bulb{fill:var(--accent,#3E8BFF);stroke:none;}
-.th-x{stroke:var(--bad,#ff6b6b);stroke-width:2.2;stroke-linecap:round;fill:none;}
-.th-cell.done{box-shadow:inset 0 0 0 2px var(--accent,#3E8BFF);}
+/* 管身描边（深）与内芯（浅灰玻璃管） */
+.th-tube-out{fill:none;stroke:#37474f;stroke-linecap:butt;stroke-linejoin:round;}
+.th-tube-in{fill:none;stroke:#e9ecef;stroke-linecap:butt;stroke-linejoin:round;}
+/* 格界刻度线 */
+.th-tick{stroke:#adb5bd;stroke-width:1.6;}
+.th-bulb{fill:#e9ecef;stroke:#37474f;}
+/* 水银：红色，填满内芯 */
+.th-merc{fill:none;stroke:#e03131;stroke-linecap:butt;stroke-linejoin:round;}
+.th-merc-bulb{fill:#e03131;stroke:none;}
+.th-x{stroke:#e03131;stroke-width:2.2;stroke-linecap:round;fill:none;opacity:.8;}
+.th-cell.done{box-shadow:inset 0 0 0 2px #2f9e44;}
 `;
     document.head.appendChild(style);
   }
@@ -461,7 +569,12 @@
     const genOpt = {};
     if (diff && typeof diff.maxLen === 'number') genOpt.maxLen = diff.maxLen;
     if (diff && typeof diff.turnProb === 'number') genOpt.turnProb = diff.turnProb;
-    const puzzle = (opts && opts.puzzle) || generate(size, genOpt);
+    // 优先题库同步抽题（每日/每周/每月按日期锁题），失败退回实时生成
+    let puzzle = (opts && opts.puzzle) || null;
+    if (!puzzle && window.Bank) {
+      try { puzzle = Bank.pickSync('thermometers', (diff && diff.name) || String(size)); } catch (e) {}
+    }
+    if (!puzzle) puzzle = generate(size, genOpt);
     if (window.PuzzleBank) PuzzleBank.register('thermometers', (diff && diff.name) || String(size), puzzle);
     if (!puzzle || !puzzle.solution) {
       boardEl.textContent = '生成失败，请重试';
@@ -492,11 +605,34 @@
     const cy = (r) => r * cell + cell / 2;
     const W = C * cell, H = R * cell;
 
+    // 折线端点延展：首端向后延伸 backExt、尾端向前延伸 fwdExt（沿两端线段方向）
+    const TUBE_W = cell * 0.40;          // 管身内芯宽度
+    const TUBE_OUT = cell * 0.40 + 3;    // 描边宽度（内芯 + 两侧 1.5px 描边）
+    const TAIL_EXT = cell * 0.5;         // 尾端延到末格边缘（对齐参考站：管占满整格）
+    function extendPoly(pts, backExt, fwdExt) {
+      const p = pts.map(q => [q[0], q[1]]);
+      if (p.length >= 2) {
+        if (backExt) {
+          const dx = p[0][0] - p[1][0], dy = p[0][1] - p[1][1];
+          const l = Math.hypot(dx, dy) || 1;
+          p[0] = [p[0][0] + dx / l * backExt, p[0][1] + dy / l * backExt];
+        }
+        const n = p.length - 1;
+        if (fwdExt) {
+          const dx = p[n][0] - p[n - 1][0], dy = p[n][1] - p[n - 1][1];
+          const l = Math.hypot(dx, dy) || 1;
+          p[n] = [p[n][0] + dx / l * fwdExt, p[n][1] + dy / l * fwdExt];
+        }
+      }
+      return p.map(q => q[0] + ',' + q[1]).join(' ');
+    }
+
     // 状态：fill[t] = 从圆泡起「连续」填充的格数；cap[t] = 允许的最大填充格数（打叉决定）
     // 语义与 puzzle-thermometers 一致：水银必从 bulb 起、不得跳格；右键打叉 = 该格及之后全为空气。
     const fill = new Array(Tn).fill(0);
     const cap = thermos.map(t => t.length);
     let done = false;
+    let dragMode = 0; // 0=未在拖拽 1=左键注水 2=右键打叉
 
     // ---- 外层 2x2： [角落][列线索] / [行线索][棋盘] ----
     const wrap = document.createElement('div');
@@ -544,19 +680,34 @@
     gridWrap.style.gridTemplateColumns = `repeat(${C}, ${cell}px)`;
     gridWrap.style.gridTemplateRows = `repeat(${R}, ${cell}px)`;
 
-    // 静态层：管（可折线） + 圆泡
+    // 静态层：玻璃管（深色描边 + 浅灰内芯）+ 圆泡
+    // 管尾用 butt 帽并前延半格 → 尾端恰好停在末格边缘（起点被圆泡盖住）
     const tubeSvg = svgEl('svg', { class: 'th-svg', viewBox: `0 0 ${W} ${H}`, width: W, height: H });
+    // 刻度线几何：每段相邻格交界处画一条横跨管身的短线（对齐参考站）
+    function tickGeom(t) {
+      const ticks = [];
+      for (let i = 1; i < t.length; i++) {
+        const [r1, c1] = t[i - 1], [r2, c2] = t[i];
+        const mx = (cx(c1) + cx(c2)) / 2, my = (cy(r1) + cy(r2)) / 2;
+        const dx = cx(c2) - cx(c1), dy = cy(r2) - cy(r1);
+        const l = Math.hypot(dx, dy) || 1;
+        // 垂直方向
+        const px = -dy / l, py = dx / l;
+        const half = TUBE_OUT / 2 - 1;
+        ticks.push([mx - px * half, my - py * half, mx + px * half, my + py * half]);
+      }
+      return ticks;
+    }
     for (const t of thermos) {
       if (t.length >= 2) {
-        const pts = t.map(([r, c]) => cx(c) + ',' + cy(r)).join(' ');
-        tubeSvg.appendChild(svgEl('polyline', {
-          points: pts, class: 'th-tube', 'stroke-width': (cell * 0.34).toFixed(2),
-        }));
+        const pts = extendPoly(t.map(([r, c]) => [cx(c), cy(r)]), 0, TAIL_EXT);
+        tubeSvg.appendChild(svgEl('polyline', { points: pts, class: 'th-tube-out', 'stroke-width': TUBE_OUT.toFixed(2) }));
+        tubeSvg.appendChild(svgEl('polyline', { points: pts, class: 'th-tube-in', 'stroke-width': TUBE_W.toFixed(2) }));
       }
       const [br, bc] = t[0];
       tubeSvg.appendChild(svgEl('circle', {
-        cx: cx(bc), cy: cy(br), r: (cell * 0.30).toFixed(2),
-        class: 'th-bulb', 'stroke-width': Math.max(1.2, cell * 0.05),
+        cx: cx(bc), cy: cy(br), r: (cell * 0.36).toFixed(2),
+        class: 'th-bulb', 'stroke-width': Math.max(2, cell * 0.06),
       }));
     }
     // 动态层：水银 + 打叉（每次重绘整个动态层，最简且不会错位）
@@ -570,10 +721,23 @@
         const d = document.createElement('div');
         d.className = 'th-cell';
         d.dataset.r = r; d.dataset.c = c;
-        d.addEventListener('click', () => onCell(r, c, 1));
-        d.addEventListener('contextmenu', (e) => { e.preventDefault(); onCell(r, c, 2); });
-        d.addEventListener('mouseenter', () => hover(thermos[cellInfo[r][c].t]));
-        d.addEventListener('mouseleave', () => hover(null));
+        // 按住左键=注水、右键=打叉，拖动可连续刷过多个格子（对齐参考站交互）
+        d.addEventListener('mousedown', (e) => {
+          if (done) return;
+          if (e.button === 0) dragMode = 1;
+          else if (e.button === 2) dragMode = 2;
+          else return;
+          e.preventDefault();
+          applyCell(r, c, dragMode, true);
+        });
+        d.addEventListener('mouseenter', (e) => {
+          hover(thermos[cellInfo[r][c].t]);
+          hoverClues(cellInfo[r][c]);
+          if (dragMode && !done && (e.buttons & (dragMode === 1 ? 1 : 2))) {
+            applyCell(r, c, dragMode, false);
+          }
+        });
+        d.addEventListener('mouseleave', () => { hover(null); hoverClues(null); });
         gridWrap.appendChild(d);
         cells[r].push(d);
       }
@@ -581,6 +745,10 @@
     gridWrap.appendChild(dynSvg);
     wrap.appendChild(gridWrap);
     boardEl.appendChild(wrap);
+    // 拖拽中松开任意键即结束（监听挂 document，鼠标移出棋盘也能正确收尾）
+    function endDrag() { dragMode = 0; }
+    document.addEventListener('mouseup', endDrag);
+    gridWrap.addEventListener('contextmenu', (e) => e.preventDefault());
 
     // 悬停高亮整支温度计（帮助识别管路走向）
     let hoverPath = null;
@@ -603,16 +771,24 @@
       for (let t = 0; t < Tn; t++) {
         const th = thermos[t], k = fill[t];
         if (k > 0) {
+          // 圆泡整颗涂红（比描边圆泡略小，保留深色轮廓）
           const [br, bc] = th[0];
           dynSvg.appendChild(svgEl('circle', {
-            cx: cx(bc), cy: cy(br), r: (cell * 0.20).toFixed(2), class: 'th-merc-bulb',
+            cx: cx(bc), cy: cy(br), r: (cell * 0.36 - 1.5).toFixed(2), class: 'th-merc-bulb',
           }));
         }
         if (k >= 2) {
-          const pts = th.slice(0, k).map(([r, c]) => cx(c) + ',' + cy(r)).join(' ');
+          // 水银填满内芯（宽度=内芯+0.4px 压边），尾端同样延到格子边缘
+          const pts = extendPoly(th.slice(0, k).map(([r, c]) => [cx(c), cy(r)]), 0, TAIL_EXT);
           dynSvg.appendChild(svgEl('polyline', {
-            points: pts, class: 'th-merc', 'stroke-width': (cell * 0.20).toFixed(2),
+            points: pts, class: 'th-merc', 'stroke-width': (TUBE_W + 0.4).toFixed(2),
           }));
+        }
+        // 格界刻度线画在水银之上（参考站刻度始终可见）
+        if (th.length >= 2) {
+          for (const [x1, y1, x2, y2] of tickGeom(th)) {
+            dynSvg.appendChild(svgEl('line', { x1, y1, x2, y2, class: 'th-tick' }));
+          }
         }
         // 打叉：位置 ≥ cap[t] 的格子全是空气
         for (let p = cap[t]; p < th.length; p++) {
@@ -635,25 +811,26 @@
       }
     }
 
-    // mode=1 注水：水银从圆泡连续填到该格（再点同一格 = 清空）
-    // mode=2 打叉：该格及其之后全为空气（再点同一格 = 取消）
-    function onCell(r, c, mode) {
+    // mode=1 注水：水银从圆泡连续填到该格；mode=2 打叉：该格及其之后全为空气
+    // initial=true 表示这是「按下」的那一下（带切换语义）；拖刷经过时幂等应用，不反复 toggle
+    function applyCell(r, c, mode, initial) {
       if (done) return;
       const { t, p } = cellInfo[r][c];
       const th = thermos[t], len = th.length;
       if (mode === 1) {
+        if (initial && fill[t] === p + 1) { fill[t] = 0; repaint(); check(); return; } // 再按当前液面格 = 清空整支
         if (p + 1 > cap[t]) return;                    // 该格已打叉，不可注水
         const before = fill[t];
-        const next = (before === p + 1) ? 0 : p + 1;
-        fill[t] = next;
+        const next = Math.max(before, p + 1);
         // 只有「新增的填充格里有不该填的」才算失误（避免重复计数）
-        const a = Math.min(before, next), b = Math.max(before, next);
-        for (let i = a; i < b; i++) {
+        for (let i = before; i < next; i++) {
           if (!solution[th[i][0]][th[i][1]]) { hooks.markMistake(); break; }
         }
+        fill[t] = next;
       } else {
         if (p < fill[t]) return;                       // 已填充的格子不能打叉
-        cap[t] = (cap[t] === p) ? len : p;
+        if (initial) cap[t] = (cap[t] === p) ? len : p;
+        else cap[t] = Math.min(cap[t], p);
       }
       repaint();
       check();
@@ -680,7 +857,7 @@
 
     repaint();
 
-    return { puzzle, destroy() { boardEl.innerHTML = ''; } };
+    return { puzzle, destroy() { document.removeEventListener('mouseup', endDrag); boardEl.innerHTML = ''; } };
   }
 
   global.Thermometers = { generate, solve: deduce, countSolutions, render };
@@ -695,10 +872,21 @@
      *   中等 —— 引入更多弯曲温度计，需要跨行列的交叉约束；
      *   困难 —— 更长、更易拐弯的链，必须多步推理配合才能定死。
      * 尺寸与参数一一对应：size 越大 + maxLen 越长 + turnProb 越高 → 交叉约束越强 → 越难。 */
+    /* 难度分级对齐参考站 cn.puzzle-thermometers.com：
+       4x4 / 6x6 / 10x10 / 15x15 四种尺寸，每种尺寸分「直管(turnProb=0)」与「弯曲(turnProb>0)」两档，
+       另加 每日 / 每周 / 每月 谜题（命名含「每日/每周/每月」可被 Bank 识别为按期锁题）。 */
     difficulties: [
-      { key: 'easy', name: '简单', size: 6, maxLen: 3, turnProb: 0.20 },
-      { key: 'medium', name: '中等', size: 8, maxLen: 4, turnProb: 0.40 },
-      { key: 'hard', name: '困难', size: 10, maxLen: 5, turnProb: 0.55 },
+      { key: '4',       name: '4x4',        size: 4,  maxLen: 3, turnProb: 0 },
+      { key: '4b',      name: '4x4 弯曲',    size: 4,  maxLen: 3, turnProb: 0.45 },
+      { key: '6',       name: '6x6',        size: 6,  maxLen: 6, turnProb: 0 },
+      { key: '6b',      name: '6x6 弯曲',    size: 6,  maxLen: 4, turnProb: 0.45 },
+      { key: '10',      name: '10x10',      size: 10, maxLen: 10, turnProb: 0 },
+      { key: '10b',     name: '10x10 弯曲',  size: 10, maxLen: 5, turnProb: 0.5 },
+      { key: '15',      name: '15x15',      size: 15, maxLen: 15, turnProb: 0 },
+      { key: '15b',     name: '15x15 弯曲',  size: 15, maxLen: 6, turnProb: 0.5 },
+      { key: 'daily',   name: '每日谜题',     size: 10, maxLen: 5, turnProb: 0.5 },
+      { key: 'weekly',  name: '每周谜题',     size: 15, maxLen: 6, turnProb: 0.5 },
+      { key: 'monthly', name: '每月谜题',     size: 15, maxLen: 6, turnProb: 0.5 },
     ],
     buildGame: (diff, board, hooks, opts) => Thermometers.render(board, diff, hooks, opts),
   };

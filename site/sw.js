@@ -1,5 +1,5 @@
 /* 数谜 ShuMi — service worker：离线缓存，支持「添加到主屏幕」当 APP 用 */
-const CACHE = 'shumi-v5';
+const CACHE = 'shumi-v9';
 const CORE = [
   './',
   './index.html',
@@ -32,6 +32,10 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+
+  // API 请求（榜单/成绩/登录）永不缓存：榜单必须实时反映最新成绩，
+  // 否则会出现「打了 18 秒上榜记录却一直显示旧数据」的问题
+  if (url.origin === location.origin && url.pathname.startsWith('/api/')) return;
 
   // 同站导航：网络优先，失败回退缓存
   if (url.origin === location.origin) {

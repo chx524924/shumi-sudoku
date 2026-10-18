@@ -509,7 +509,8 @@
   }
 
   // ===== 渲染与交互 =====
-  function render(boardEl, diff, hooks) {
+  function render(boardEl, diff, hooks, opts) {
+    opts = opts || {};
     const size = (diff && diff.size) || 10;
     const puzzle = (opts && opts.puzzle) || generate(size);
     if (window.PuzzleBank) PuzzleBank.register('kakuro', (diff && diff.name) || String(size), puzzle);

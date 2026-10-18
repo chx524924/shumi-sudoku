@@ -60,12 +60,35 @@
     return false;
   }
 
+  /* 岛屿放置：旧版均匀随机撒点，大棋盘(25x25)上岛屿几乎无法同行/列对齐 → 合法桥边不足 → 8000 次尝试全失败。
+     改为成链式：85% 概率挂在已有岛的同行/列 2~4 格处（保证桥边密度），15% 纯随机补充离散度。 */
   function placeIslands(R, C, target) {
-    const cells = [];
-    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) cells.push([r, c]);
-    shuffle(cells);
-    const chosen = cells.slice(0, target).sort((a, b) => (a[0] - b[0]) || (a[1] - b[1]));
-    return chosen.map(([r, c]) => ({ r, c, number: 0, id: 0 }));
+    const used = new Set();
+    const islands = [];
+    const key = (r, c) => r * C + c;
+    const maxTries = target * 80;
+    let tries = 0;
+    islands.push([Math.floor(Math.random() * R), Math.floor(Math.random() * C)]);
+    used.add(key(islands[0][0], islands[0][1]));
+    while (islands.length < target && tries++ < maxTries) {
+      let nr, nc;
+      if (Math.random() < 0.85) {
+        const [br, bc] = islands[Math.floor(Math.random() * islands.length)];
+        const horiz = Math.random() < 0.5;
+        const dist = 2 + Math.floor(Math.random() * 3); // 间隔 2~4 格（至少留 1 格走桥）
+        const sign = Math.random() < 0.5 ? 1 : -1;
+        nr = horiz ? br : br + sign * dist;
+        nc = horiz ? bc + sign * dist : bc;
+      } else {
+        nr = Math.floor(Math.random() * R);
+        nc = Math.floor(Math.random() * C);
+      }
+      if (nr < 0 || nr >= R || nc < 0 || nc >= C || used.has(key(nr, nc))) continue;
+      used.add(key(nr, nc));
+      islands.push([nr, nc]);
+    }
+    islands.sort((a, b) => (a[0] - b[0]) || (a[1] - b[1]));
+    return islands.map(([r, c]) => ({ r, c, number: 0, id: 0 }));
   }
 
   // 构建无交叉生成树(桥权重先为 1)
@@ -268,25 +291,37 @@
   }
 
   // ---------- 生成 ----------
-  function generate(size) {
-    const R = size, C = size;
-    const target = size <= 7 ? 7 : size <= 10 ? 11 : 16;
+  // 难度档 → 岛屿数。岛屿数必须近线性增长（平方级会让求解器爆炸：25x25×23%密度=144 岛实测全超时）。
+  const ISLAND_BASE = { 5: 5, 7: 6, 10: 9, 15: 14, 20: 19, 25: 24 };
+  const TIER = { easy: 0.8, normal: 1.0, hard: 1.2, dense: 1.5 };
+  function generate(size, opts) {
+    opts = opts || {};
+    const R = size, C = opts.cols || size;
+    const base = ISLAND_BASE[size] || Math.round(size * 0.95);
+    const target = opts.target || Math.max(5, Math.round(base * (TIER[opts.d] || 1)));
     const start = Date.now();
-    let best = null; // 最近一个唯一解谜题
-    for (let attempt = 0; attempt < 8000; attempt++) {
-      if (best && Date.now() - start > 2000) return best; // 软上限 ~2s
+    const maxMs = opts.maxMs || (R * C >= 500 ? 6000 : 2500);
+    let best = null; // 最近一个「唯一解但需观察」的兜底题
+    for (let attempt = 0; attempt < 30000; attempt++) { // 廉价尝试可以多跑，时间上限(maxMs)兜底
+      if (Date.now() - start > maxMs) break; // 硬时间上限（旧版 best 为空时会跑满 8000 次，15x15 爆到 30s+）
       const islands = placeIslands(R, C, target);
       const edges = legalEdges(islands);
       if (edges.length < islands.length - 1) continue;
       const sol = buildSolution(islands, edges);
       if (!sol) continue;
-      const n = countSolutions(islands, R, C);
-      if (n === 1) {
-        best = { R, C, islands, edges, solution: sol };
-        if (deductionSolves(islands, edges)) return best; // 纯逻辑可解，直接采用
+      const cand = { R, C, islands, edges, solution: sol };
+      // 快路径：deductionSolves 是廉价过滤器，但它对多解题有误报
+      // （applyConnectivity 把唯一出口边强设为 1，真值可能是 2）→ 通过后必须 countSolutions 终审唯一性
+      if (deductionSolves(islands, edges)) {
+        if (countSolutions(islands, R, C) === 1) return cand; // 优质题：纯逻辑可解 + 唯一
+        continue;
+      }
+      // 兜底路径：时间过半后接受「唯一但需少量观察」的题（每次 countSolutions 有 4M 节点上限，约 1-2s）
+      if (!best && Date.now() - start > maxMs * 0.5) {
+        if (countSolutions(islands, R, C) === 1) best = cand;
       }
     }
-    return best; // 兜底：返回唯一解谜题(可能需少量观察)
+    return best; // 兜底：返回唯一解谜题(可能需少量观察)；实在没有则 null（上层显示生成失败）
   }
 
   // 找到第一个合法解(供外部调用)
@@ -324,11 +359,18 @@
   function render(boardEl, diff, hooks, opts) {
     opts = opts || {};
     const size = diff.size || 10;
-    const puzzle = (opts && opts.puzzle) || generate(size);
-    if (window.PuzzleBank) PuzzleBank.register('bridges', (diff && diff.name) || String(size), puzzle);
+    const genOpt = {};
+    if (diff && diff.d) genOpt.d = diff.d;
+    if (diff && diff.cols) genOpt.cols = diff.cols;
+    // 优先取静态题库（每日/每周/月按日期锁题，自由练习随机抽）；未命中再实时生成
+    const lvName = (diff && diff.name) || String(size);
+    let puzzle = null;
+    if (window.Bank) { try { puzzle = Bank.pickSync('bridges', lvName); } catch (e) { puzzle = null; } }
+    if (!puzzle) puzzle = (opts && opts.puzzle) || generate(size, genOpt);
+    if (window.PuzzleBank) PuzzleBank.register('bridges', lvName, puzzle);
     if (!puzzle) { boardEl.textContent = '生成失败，请重试'; return { puzzle, destroy() {} }; }
     const { R, C, islands, edges, solution: sol } = puzzle;
-    const cell = size <= 7 ? 56 : size <= 10 ? 42 : 30;
+    const cell = size <= 7 ? 56 : size <= 10 ? 42 : size <= 15 ? 30 : size <= 20 ? 24 : 20;
     const W = C * cell, H = R * cell;
 
     injectStyle();
@@ -341,6 +383,9 @@
     container.className = 'bridges-game';
     container.style.width = W + 'px';
     container.style.height = H + 'px';
+    // 淡网格线（对齐参考站：白底上的浅灰细格）
+    container.style.backgroundImage = 'linear-gradient(#e4e8ee 1px, transparent 1px), linear-gradient(90deg, #e4e8ee 1px, transparent 1px)';
+    container.style.backgroundSize = cell + 'px ' + cell + 'px';
 
     const svgNS = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(svgNS, 'svg');
@@ -437,16 +482,18 @@
     const s = document.createElement('style');
     s.id = 'style-bridges';
     s.textContent = `
-.bridges-game{position:relative;margin:0 auto;user-select:none;touch-action:manipulation;}
+/* 对齐参考站 puzzle-bridges.com：白底、淡网格线、白底黑粗边圆圈岛屿、黑字 */
+.bridges-game{position:relative;margin:0 auto;user-select:none;touch-action:manipulation;
+  background:#ffffff;box-sizing:border-box;}
 .br-svg{position:absolute;left:0;top:0;pointer-events:none;}
-.br-bridge{stroke:#E8ECF4;stroke-width:5;stroke-linecap:round;}
+.br-bridge{stroke:#1c2430;stroke-width:5;stroke-linecap:round;}
 .br-island{position:absolute;display:flex;align-items:center;justify-content:center;
-  border-radius:50%;border:3px solid var(--accent,#3E8BFF);background:var(--accent,#3E8BFF);
-  color:#fff;font-weight:700;font-family:inherit;font-size:18px;cursor:pointer;
-  transform:translate(-50%,-50%);box-shadow:0 0 0 3px rgba(15,20,29,.9);z-index:2;}
-.br-island:hover{filter:brightness(1.12);}
-.br-island.sel{border-color:#fff;box-shadow:0 0 0 3px #fff,0 0 14px var(--accent,#3E8BFF);}
-.br-island.done{background:#2ecc71;border-color:#2ecc71;}`;
+  border-radius:50%;border:3.5px solid #1c2430;background:#ffffff;
+  color:#111;font-weight:800;font-family:inherit;cursor:pointer;
+  transform:translate(-50%,-50%);z-index:2;box-sizing:border-box;}
+.br-island:hover{background:#f1f3f7;}
+.br-island.sel{border-color:#e03131;color:#e03131;box-shadow:0 0 0 2px rgba(224,49,49,.35);}
+.br-island.done{background:#fff;border-color:#2f9e44;color:#2f9e44;}`;
     document.head.appendChild(s);
   }
 
@@ -458,10 +505,29 @@
     gameId: 'bridges',
     title: '搭桥 Bridges',
     desc: '在岛屿间架桥：每岛桥数等于其数字，桥不交叉、两岛间最多两桥，全部连通。纯逻辑可解。',
+    /* 难度分级对齐参考站 cn.puzzle-bridges.com：
+       7x7/10x10/15x15/25x25 × 简单/普通/困难/Dense + 每日/每周/每月。
+       难度差异 = 岛屿密度（easy 12% → dense 23% 格占比），密度越高桥越多推理越长。 */
     difficulties: [
-      { key: 'easy', name: '简单', size: 7 },
-      { key: 'medium', name: '中等', size: 10 },
-      { key: 'hard', name: '困难', size: 15 },
+      { key: '7e',  name: '7x7 简单',   size: 7,  d: 'easy' },
+      { key: '7n',  name: '7x7 普通',   size: 7,  d: 'normal' },
+      { key: '7h',  name: '7x7 困难',   size: 7,  d: 'hard' },
+      { key: '7d',  name: '7x7 Dense',  size: 7,  d: 'dense' },
+      { key: '10e', name: '10x10 简单', size: 10, d: 'easy' },
+      { key: '10n', name: '10x10 普通', size: 10, d: 'normal' },
+      { key: '10h', name: '10x10 困难', size: 10, d: 'hard' },
+      { key: '10d', name: '10x10 Dense', size: 10, d: 'dense' },
+      { key: '15e', name: '15x15 简单', size: 15, d: 'easy' },
+      { key: '15n', name: '15x15 普通', size: 15, d: 'normal' },
+      { key: '15h', name: '15x15 困难', size: 15, d: 'hard' },
+      { key: '15d', name: '15x15 Dense', size: 15, d: 'dense' },
+      { key: '25e', name: '25x25 简单', size: 25, d: 'easy' },
+      { key: '25n', name: '25x25 普通', size: 25, d: 'normal' },
+      { key: '25h', name: '25x25 困难', size: 25, d: 'hard' },
+      { key: '25d', name: '25x25 Dense', size: 25, d: 'dense' },
+      { key: 'daily',   name: '每日谜题', size: 10, d: 'normal' },
+      { key: 'weekly',  name: '每周谜题', size: 15, d: 'hard' },
+      { key: 'monthly', name: '每月谜题', size: 25, d: 'dense' },
     ],
     buildGame: (diff, board, hooks, opts) => Bridges.render(board, diff, hooks, opts),
   };

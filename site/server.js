@@ -121,8 +121,16 @@ function saveData() {
   saveTimer = setTimeout(() => {
     saveTimer = null;
     try {
+      // 防无限增长：playlog 超过 5 万条时裁掉最旧的（排行榜/档案都是聚合计算，历史局无长期价值）
+      const MAX_PLAYLOG = 50000;
+      if (Array.isArray(data.playlog) && data.playlog.length > MAX_PLAYLOG) {
+        data.playlog = data.playlog.slice(data.playlog.length - MAX_PLAYLOG);
+      }
       if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-      fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2));
+      // 原子写：先写临时文件再 rename，避免进程中断写坏 scores.json
+      const tmp = DATA_FILE + '.tmp';
+      fs.writeFileSync(tmp, JSON.stringify(data, null, 2));
+      fs.renameSync(tmp, DATA_FILE);
     } catch (e) {
       console.error('写盘失败:', e.message);
     }
@@ -200,17 +208,20 @@ function computeProfile(clientId) {
   };
 }
 
-function getBoard(period, clientId, gameFilter, levelFilter) {
+// cheat=true 时返回「外挂程序」榜：只收 time < 2s 的异常完成局（正常榜剔除的那些）。
+// 异常成绩照样记录、照样展示，但与正常成绩分榜，互不污染。
+function getBoard(period, clientId, gameFilter, levelFilter, cheat) {
   const { start, end } = periodRange(period);
-  // time < 10s 视为异常局（历史 bug 产生的 0 秒「已完成」、或开局即完成的不可能成绩），
-  // 不进任何排行榜
+  const timeOK = cheat
+    ? (t) => Number(t) < 2    // 异常局（简单谜题 9 秒内属真人实力，只有 <2s 才疑似外挂）
+    : (t) => Number(t) >= 2;  // 正常局
   const inRange = data.playlog.filter(s =>
-    s.completed && s.ts >= start && s.ts < end && Number(s.time) >= 10 &&
+    s.completed && s.ts >= start && s.ts < end && timeOK(s.time) &&
     (!gameFilter || s.game === gameFilter) &&
     (!levelFilter || s.level === levelFilter));
   const bestByPlayer = {};
   for (const s of inRange) {
-    // 每个玩家取该时段内最短用时
+    // 每个玩家取该时段内最短用时（外挂榜取「最快完成」同样成立：越快越可疑）
     if (!bestByPlayer[s.clientId] || s.time < bestByPlayer[s.clientId].time) {
       bestByPlayer[s.clientId] = {
         clientId: s.clientId,
@@ -302,7 +313,8 @@ function safePath(urlPath) {
   let p = decodeURIComponent(urlPath.split('?')[0]);
   if (p === '/' || p === '') p = '/index.html';
   const full = path.normalize(path.join(ROOT, p));
-  if (!full.startsWith(ROOT)) return null; // 防路径穿越
+  // 必须以 ROOT+分隔符 开头（或恰为 ROOT），否则 ..\site2 之类的兄弟目录也能通过 startsWith
+  if (full !== ROOT && !full.startsWith(ROOT + path.sep)) return null; // 防路径穿越
   return full;
 }
 
@@ -378,7 +390,8 @@ async function handleApi(req, res, url) {
     const clientId = url.searchParams.get('clientId') || '';
     const level = url.searchParams.get('level') || '';
     const limit = Math.max(1, Math.min(1000, Math.floor(Number(url.searchParams.get('limit')) || 50)));
-    const board = getBoard(period, clientId, url.searchParams.get('game'), level).slice(0, limit);
+    const cheat = url.searchParams.get('mode') === 'cheat';
+    const board = getBoard(period, clientId, url.searchParams.get('game'), level, cheat).slice(0, limit);
     return sendJSON(res, 200, { ok: true, period, board });
   }
 

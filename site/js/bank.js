@@ -35,6 +35,9 @@
     if (level === '简单') return 'easy';
     if (level === '中等') return 'medium';
     if (level === '困难') return 'hard';
+    // 「5x5 普通」「25x30 困难」「7x7 Dense」等 尺寸+难度 档位 → '5x5-normal' 形式
+    var m2 = /^(\d+x\d+)\s*(简单|普通|困难|Dense)$/.exec(level);
+    if (m2) return m2[1] + '-' + (m2[2] === '简单' ? 'easy' : m2[2] === '普通' ? 'normal' : m2[2] === '困难' ? 'hard' : 'dense');
     return level;
   }
   function rel(game, level) { return 'bank/' + game + '/' + fileKey(level) + '.json'; }

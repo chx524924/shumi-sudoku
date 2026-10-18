@@ -42,11 +42,15 @@
   }
 
   // ===== 生成 =====
-  function generate(size) {
+  // opts.tier: 'easy' = 仅基础传播（行列数字）即可解，逻辑最浅；
+  //            'normal'（默认）= 允许借助无环推理（更深一层）。
+  function generate(size, opts) {
+    opts = opts || {};
     const R = size, C = size;
+    const tier = opts.tier || 'normal';
     const start = Date.now();
     const MAX_ATTEMPTS = 20000;
-    const MAX_TIME = 6000;
+    const MAX_TIME = size >= 20 ? 8000 : size >= 15 ? 5000 : 3000;
     let last = null, lastGood = null;
 
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
@@ -56,7 +60,7 @@
       const puzzle = { R, C, clues, solution: sol };
       last = puzzle;
       // 纯逻辑可解（约束传播即可完整推出）即视为唯一解：无需猜测即唯一
-      const d = deduce(clues, R, C);
+      const d = deduce(clues, R, C, tier !== 'easy');
       if (!d) continue;
       let match = true;
       for (let r = 0; r < R && match; r++) for (let c = 0; c < C; c++) if (d[r][c] !== sol[r][c]) { match = false; break; }
@@ -110,7 +114,9 @@
 
   // ===== 约束传播求解器 =====
   // 格子状态：-1 未知, 0 = \, 1 = /
-  function deduce(clues, R, C) {
+  // useCycle=false 时只用行列数字传播（供「简单」档判定：不借助无环推理就能解出）
+  function deduce(clues, R, C, useCycle) {
+    if (useCycle === undefined) useCycle = true;
     const st = make2D(R, C, -1);
 
     // 获取交叉点 (i,j) 的 4 个贡献格子及其所需对角线类型
@@ -157,7 +163,7 @@
       }
 
       // 无环约束：如果某格子的某对角线会形成环，则必须用另一种
-      if (checkCycleStall(st, R, C)) progress = true;
+      if (useCycle && checkCycleStall(st, R, C)) progress = true;
 
       return progress;
     }
@@ -348,13 +354,15 @@
     const style = document.createElement('style');
     style.id = 'style-slant';
     style.textContent = `
-.sl-board{position:relative;user-select:none;font-family:inherit;touch-action:manipulation;}
+/* 对齐参考站 puzzle-slant.com：白底棋盘、浅灰网格线、白圈数字 */
+.sl-board{position:relative;user-select:none;font-family:inherit;touch-action:manipulation;
+  background-color:#ffffff;box-sizing:border-box;border:1.5px solid #8a94a6;}
 .sl-cell{position:absolute;cursor:pointer;box-sizing:border-box;}
 .sl-cell svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}
-.sl-cell.done svg line{stroke:var(--good,#34D399);}
+.sl-cell.done svg line{stroke:#2f9e44;}
 .sl-vertex{position:absolute;display:flex;align-items:center;justify-content:center;border-radius:50%;
-  background:#0E1622;border:2px solid #6E81A0;color:#EAF1FB;font-family:var(--mono,monospace);
-  font-weight:700;pointer-events:none;z-index:3;box-shadow:0 1px 4px rgba(0,0,0,.5);}
+  background:#ffffff;border:1.5px solid #8a94a6;color:#1c2430;font-family:var(--mono,monospace);
+  font-weight:700;pointer-events:none;z-index:3;}
 `;
     document.head.appendChild(style);
   }
@@ -363,22 +371,35 @@
     opts = opts || {};
     ensureStyle();
     const size = diff && diff.size ? diff.size : 7;
-    const puzzle = (opts && opts.puzzle) || generate(size);
+    // 优先题库同步抽题（每日/每周/每月按日期锁题），失败退回实时生成
+    let puzzle = (opts && opts.puzzle) || null;
+    if (!puzzle && window.Bank) {
+      try { puzzle = Bank.pickSync('slant', (diff && diff.name) || String(size)); } catch (e) {}
+    }
+    if (!puzzle) {
+      const genOpt = {};
+      if (diff && diff.tier) genOpt.tier = diff.tier;
+      puzzle = generate(size, genOpt);
+    }
     if (window.PuzzleBank) PuzzleBank.register('slant', (diff && diff.name) || String(size), puzzle);
     if (!puzzle || !puzzle.solution) { boardEl.textContent = '生成失败，请重试'; return { puzzle, destroy() {} }; }
     const { R, C, clues, solution } = puzzle;
-    const cell = size <= 6 ? 46 : size <= 9 ? 40 : size <= 12 ? 34 : 28;
-    const vR = Math.max(11, Math.round(cell * 0.34));
+    const cell = size <= 6 ? 46 : size <= 9 ? 40 : size <= 12 ? 34 : size <= 15 ? 30 : 26;
+    const vR = Math.max(10, Math.round(cell * 0.32));
     const vD = vR * 2;
-    const vFont = Math.max(12, Math.round(cell * 0.42));
+    const vFont = Math.max(11, Math.round(cell * 0.38));
 
     const wrap = document.createElement('div');
     wrap.className = 'sl-board';
     wrap.style.width = (C * cell) + 'px';
     wrap.style.height = (R * cell) + 'px';
+    // 浅灰网格线（白底上 1px 间隔线，与参考站一致）
+    wrap.style.backgroundImage = 'linear-gradient(#d7dde5 1px, transparent 1px), linear-gradient(90deg, #d7dde5 1px, transparent 1px)';
+    wrap.style.backgroundSize = cell + 'px ' + cell + 'px';
 
     const state = make2D(R, C, -1);
     let done = false;
+    let dragMode = null; // 拖拽中的方向：0=↘(左键) 1=↙(右键) null=未拖拽
     const cells = [];
 
     // 格子（含对角线）
@@ -401,7 +422,19 @@
         line.setAttribute('stroke-linecap', 'round');
         svg.appendChild(line);
 
-        d.addEventListener('click', () => toggle(r, c));
+        // 按住左键=↘、右键=↙，拖动可连续刷过多个格子（对齐参考站交互）
+        d.addEventListener('mousedown', (e) => {
+          if (done) return;
+          if (e.button === 0) dragMode = 0;
+          else if (e.button === 2) dragMode = 1;
+          else return;
+          e.preventDefault();
+          applySlant(r, c, dragMode, true);
+        });
+        d.addEventListener('mouseenter', () => {
+          if (dragMode !== null && !done) applySlant(r, c, dragMode, false);
+        });
+        d.addEventListener('contextmenu', (e) => e.preventDefault());
         d.appendChild(svg);
         wrap.appendChild(d);
         cells[r].push({ el: d, line });
@@ -438,14 +471,22 @@
       }
     }
 
-    function toggle(r, c) {
+    /* dir: 0 = 右下斜线 ↘，1 = 左下斜线 ↙。
+       initial=true（按下那一下）带切换语义：同方向再按 = 清除；
+       拖刷经过时幂等应用：只设置方向，不清除、不反复 toggle。 */
+    function applySlant(r, c, dir, initial) {
       if (done) return;
-      if (state[r][c] === -1) state[r][c] = 0;
-      else if (state[r][c] === 0) state[r][c] = 1;
-      else state[r][c] = -1;
+      if (initial) {
+        state[r][c] = (state[r][c] === dir) ? -1 : dir;
+      } else {
+        if (state[r][c] !== dir) { state[r][c] = dir; }
+      }
       paint(r, c);
       check();
     }
+    // 拖拽中松开任意键即结束（监听挂 document，鼠标移出棋盘也能正确收尾）
+    function endDrag() { dragMode = null; }
+    document.addEventListener('mouseup', endDrag);
 
     function check() {
       for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
@@ -456,7 +497,7 @@
       hooks.solved(0);
     }
 
-    return { destroy() { boardEl.innerHTML = ''; } };
+    return { destroy() { document.removeEventListener('mouseup', endDrag); boardEl.innerHTML = ''; } };
   }
 
   global.Slant = { generate, solve: deduce, countSolutions, render };
@@ -466,10 +507,23 @@
     gameId: 'slant',
     title: '划斜线 Slant',
     desc: '每个格子划一条对角线（\\ 或 /），交叉点数字表示连接的对角线数，斜线不连成环。纯逻辑可解。',
+    /* 难度分级对齐参考站 cn.puzzle-slant.com：
+       5x5 / 7x7 / 10x10 / 15x15 / 20x20 五种尺寸 × 简单/普通 两档，另加 每日/每周/每月。
+       同尺寸下：简单 = 仅靠行列数字的基础传播即可解；普通 = 需要无环推理（更深一层）。 */
     difficulties: [
-      { key: 'easy', name: '简单', size: 5 },
-      { key: 'medium', name: '中等', size: 10 },
-      { key: 'hard', name: '困难', size: 15 },
+      { key: '5e',     name: '5x5 简单',   size: 5,  tier: 'easy' },
+      { key: '5n',     name: '5x5 普通',   size: 5,  tier: 'normal' },
+      { key: '7e',     name: '7x7 简单',   size: 7,  tier: 'easy' },
+      { key: '7n',     name: '7x7 普通',   size: 7,  tier: 'normal' },
+      { key: '10e',    name: '10x10 简单', size: 10, tier: 'easy' },
+      { key: '10n',    name: '10x10 普通', size: 10, tier: 'normal' },
+      { key: '15e',    name: '15x15 简单', size: 15, tier: 'easy' },
+      { key: '15n',    name: '15x15 普通', size: 15, tier: 'normal' },
+      { key: '20e',    name: '20x20 简单', size: 20, tier: 'easy' },
+      { key: '20n',    name: '20x20 普通', size: 20, tier: 'normal' },
+      { key: 'daily',  name: '每日谜题',    size: 10, tier: 'normal' },
+      { key: 'weekly', name: '每周谜题',    size: 15, tier: 'normal' },
+      { key: 'monthly',name: '每月谜题',    size: 20, tier: 'normal' },
     ],
     buildGame: (diff, board, hooks, opts) => Slant.render(board, diff, hooks, opts),
   };

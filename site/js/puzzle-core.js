@@ -266,16 +266,32 @@
     async loadRank() {
       // 按当前难度过滤（此前所有难度混在一榜）
       const lvName = (this.diff && this.diff.name) || '';
-      const res = await api('/api/board?period=day&game=' + encodeURIComponent(this.cfg.gameId) + '&level=' + encodeURIComponent(lvName) + '&clientId=' + encodeURIComponent(getClientId()));
-      const list = (res.board || []).slice(0, 8);
+      const qs = 'period=day&game=' + encodeURIComponent(this.cfg.gameId) + '&level=' + encodeURIComponent(lvName) + '&clientId=' + encodeURIComponent(getClientId());
+      let list = [], cheatList = [];
+      try {
+        const [r1, r2] = await Promise.all([
+          api('/api/board?' + qs),
+          api('/api/board?mode=cheat&' + qs),
+        ]);
+        list = (r1.board || []).slice(0, 8);
+        cheatList = (r2.board || []).slice(0, 8);
+      } catch (e) { return; }
       if (!this.el.rankList) return;
-      if (!list.length) { this.el.rankList.innerHTML = '<div class="rank-empty">「' + escapeHtml(lvName) + '」还没有人上榜，快来抢首杀！</div>'; return; }
-      this.el.rankList.innerHTML = list.map(e =>
+      if (!list.length && !cheatList.length) {
+        this.el.rankList.innerHTML = '<div class="rank-empty">「' + escapeHtml(lvName) + '」还没有人上榜，快来抢首杀！</div>';
+        return;
+      }
+      const row = (e) =>
         '<div class="rank-row' + (e.isMe ? ' me' : '') + '">' +
         '<span class="rk">' + e.rank + '</span>' +
         '<span class="rn">' + escapeHtml(e.name) + '</span>' +
-        '<span class="rs">' + fmt(e.time) + '</span></div>'
-      ).join('');
+        '<span class="rs">' + fmt(e.time) + '</span></div>';
+      let html = list.map(row).join('');
+      // 「外挂程序」榜：<2 秒的异常完成局（疑似外挂工具），不与正常成绩混榜，但保留展示
+      if (cheatList.length) {
+        html += '<div class="rank-sub">🧌 外挂程序榜（异常快成绩，仅供围观）</div>' + cheatList.map(row).join('');
+      }
+      this.el.rankList.innerHTML = html;
     },
   };
 

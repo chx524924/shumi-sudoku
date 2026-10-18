@@ -95,10 +95,11 @@
       }
     }
 
-    // 3) 杀手笼 —— 沿笼实际周长描边并向内缩 5px（不压格子边框），白底上用深灰虚线
+    // 3) 杀手笼 —— 沿笼实际周长描边并向内缩 1.5px（严格紧贴格边，只比格子边框小一点点），
+    //    把整格内部空间让给候选数；旧版内缩 5px 会穿过下排候选(7/8/9)且相邻笼间出现双虚线。
     if (extras.cageSums) {
       for (const cage of extras.cageSums) {
-        const d = cageOutlinePath(cage.cells, 5);
+        const d = cageOutlinePath(cage.cells, 1.5);
         if (d) {
           svg.appendChild(el('path', {
             d: d, fill: 'none', stroke: '#4B5563', 'stroke-width': 2,

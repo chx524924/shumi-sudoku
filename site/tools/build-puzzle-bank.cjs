@@ -1,0 +1,252 @@
+#!/usr/bin/env node
+/* build-puzzle-bank.cjs — 数谜逻辑谜题（数回/搭桥/温度计/划斜线/点灯）静态题库构建
+ * 产出 bank/<game>/<fileKey>.json：
+ *   - 自由练习档（如 5x5-normal）→ 数组（随机抽）
+ *   - daily/weekly/monthly → 对象按日期键（同数独/变形数独做法：同日期全员同题）
+ * 用法：
+ *   GAME=slitherlink node tools/build-puzzle-bank.cjs          # 构建某游戏
+ *   GAME=slitherlink DRY=1 node tools/build-puzzle-bank.cjs    # 小样本冒烟
+ * 断点续跑：已有文件只补缺失日期 / 数组不足追加。
+ */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+
+const GAME = process.env.GAME || 'slitherlink';
+const DRY = process.env.DRY === '1';
+const ROOT = path.join(__dirname, '..');
+const BANK_DIR = path.join(ROOT, 'bank', GAME);
+
+// —— 加载引擎 ——
+global.window = global;   // 引擎是 (function(global){…})(window) 形态，Node 下需先备好 window
+require(path.join(ROOT, 'js', GAME + '.js'));
+const ENG = globalThis[GAME === 'slitherlink' ? 'Slitherlink' : GAME === 'bridges' ? 'Bridges' : GAME === 'thermometers' ? 'Thermometers' : GAME === 'slant' ? 'Slant' : 'LightUp'];
+if (!ENG || typeof ENG.generate !== 'function') { console.error('引擎加载失败: ' + GAME); process.exit(1); }
+
+// —— 与 bank.js 一致的 fileKey / 日期键 ——
+function fileKey(level) {
+  const m = /^(daily|weekly|monthly)$/.exec(level); if (m) return m[1];
+  if (level === '简单') return 'easy';
+  if (level === '困难') return 'hard';
+  const m2 = /^(\d+x\d+)\s*(简单|普通|困难|Dense)$/.exec(level);
+  if (m2) return m2[1] + '-' + (m2[2] === '简单' ? 'easy' : m2[2] === '普通' ? 'normal' : m2[2] === '困难' ? 'hard' : 'dense');
+  return level;
+}
+function dayKey(d) { return d.getUTCFullYear() + '-' + (d.getUTCMonth() + 1) + '-' + d.getUTCDate(); }
+function weekKey(d) {
+  const onejan = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const wk = Math.ceil((((d - onejan) / 86400000) + onejan.getUTCDay() + 1) / 7);
+  return d.getUTCFullYear() + '-W' + wk;
+}
+function monthKey(d) { return d.getUTCFullYear() + '-' + (d.getUTCMonth() + 1); }
+function addPeriod(mode, base, k) {
+  if (mode === 'daily') return new Date(base.getTime() + k * 86400000);
+  if (mode === 'weekly') return new Date(base.getTime() + k * 7 * 86400000);
+  return new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + k, base.getUTCDate()));
+}
+
+// —— 各游戏难度档配置（与 js/<game>.js 的 difficulties 保持一致）——
+// practice: 自由练习档数组题量; gen: 传给引擎 generate 的参数
+const CONFIGS = {
+  slitherlink: {
+    practice: [
+      { level: '5x5 普通', gen: { dMin: .25, dMax: .45 } },
+      { level: '5x5 困难', gen: { dMin: .40, dMax: .60 } },
+      { level: '7x7 普通', gen: { dMin: .25, dMax: .45 } },
+      { level: '7x7 困难', gen: { dMin: .40, dMax: .60 } },
+      { level: '10x10 普通', gen: { dMin: .25, dMax: .45 } },
+      { level: '10x10 困难', gen: { dMin: .40, dMax: .60 } },
+      { level: '15x15 普通', gen: { dMin: .25, dMax: .45 } },
+      { level: '15x15 困难', gen: { dMin: .40, dMax: .60 } },
+      { level: '20x20 普通', gen: { dMin: .25, dMax: .45 } },
+      { level: '20x20 困难', gen: { dMin: .40, dMax: .60 } },
+      { level: '25x30 普通', gen: { dMin: .25, dMax: .45, cols: 30 } },
+      { level: '25x30 困难', gen: { dMin: .40, dMax: .60, cols: 30 } },
+    ],
+    periodic: {
+      daily: { gen: { size: 10, dMin: .30, dMax: .55 }, replay: 30 },
+      weekly: { gen: { size: 15, dMin: .30, dMax: .55 }, replay: 15 },
+      monthly: { gen: { size: 20, cols: 30, dMin: .30, dMax: .55 }, replay: 6 },
+    },
+    practiceN: DRY ? 2 : 40,
+    verify: (p) => ENG.countSolutions(p.clues, p.R, p.C) === 1,
+  },
+  thermometers: {
+    practice: [
+      { level: '4x4',       gen: { maxLen: 3, turnProb: 0 } },
+      { level: '4x4 弯曲',   gen: { maxLen: 3, turnProb: .45 } },
+      { level: '6x6',       gen: { maxLen: 6, turnProb: 0 } },
+      { level: '6x6 弯曲',   gen: { maxLen: 4, turnProb: .45 } },
+      { level: '10x10',     gen: { maxLen: 10, turnProb: 0 } },
+      { level: '10x10 弯曲', gen: { maxLen: 5, turnProb: .5 } },
+      { level: '15x15',     gen: { maxLen: 15, turnProb: 0, maxMs: 60000 } },
+      { level: '15x15 弯曲', gen: { maxLen: 12, turnProb: .15, maxMs: 60000 } },
+    ],
+    periodic: {
+      daily: { gen: { size: 10, maxLen: 5, turnProb: .5 }, replay: 30 },
+      weekly: { gen: { size: 15, maxLen: 12, turnProb: .15, maxMs: 60000 }, replay: 15 },
+      monthly: { gen: { size: 15, maxLen: 12, turnProb: .15, maxMs: 60000 }, replay: 6 },
+    },
+    practiceN: DRY ? 2 : 40,
+    // 只收「纯逻辑可推完整盘」的题（deduce 与原解一致 ⇒ 天然唯一）。签名 (clues, thermos, R, C)
+    verify: (p) => {
+      const d = ENG.solve(p.clues, p.thermos, p.R, p.C);
+      if (!d) return false;
+      for (let r = 0; r < p.R; r++) for (let c = 0; c < p.C; c++) {
+        if (!!d[r][c] !== !!p.solution[r][c]) return false;
+      }
+      return true;
+    },
+  },
+  slant: {
+    practice: [
+      { level: '5x5 简单', gen: { tier: 'easy' } },
+      { level: '5x5 普通', gen: { tier: 'normal' } },
+      { level: '7x7 简单', gen: { tier: 'easy' } },
+      { level: '7x7 普通', gen: { tier: 'normal' } },
+      { level: '10x10 简单', gen: { tier: 'easy' } },
+      { level: '10x10 普通', gen: { tier: 'normal' } },
+      { level: '15x15 简单', gen: { tier: 'easy' } },
+      { level: '15x15 普通', gen: { tier: 'normal' } },
+      { level: '20x20 简单', gen: { tier: 'easy' } },
+      { level: '20x20 普通', gen: { tier: 'normal' } },
+    ],
+    periodic: {
+      daily: { gen: { size: 10, tier: 'normal' }, replay: 30 },
+      weekly: { gen: { size: 15, tier: 'normal' }, replay: 15 },
+      monthly: { gen: { size: 20, tier: 'normal' }, replay: 6 },
+    },
+    practiceN: DRY ? 2 : 40,
+    // 只收纯逻辑可解题：deduce 完整推出且与原解一致（⇒ 天然唯一）
+    verify: (p) => {
+      const d = ENG.solve(p.clues, p.R, p.C, true);
+      if (!d) return false;
+      for (let r = 0; r < p.R; r++) for (let c = 0; c < p.C; c++) {
+        if (d[r][c] !== p.solution[r][c]) return false;
+      }
+      return true;
+    },
+  },
+  lightup: {
+    practice: [
+      { level: '7x7 简单', gen: { blackProb: .42, requireLogic: true } },
+      { level: '7x7 普通', gen: { blackProb: .34, requireLogic: true } },
+      { level: '7x7 困难', gen: { blackProb: .26, requireLogic: true } },
+      { level: '10x10 简单', gen: { blackProb: .42, requireLogic: true } },
+      { level: '10x10 普通', gen: { blackProb: .34, requireLogic: true } },
+      { level: '10x10 困难', gen: { blackProb: .26, requireLogic: true } },
+      { level: '14x14 简单', gen: { blackProb: .42, requireLogic: true } },
+      { level: '14x14 普通', gen: { blackProb: .36, requireLogic: true } },
+      { level: '14x14 困难', gen: { blackProb: .30, requireLogic: true } },
+      { level: '25x25 简单', gen: { blackProb: .45, requireLogic: true } },
+      { level: '25x25 普通', gen: { blackProb: .42, requireLogic: true } },
+      { level: '25x25 困难', gen: { blackProb: .38, requireLogic: true } },
+    ],
+    periodic: {
+      daily: { gen: { size: 10, blackProb: .36, requireLogic: true }, replay: 30 },
+      weekly: { gen: { size: 14, blackProb: .38, requireLogic: true }, replay: 15 },
+      monthly: { gen: { size: 25, blackProb: .42, requireLogic: true }, replay: 6 },
+    },
+    practiceN: DRY ? 2 : 40,
+    // 只收纯逻辑可解题：applyDeduce 从空盘推出全部白格（⇒ 天然唯一）
+    verify: (p) => {
+      const st = Array.from({ length: p.R }, () => new Array(p.C).fill(0));
+      for (let r = 0; r < p.R; r++) for (let c = 0; c < p.C; c++) if (p.black[r][c]) st[r][c] = -1;
+      if (ENG.applyDeduce(p.R, p.C, p.black, p.num, p.segs, st) !== 'ok') return false;
+      for (let r = 0; r < p.R; r++) for (let c = 0; c < p.C; c++) {
+        if (!p.black[r][c] && st[r][c] === 0) return false;
+      }
+      return true;
+    },
+  },
+  bridges: {
+    practice: [
+      { level: '7x7 简单', gen: { d: 'easy' } },
+      { level: '7x7 普通', gen: { d: 'normal' } },
+      { level: '7x7 困难', gen: { d: 'hard' } },
+      { level: '7x7 Dense', gen: { d: 'dense' } },
+      { level: '10x10 简单', gen: { d: 'easy' } },
+      { level: '10x10 普通', gen: { d: 'normal' } },
+      { level: '10x10 困难', gen: { d: 'hard' } },
+      { level: '10x10 Dense', gen: { d: 'dense' } },
+      { level: '15x15 简单', gen: { d: 'easy' } },
+      { level: '15x15 普通', gen: { d: 'normal' } },
+      { level: '15x15 困难', gen: { d: 'hard' } },
+      { level: '15x15 Dense', gen: { d: 'dense' } },
+      { level: '25x25 简单', gen: { d: 'easy' } },
+      { level: '25x25 普通', gen: { d: 'normal' } },
+      { level: '25x25 困难', gen: { d: 'hard' } },
+      { level: '25x25 Dense', gen: { d: 'dense' } },
+    ],
+    periodic: {
+      daily: { gen: { size: 10, d: 'normal' }, replay: 30 },
+      weekly: { gen: { size: 15, d: 'hard' }, replay: 15 },
+      monthly: { gen: { size: 25, d: 'dense' }, replay: 6 },
+    },
+    practiceN: DRY ? 2 : 40,
+    // countSolutions 签名：(islands, R, C)
+    verify: (p) => ENG.countSolutions(p.islands, p.R, p.C) === 1,
+  },
+};
+
+const cfg = CONFIGS[GAME];
+if (!cfg) { console.error('未配置游戏: ' + GAME); process.exit(1); }
+
+function readJSON(f) { try { return JSON.parse(fs.readFileSync(path.join(BANK_DIR, f), 'utf8')); } catch (e) { return null; } }
+function writeJSON(f, data) { fs.mkdirSync(BANK_DIR, { recursive: true }); fs.writeFileSync(path.join(BANK_DIR, f), JSON.stringify(data)); }
+
+function genVerified(genOpt, tries) {
+  for (let i = 0; i < (tries || 30); i++) {
+    const p = ENG.generate(genOpt.size, genOpt);
+    if (p && cfg.verify(p)) return p;
+  }
+  return null;
+}
+
+// 从「20x20 普通」「25x30 困难」档位名解析 size/cols（gen 配置里不必重复写）
+function sizeOf(level, gen) {
+  const g = Object.assign({}, gen);
+  if (g.size == null) {
+    const m = /^(\d+)x(\d+)/.exec(level);
+    if (m) { g.size = +m[1]; if (+m[2] !== +m[1] && g.cols == null) g.cols = +m[2]; }
+  }
+  return g;
+}
+
+let total = 0, fail = 0;
+const t0 = Date.now();
+
+// —— 1) 自由练习档：数组，不足则补 ——
+for (const item of cfg.practice) {
+  const f = fileKey(item.level) + '.json';
+  const arr = readJSON(f) || [];
+  const before = arr.length;
+  while (arr.length < cfg.practiceN) {
+    const p = genVerified(sizeOf(item.level, item.gen));
+    if (!p) { fail++; break; }
+    arr.push(p); total++;
+  }
+  if (arr.length !== before) writeJSON(f, arr);
+  console.log(`  [练习] ${item.level}: ${before} → ${arr.length} 题`);
+}
+
+// —— 2) 每日/每周/每月：日期键对象，回填最近 N 期 + 保证本期存在 ——
+for (const [mode, pc] of Object.entries(cfg.periodic)) {
+  const f = mode + '.json';
+  const obj = readJSON(f) || {};
+  const before = Object.keys(obj).length;
+  const now = new Date();
+  for (let k = 0; k <= pc.replay; k++) {
+    const d = addPeriod(mode, now, -k);
+    const key = mode === 'daily' ? dayKey(d) : mode === 'weekly' ? weekKey(d) : monthKey(d);
+    if (obj[key]) continue;
+    const p = genVerified(Object.assign({}, pc.gen, { size: pc.gen.size, cols: pc.gen.cols }));
+    if (!p) { fail++; continue; }
+    obj[key] = p; total++;
+  }
+  if (Object.keys(obj).length !== before) writeJSON(f, obj);
+  console.log(`  [${mode}] ${before} → ${Object.keys(obj).length} 期`);
+}
+
+console.log(`\n${GAME} 题库构建完成: 新增 ${total} 题, 失败 ${fail}, 耗时 ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+if (fail > 0) process.exit(2);

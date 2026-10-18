@@ -160,16 +160,17 @@
         if (b === k && u > 0) { for (const [i, j] of unk) if (st[i][j] !== 2) { st[i][j] = 2; changed = true; } }
         else if (b + u === k && u > 0) { for (const [i, j] of unk) if (st[i][j] !== 1) { st[i][j] = 1; changed = true; } }
       }
-      // 3) 必须点亮：未照亮的白格，其唯一可布灯来源被锁定时强制布灯
+      // 3) 必须点亮：未照亮的白格，若能照亮它的未知候选灯位只剩一个 → 该格必是灯
+      //    （候选 = 其行段或列段中的未知白格；候选为空 = 矛盾）
       for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
         if (black[r][c] || st[r][c] !== 0) continue;
         if (segHasBulb(st, segs, r, c)) continue; // 已被照亮
-        const rowOpts = [], colOpts = [];
-        for (const [i, j] of rowCells[rowSeg[r][c]]) if (st[i][j] === 0) rowOpts.push([i, j]);
-        for (const [i, j] of colCells[colSeg[r][c]]) if (st[i][j] === 0) colOpts.push([i, j]);
-        if (rowOpts.length === 0 && colOpts.length === 0) return 'contra';
-        if (rowOpts.length > 0 && colOpts.length === 0 && rowOpts.length === 1) { const [i, j] = rowOpts[0]; if (st[i][j] !== 1) { st[i][j] = 1; changed = true; } }
-        else if (colOpts.length > 0 && rowOpts.length === 0 && colOpts.length === 1) { const [i, j] = colOpts[0]; if (st[i][j] !== 1) { st[i][j] = 1; changed = true; } }
+        const cand = [];
+        const seen = new Set();
+        for (const [i, j] of rowCells[rowSeg[r][c]]) if (st[i][j] === 0) { const k = i + ',' + j; if (!seen.has(k)) { seen.add(k); cand.push([i, j]); } }
+        for (const [i, j] of colCells[colSeg[r][c]]) if (st[i][j] === 0) { const k = i + ',' + j; if (!seen.has(k)) { seen.add(k); cand.push([i, j]); } }
+        if (cand.length === 0) return 'contra';
+        if (cand.length === 1) { const [i, j] = cand[0]; if (st[i][j] !== 1) { st[i][j] = 1; changed = true; } }
       }
     }
     return 'ok';
@@ -258,12 +259,14 @@
   }
 
   // ---------- 随机黑格布局 ----------
-  function randomBlack(R, C) {
+  // prob 越高黑格越多 → 白格段越短 → 推理越容易；越低则段越长、交叉约束越多 → 越难
+  function randomBlack(R, C, prob) {
+    const p = typeof prob === 'number' ? prob : 0.40;
     const black = make2D(R, C, 0);
-    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) if (Math.random() < 0.40) black[r][c] = 1;
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) if (Math.random() < p) black[r][c] = 1;
     let whites = 0;
     for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) if (!black[r][c]) whites++;
-    if (whites < R * C * 0.45) return randomBlack(R, C);
+    if (whites < R * C * 0.45) return randomBlack(R, C, p);
     return black;
   }
 
@@ -310,15 +313,19 @@
   }
 
   // ---------- 生成逻辑可解、唯一解的题目 ----------
-  function generate(size) {
+  // opts.blackProb：黑格密度旋钮（黑格越多段越短越好推）
+  // opts.acceptUnique：true 时（困难档）找到「已验证唯一解」即返回，不强求纯逻辑可解
+  function generate(size, opts) {
+    opts = opts || {};
     const R = size, C = size;
+    const prob = typeof opts.blackProb === 'number' ? opts.blackProb : 0.40;
     const t0 = Date.now();
     const MAX_ATTEMPTS = 20000;
-    const MAX_TIME = 6000;
-    let last = null, lastGood = null;
+    const MAX_TIME = size >= 25 ? 8000 : size >= 14 ? 5000 : 3000;
+    let last = null, lastGood = null, uniqueFallback = null;
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
       if (Date.now() - t0 > MAX_TIME) break;
-      const black = randomBlack(R, C);
+      const black = randomBlack(R, C, prob);
       const segs = buildSegments(R, C, black);
       const bulbs = buildSolutionV2(R, C, black, segs);
       if (!bulbs) continue;
@@ -331,8 +338,17 @@
       const st = initState(R, C, black);
       const res = applyDeduce(R, C, black, num, segs, st);
       if (res === 'ok' && allDetermined(st, R, C, black)) { lastGood = puzzle; return puzzle; }
+      // 兜底：纯逻辑推不完但解唯一（已验证）的题也可接受，只是推理步数更深。
+      // opts.requireLogic=true（题库构建）时不收——题库只收纯逻辑可解题。
+      if (!opts.requireLogic && !uniqueFallback) {
+        if (countSolutions(puzzle.clues, R, C) === 1) {
+          uniqueFallback = puzzle;
+          if (opts.acceptUnique) return puzzle; // 困难档：唯一解即可
+        }
+      }
     }
-    return lastGood || last || trivialPuzzle(R, C);
+    if (opts.requireLogic) return lastGood || null;
+    return lastGood || uniqueFallback || last || trivialPuzzle(R, C);
   }
 
   // 兜底：构造一个保证合法(但不一定最优)的题目
@@ -354,27 +370,41 @@
     const s = document.createElement('style');
     s.id = 'style-lightup';
     s.textContent =
-      '.lu-wrap{display:grid;gap:0;background:#0a0e15;border:2px solid #6E81A0;width:max-content;margin:0 auto;border-radius:8px;overflow:hidden;}' +
+      '/* 棋盘样式与其他数谜统一：白底、浅灰细缝线(#d7dde5)、深色边框(#1c2430 主线同数回回路/搭桥边框)；黑格深色白字，灯泡黄色，被照亮格淡黄光 */' +
+      '.lu-wrap{display:grid;gap:1px;background:#d7dde5;border:2px solid #1c2430;width:max-content;margin:0 auto;overflow:hidden;}' +
       '.lu-cell{width:var(--cell);height:var(--cell);box-sizing:border-box;display:flex;align-items:center;justify-content:center;' +
       'font-size:calc(var(--cell)*0.5);font-weight:700;user-select:none;line-height:1;}' +
-      '.lu-white{background:#0a0e15;border:1px solid #243044;cursor:pointer;color:var(--text);transition:background .12s,box-shadow .12s;}' +
-      '.lu-white.lit{background:#27384F;color:#EAF1FB;box-shadow:inset 0 0 0 1px rgba(120,165,225,.45),0 0 10px rgba(80,130,200,.25);}' +
-      '.lu-white.unlit{background:#070A10;}' +
-      '.lu-white.lu-bulb{background:#FBBF24;color:#241A00;box-shadow:0 0 12px rgba(251,191,36,.6);}' +
-      '.lu-white.lu-x{color:#9FB0C8;}' +
-      '.lu-black{background:#141B26;border:1px solid #34435C;color:#EAF1FB;}' +
-      '.lu-cell.done{outline:2px solid var(--accent);outline-offset:-2px;}';
+      '.lu-white{background:#ffffff;cursor:pointer;color:#1c2430;transition:background .12s,box-shadow .12s;}' +
+      '.lu-white.lit{background:#fff6d5;box-shadow:inset 0 0 0 1px rgba(217,119,6,.18);}' +
+      '.lu-white.unlit{background:#ffffff;}' +
+      '.lu-white.lu-bulb{background:#FFD43B;box-shadow:0 0 10px rgba(250,176,5,.75);}' +
+      '.lu-white.lu-x{color:#8a94a6;}' +
+      '.lu-black{background:#1c2430;color:#ffffff;}' +
+      '.lu-cell.done{outline:2px solid #2f9e44;outline-offset:-2px;}';
     document.head.appendChild(s);
   }
 
-  function render(boardEl, diff, hooks) {
+  function render(boardEl, diff, hooks, opts) {
+    opts = opts || {};
     const size = diff.size || 10;
-    const puzzle = (opts && opts.puzzle) || LightUp.generate(size);
+    // 优先题库同步抽题（每日/每周/每月按日期锁题），失败退回实时生成
+    let puzzle = (opts && opts.puzzle) || null;
+    if (!puzzle && window.Bank) {
+      try { puzzle = Bank.pickSync('lightup', (diff && diff.name) || String(size)); } catch (e) {}
+    }
+    if (!puzzle) {
+      const genOpt = {};
+      if (diff && typeof diff.blackProb === 'number') genOpt.blackProb = diff.blackProb;
+      if (diff && diff.acceptUnique) genOpt.acceptUnique = true;
+      puzzle = LightUp.generate(size, genOpt);
+    }
+    if (puzzle && !puzzle.segs) puzzle.segs = buildSegments(puzzle.R, puzzle.C, puzzle.black);
     if (window.PuzzleBank) PuzzleBank.register('lightup', (diff && diff.name) || String(size), puzzle);
+    if (!puzzle || !puzzle.solution) { boardEl.textContent = '生成失败，请重试'; return { puzzle, destroy() {} }; }
     const { R, C, black, num, segs, solution } = puzzle;
     injectStyle();
 
-    const cell = size <= 7 ? 34 : size <= 10 ? 28 : 20;
+    const cell = size <= 7 ? 34 : size <= 10 ? 28 : size <= 14 ? 24 : 18;
     const state = make2D(R, C, 0); // 0 空, 1 灯, 2 叉
     let done = false;
 
@@ -458,10 +488,25 @@
     gameId: 'lightup',
     title: '点灯 Light Up',
     desc: '放置灯泡照亮所有白格，且灯泡互不可见、黑格数字表示相邻灯泡数。纯逻辑可解。',
+    /* 难度分级对齐参考站 cn.puzzle-light-up.com：
+       7x7 / 10x10 / 14x14 / 25x25 四种尺寸 × 简单/普通/困难 三档，另加 每日/每周/每月。
+       同尺寸下用黑格密度分层：黑格越多白格段越短越容易（简单 0.40 / 普通 0.30 / 困难 0.22）。 */
     difficulties: [
-      { key: 'easy', name: '简单', size: 7 },
-      { key: 'medium', name: '中等', size: 10 },
-      { key: 'hard', name: '困难', size: 15 },
+      { key: '7e',     name: '7x7 简单',   size: 7,  blackProb: 0.42 },
+      { key: '7n',     name: '7x7 普通',   size: 7,  blackProb: 0.34 },
+      { key: '7h',     name: '7x7 困难',   size: 7,  blackProb: 0.26 },
+      { key: '10e',    name: '10x10 简单', size: 10, blackProb: 0.42 },
+      { key: '10n',    name: '10x10 普通', size: 10, blackProb: 0.34 },
+      { key: '10h',    name: '10x10 困难', size: 10, blackProb: 0.26 },
+      { key: '14e',    name: '14x14 简单', size: 14, blackProb: 0.42 },
+      { key: '14n',    name: '14x14 普通', size: 14, blackProb: 0.36 },
+      { key: '14h',    name: '14x14 困难', size: 14, blackProb: 0.30, acceptUnique: true },
+      { key: '25e',    name: '25x25 简单', size: 25, blackProb: 0.45 },
+      { key: '25n',    name: '25x25 普通', size: 25, blackProb: 0.42 },
+      { key: '25h',    name: '25x25 困难', size: 25, blackProb: 0.38, acceptUnique: true },
+      { key: 'daily',  name: '每日谜题',    size: 10, blackProb: 0.36 },
+      { key: 'weekly', name: '每周谜题',    size: 14, blackProb: 0.38 },
+      { key: 'monthly',name: '每月谜题',    size: 25, blackProb: 0.42 },
     ],
     buildGame: (diff, board, hooks, opts) => LightUp.render(board, diff, hooks, opts),
   };

@@ -11,3 +11,20 @@ site/data/
 # 系统 / 编辑器
 .DS_Store
 Thumbs.db
+
+# 本地部署临时文件（含令牌/密钥，严禁入库）
+.ghtoken
+.deploy_key*
+.push_*
+
+# 会话/构建过程残留（非部署源码）
+/*.png
+/*.yaml
+/nul
+/shots/
+/.playwright-cli/
+/docs/
+/overview.md
+/site/nul
+/site/report-*.md
+/site/tmp/

@@ -14,15 +14,17 @@
 
   // ===== 区域法生成回路 =====
   // 用 BFS 从种子格子生长连通区域，保证边界为单一回路
-  function generateLoop(R, C) {
+  function generateLoop(R, C, dMin, dMax) {
     const inside = make2D(R, C, 0);
     // 随机种子
     const sr = Math.floor(Math.random() * R);
     const sc = Math.floor(Math.random() * C);
     inside[sr][sc] = 1;
     let insCount = 1;
-    // 目标：网格的 25%–60%
-    const target = Math.floor(R * C * (0.25 + Math.random() * 0.35));
+    // 目标：密度区间由难度档决定（普通 0.25–0.45 / 困难 0.40–0.60，默认 0.25–0.60）
+    const lo = dMin != null ? dMin : 0.25;
+    const hi = dMax != null ? dMax : 0.60;
+    const target = Math.floor(R * C * (lo + Math.random() * (hi - lo)));
     const queue = [[sr, sc]];
     const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 
@@ -118,14 +120,16 @@
 
   // 由回路计算格子数字（0-4），只保留 0/1/2/3（4 不放置数字）
   function computeClues(hEdges, vEdges, R, C) {
-    const clues = make2D(R, C, null);
-    for (let r = 0; r < R; r++) {
-      for (let c = 0; c < C; c++) {
+    // 标准数回：数字在交叉点（(R+1)x(C+1) 个），表示接触该点的线段数
+    const clues = Array.from({ length: R + 1 }, () => new Array(C + 1).fill(null));
+    for (let r = 0; r <= R; r++) {
+      for (let c = 0; c <= C; c++) {
         let n = 0;
-        if (hEdges[r][c]) n++;       // 上边
-        if (hEdges[r + 1][c]) n++;   // 下边
-        if (vEdges[r][c]) n++;       // 左边
-        if (vEdges[r][c + 1]) n++;   // 右边
+        // 横边 hEdges[r][c] 连接点 (r,c)-(r,c+1) → 点的左/右边；竖边 vEdges[r][c] 连接 (r,c)-(r+1,c) → 点的上/右边
+        if (c > 0 && hEdges[r][c - 1]) n++;   // 左边
+        if (c < C && hEdges[r][c]) n++;       // 右边
+        if (r > 0 && vEdges[r - 1][c]) n++;   // 上边
+        if (r < R && vEdges[r][c]) n++;       // 下边
         // 只放置 0/1/2/3，不放置 4（4 会让谜题平凡）
         clues[r][c] = n <= 3 ? n : null;
       }
@@ -188,12 +192,12 @@
         }
       }
 
-      // —— 格子数字约束 ——
-      for (let r = 0; r < R; r++) {
-        for (let c = 0; c < C; c++) {
+      // —— 点数字约束（标准数回：数字在交叉点，数接触该点的边）——
+      for (let r = 0; r <= R; r++) {
+        for (let c = 0; c <= C; c++) {
           const clue = clues[r][c];
-          if (clue === null) continue;
-          const edges = [hIdx(r, c), hIdx(r + 1, c), vIdx(r, c), vIdx(r, c + 1)];
+          if (clue === null || clue === undefined) continue;
+          const edges = incidentEdges(r, c);
           let knownIn = 0, knownOut = 0, unk = 0;
           const unkEdges = [];
           for (const e of edges) {
@@ -331,11 +335,11 @@
             if (knownIn === 1 && unk === 0) return 'contra';
           }
         }
-        for (let r = 0; r < R; r++) {
-          for (let c = 0; c < C; c++) {
+        for (let r = 0; r <= R; r++) {
+          for (let c = 0; c <= C; c++) {
             const clue = clues[r][c];
-            if (clue === null) continue;
-            const edges = [hIdx(r, c), hIdx(r + 1, c), vIdx(r, c), vIdx(r, c + 1)];
+            if (clue === null || clue === undefined) continue;
+            const edges = incidentEdges(r, c);
             let knownIn = 0, unk = 0;
             const unkEdges = [];
             for (const e of edges) {
@@ -409,16 +413,21 @@
   }
 
   // ===== 生成 =====
-  function generate(size) {
-    const R = size, C = size;
+  function generate(size, opts) {
+    opts = opts || {};
+    const R = size, C = opts.cols || size;
     const start = Date.now();
     const MAX_ATTEMPTS = 5000;
-    const MAX_TIME = 3000;
+    // 大棋盘(>=500格)搜索空间大，放宽时间预算保证唯一解质量
+    const MAX_TIME = R * C >= 500 ? 8000 : 3000;
+    // 回路密度 = 难度旋钮：普通档密度低（线索关联直接），困难档密度高（推理链长）
+    const dMin = opts.dMin != null ? opts.dMin : 0.25;
+    const dMax = opts.dMax != null ? opts.dMax : 0.60;
     let last = null;
 
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
       if (Date.now() - start > MAX_TIME) break;
-      const loop = generateLoop(R, C);
+      const loop = generateLoop(R, C, dMin, dMax);
       if (!loop) continue;
       const { hEdges, vEdges } = loop;
       const clues = computeClues(hEdges, vEdges, R, C);
@@ -452,17 +461,25 @@
     const style = document.createElement('style');
     style.id = 'style-slitherlink';
     style.textContent = `
-.sl-board{display:inline-grid;gap:0;user-select:none;font-family:inherit;}
-.sl-cell{display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;color:var(--text);width:var(--cell);height:var(--cell);box-sizing:border-box;}
-.sl-cell-num0{color:var(--bad);}
-.sl-cell-num1{color:var(--accent);}
-.sl-cell-num2{color:var(--warn);}
-.sl-cell-num3{color:var(--good);}
-.sl-edge{position:absolute;box-sizing:border-box;}
-.sl-edge-h{height:4px;background:var(--accent);border-radius:2px;}
-.sl-edge-v{width:4px;background:var(--accent);border-radius:2px;}
-.sl-edge-x{background:var(--bad);opacity:0.5;}
-.sl-edge.done{background:var(--good);}
+/* 数回棋盘：必须 relative，否则 absolute 的边层相对错误祖先定位 → 整盘错位 */
+/* 对齐参考站 puzzle-loop.com：白底、黑点阵、交叉点黑色粗体数字、黑色回路 */
+.sl-board{display:inline-grid;position:relative;gap:0;user-select:none;font-family:inherit;background:#ffffff;padding:6px;}
+.sl-cell{width:var(--cell);height:var(--cell);box-sizing:border-box;position:relative;z-index:1;}
+/* 交叉点实心圆点（数字替换点位时不渲染） */
+.sl-dot{position:absolute;width:8px;height:8px;border-radius:50%;background:#111;transform:translate(-50%,-50%);pointer-events:none;}
+/* 交叉点数字：黑色粗体、无圆圈（对齐参考站） */
+.sl-num{position:absolute;transform:translate(-50%,-50%);font-weight:800;color:#111;
+  font-family:var(--mono,monospace);line-height:1;pointer-events:none;}
+/* 边：容器是加厚的透明点击区，视觉线由 .bar 呈现（初始透明，画出才显示） */
+.sl-edge{position:absolute;box-sizing:border-box;background:transparent;z-index:2;cursor:pointer;}
+.sl-edge-h{height:14px;margin-top:-7px;}
+.sl-edge-v{width:14px;margin-left:-7px;}
+.sl-edge .bar{position:absolute;background:transparent;border-radius:2px;pointer-events:none;}
+.sl-edge-h .bar{left:0;right:0;top:50%;height:4px;margin-top:-2px;}
+.sl-edge-v .bar{top:0;bottom:0;left:50%;width:4px;margin-left:-2px;}
+.sl-edge.on .bar{background:#1c2430;}
+.sl-edge-x .bar{background:transparent;}
+.sl-edge-x .bar::before{content:'×';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--bad,#e74c3c);font-weight:700;font-size:14px;line-height:1;}
 `;
     document.head.appendChild(style);
   }
@@ -471,11 +488,19 @@
     opts = opts || {};
     ensureStyle();
     const size = diff && diff.size ? diff.size : 10;
-    const puzzle = (opts && opts.puzzle) || generate(size);
+    const genOpt = {};
+    if (diff && diff.dMin != null) genOpt.dMin = diff.dMin;
+    if (diff && diff.dMax != null) genOpt.dMax = diff.dMax;
+    if (diff && diff.cols) genOpt.cols = diff.cols;
+    // 优先取静态题库（每日/每周/月按日期锁题，自由练习随机抽）；题库未命中再实时生成
+    const lvName = (diff && diff.name) || String(size);
+    let puzzle = null;
+    if (window.Bank) { try { puzzle = Bank.pickSync('slitherlink', lvName); } catch (e) { puzzle = null; } }
+    if (!puzzle) puzzle = (opts && opts.puzzle) || generate(size, genOpt);
     if (window.PuzzleBank) PuzzleBank.register('slitherlink', (diff && diff.name) || String(size), puzzle);
     if (!puzzle) { boardEl.textContent = '生成失败，请重试'; return { puzzle, destroy() {} }; }
     const { R, C, clues } = puzzle;
-    const cell = size <= 7 ? 44 : size <= 10 ? 36 : 28;
+    const cell = size <= 7 ? 44 : size <= 10 ? 36 : size <= 15 ? 28 : size <= 20 ? 22 : 18;
     const W = C * cell, Ht = R * cell;
 
     const wrap = document.createElement('div');
@@ -484,15 +509,11 @@
     wrap.style.width = W + 'px';
     wrap.style.height = Ht + 'px';
 
-    // 格子数字
+    // 格子（纯底板；线索数字改到交叉点层，与参考站一致）
     for (let r = 0; r < R; r++) {
       for (let c = 0; c < C; c++) {
         const d = document.createElement('div');
         d.className = 'sl-cell';
-        if (clues[r][c] !== null) {
-          d.textContent = clues[r][c];
-          d.className += ' sl-cell-num' + clues[r][c];
-        }
         wrap.appendChild(d);
       }
     }
@@ -511,7 +532,7 @@
     function hEdge(r, c) { return r * C + c; }
     function vEdge(r, c) { return hCount + r * (C + 1) + c; }
 
-    // 创建边元素
+    // 创建边元素（容器=加厚透明点击区，内部 .bar=视觉线，初始透明）
     const edgeEls = new Array(totalEdges);
     for (let r = 0; r <= R; r++) {
       for (let c = 0; c < C; c++) {
@@ -521,7 +542,9 @@
         d.style.left = c * cell + 'px';
         d.style.top = r * cell + 'px';
         d.style.width = cell + 'px';
-        d.style.pointerEvents = 'auto';
+        const bar = document.createElement('div');
+        bar.className = 'bar';
+        d.appendChild(bar);
         d.addEventListener('click', () => toggle(e, 1));
         d.addEventListener('contextmenu', (e2) => { e2.preventDefault(); toggle(e, 2); });
         edgeLayer.appendChild(d);
@@ -536,23 +559,43 @@
         d.style.left = c * cell + 'px';
         d.style.top = r * cell + 'px';
         d.style.height = cell + 'px';
-        d.style.pointerEvents = 'auto';
+        const bar = document.createElement('div');
+        bar.className = 'bar';
+        d.appendChild(bar);
         d.addEventListener('click', () => toggle(e, 1));
         d.addEventListener('contextmenu', (e2) => { e2.preventDefault(); toggle(e, 2); });
         edgeLayer.appendChild(d);
         edgeEls[e] = d;
       }
     }
+    // 交叉点层：有数字 → 黑色粗体数字（无圆圈，对齐参考站）；无数字 → 实心圆点
+    const dotLayer = document.createElement('div');
+    dotLayer.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:3;';
+    const numFont = Math.max(13, Math.round(cell * 0.42));
+    for (let r = 0; r <= R; r++) {
+      for (let c = 0; c <= C; c++) {
+        const el = document.createElement('div');
+        el.style.left = c * cell + 'px';
+        el.style.top = r * cell + 'px';
+        if (clues[r][c] !== null && clues[r][c] !== undefined) {
+          el.className = 'sl-num';
+          el.style.fontSize = numFont + 'px';
+          el.textContent = String(clues[r][c]);
+        } else {
+          el.className = 'sl-dot';
+        }
+        dotLayer.appendChild(el);
+      }
+    }
     wrap.appendChild(edgeLayer);
+    wrap.appendChild(dotLayer);
     boardEl.appendChild(wrap);
 
     function paint(e) {
       const d = edgeEls[e];
+      // h/v 基础 class 在创建时已固定（决定 bar 几何方向），此处只切换状态类
+      d.classList.toggle('on', st[e] === 1);
       d.classList.toggle('sl-edge-x', st[e] === 2);
-      d.classList.toggle('sl-edge-h', st[e] !== 2);
-      d.classList.toggle('sl-edge-v', st[e] !== 2);
-      d.classList.toggle('done', st[e] === 1);
-      d.style.background = st[e] === 1 ? 'var(--good,#2ecc71)' : st[e] === 2 ? 'var(--bad,#e74c3c)' : 'transparent';
     }
 
     function toggle(e, mode) {
@@ -583,11 +626,26 @@
   global.PuzzleGames['slitherlink'] = {
     gameId: 'slitherlink',
     title: '数回 Slitherlink',
-    desc: '在网格点间画一条单一闭合回路，格子数字表示被回路包围的边数。纯逻辑可解，无需猜测。',
+    desc: '在网格点间画一条单一闭合回路，交叉点数字表示经过该点的线段数。纯逻辑可解，无需猜测。',
+    /* 难度分级对齐参考站 cn.puzzle-loop.com：
+       5x5/7x7/10x10/15x15/20x20/25x30 六种尺寸 × 普通/困难 + 每日/每周/每月。
+       普通=回路密度 0.25–0.45（推理链短），困难=0.40–0.60（推理链长）。 */
     difficulties: [
-      { key: 'easy', name: '简单', size: 7 },
-      { key: 'medium', name: '中等', size: 10 },
-      { key: 'hard', name: '困难', size: 15 },
+      { key: '5n',     name: '5x5 普通',   size: 5,  dMin: 0.25, dMax: 0.45 },
+      { key: '5h',     name: '5x5 困难',   size: 5,  dMin: 0.40, dMax: 0.60 },
+      { key: '7n',     name: '7x7 普通',   size: 7,  dMin: 0.25, dMax: 0.45 },
+      { key: '7h',     name: '7x7 困难',   size: 7,  dMin: 0.40, dMax: 0.60 },
+      { key: '10n',    name: '10x10 普通', size: 10, dMin: 0.25, dMax: 0.45 },
+      { key: '10h',    name: '10x10 困难', size: 10, dMin: 0.40, dMax: 0.60 },
+      { key: '15n',    name: '15x15 普通', size: 15, dMin: 0.25, dMax: 0.45 },
+      { key: '15h',    name: '15x15 困难', size: 15, dMin: 0.40, dMax: 0.60 },
+      { key: '20n',    name: '20x20 普通', size: 20, dMin: 0.25, dMax: 0.45 },
+      { key: '20h',    name: '20x20 困难', size: 20, dMin: 0.40, dMax: 0.60 },
+      { key: '25x30n', name: '25x30 普通', size: 25, cols: 30, dMin: 0.25, dMax: 0.45 },
+      { key: '25x30h', name: '25x30 困难', size: 25, cols: 30, dMin: 0.40, dMax: 0.60 },
+      { key: 'daily',   name: '每日谜题', size: 10, dMin: 0.30, dMax: 0.55 },
+      { key: 'weekly',  name: '每周谜题', size: 15, dMin: 0.30, dMax: 0.55 },
+      { key: 'monthly', name: '每月谜题', size: 20, cols: 30, dMin: 0.30, dMax: 0.55 },
     ],
     buildGame: (diff, board, hooks, opts) => Slitherlink.render(board, diff, hooks, opts),
   };
