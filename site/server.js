@@ -367,7 +367,9 @@ async function handleApi(req, res, url) {
   if (route === '/api/deploy' && req.method === 'POST') {
     const secret = readDeploySecret();
     const token = req.headers['x-gitee-token'] || url.searchParams.get('token') || '';
+    console.log('[deploy] 收到部署请求，来源 token 长度=', String(token).length);
     if (!secret || token !== secret) return sendJSON(res, 403, { ok: false, error: 'forbidden' });
+    console.log('[deploy] 令牌校验通过，开始 git pull + 重启');
     try {
       const pull = pullCode();
       // 关键：先发响应，再延迟重启——否则 pm2 restart 会杀掉正在处理本次请求的进程，
