@@ -542,7 +542,8 @@
     }
     if (window.PuzzleBank) PuzzleBank.register('kakuro', (diff && diff.name) || String(size), puzzle);
     const { R, C, grid } = puzzle;
-    const cell = size <= 6 ? 46 : size <= 10 ? 38 : size <= 16 ? 30 : size <= 20 ? 24 : 18;
+    // 格子尺寸下限锁定为 10x10 的 38px：更高难度不再缩小，超出宽度时棋盘区横向滚动
+    const cell = size <= 6 ? 46 : 38;
 
     injectCss();
 
@@ -592,7 +593,10 @@
         cellEls[r].push(d);
       }
     }
-    wrap.appendChild(gridEl);
+    const scroller = document.createElement('div');
+    scroller.className = 'kk-scroll';
+    scroller.appendChild(gridEl);
+    wrap.appendChild(scroller);
 
     const pad = document.createElement('div');
     pad.className = 'kk-pad';
@@ -625,8 +629,13 @@
       const st = document.createElement('style');
       st.id = 'style-kakuro';
       st.textContent = `
-.kakuro{display:flex;flex-direction:column;align-items:center;gap:14px;user-select:none;color:var(--text);}
-.kk-grid{display:grid;gap:1px;background:#0b1220;padding:2px;border:2px solid #0b1220;border-radius:4px;width:max-content;}
+.kakuro{display:flex;flex-direction:column;align-items:center;gap:14px;user-select:none;color:var(--text);max-width:100%;}
+.kk-scroll{max-width:100%;overflow:auto;display:flex;justify-content:flex-start;align-items:flex-start;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.28) transparent;}
+.kk-scroll::-webkit-scrollbar{height:10px;width:10px;}
+.kk-scroll::-webkit-scrollbar-track{background:rgba(255,255,255,.04);border-radius:6px;}
+.kk-scroll::-webkit-scrollbar-thumb{background:rgba(255,255,255,.28);border-radius:6px;}
+.kk-scroll::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.45);}
+.kk-grid{display:grid;gap:1px;background:#0b1220;padding:2px;border:2px solid #0b1220;border-radius:4px;width:max-content;flex:0 0 auto;margin:0 auto;}
 .kk-cell{width:var(--kk);height:var(--kk);box-sizing:border-box;position:relative;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:calc(var(--kk) * 0.46);background:#fff;color:#1c2430;border-radius:0;}
 .kk-white{cursor:pointer;transition:background .12s,box-shadow .12s;}
 .kk-white:hover{background:#eef4ff;}
@@ -640,8 +649,8 @@
 .kk-black.kk-wall{background:#131a26;}
 /* 提示数用「\\」斜线分开：右上=横向右和，左下=纵向下和 */
 .kk-black:not(.kk-wall)::before{content:'';position:absolute;left:50%;top:50%;width:calc(var(--kk) * 1.42);height:1px;background:rgba(255,255,255,.26);transform:translate(-50%,-50%) rotate(45deg);pointer-events:none;}
-.kk-right{position:absolute;right:3px;top:1px;font-size:calc(var(--kk) * 0.34);font-weight:800;line-height:1.15;}
-.kk-down{position:absolute;left:3px;bottom:1px;font-size:calc(var(--kk) * 0.34);font-weight:800;line-height:1.15;}
+.kk-right{position:absolute;right:2px;top:0;font-size:calc(var(--kk) * 0.40);font-weight:800;line-height:1.1;}
+.kk-down{position:absolute;left:2px;bottom:0;font-size:calc(var(--kk) * 0.40);font-weight:800;line-height:1.1;}
 .kk-cand{position:absolute;inset:2px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);font-size:calc(var(--kk) * 0.22);font-weight:500;color:#7E8AA0;}
 .kk-cand span{display:flex;align-items:center;justify-content:center;}
 .kk-pad{display:grid;grid-template-columns:repeat(5,44px);gap:8px;}
