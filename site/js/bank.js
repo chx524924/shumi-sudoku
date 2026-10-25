@@ -36,8 +36,8 @@
     if (level === '中等') return 'medium';
     if (level === '困难') return 'hard';
     // 「5x5 普通」「25x30 困难」「7x7 Dense」等 尺寸+难度 档位 → '5x5-normal' 形式
-    var m2 = /^(\d+x\d+)\s*(简单|普通|困难|Dense)$/.exec(level);
-    if (m2) return m2[1] + '-' + (m2[2] === '简单' ? 'easy' : m2[2] === '普通' ? 'normal' : m2[2] === '困难' ? 'hard' : 'dense');
+    var m2 = /^(\d+x\d+)\s*(简单|普通|中等|困难|Dense)$/.exec(level);
+    if (m2) return m2[1] + '-' + (m2[2] === '简单' ? 'easy' : (m2[2] === '普通' || m2[2] === '中等') ? 'normal' : m2[2] === '困难' ? 'hard' : 'dense');
     return level;
   }
   function rel(game, level) { return 'bank/' + game + '/' + fileKey(level) + '.json'; }
@@ -52,9 +52,12 @@
     } catch (e) { return null; }
   }
 
+  // 统一的缓存键：按 fileKey 归一（'每日谜题' 与 'daily' 指向同一份数据）
+  function ckey(game, level) { return game + '/' + fileKey(level); }
+
   // 返回数据（Node 同步）/ null（浏览器异步加载中，稍后再取）
   function load(game, level) {
-    var key = game + '/' + level;
+    var key = ckey(game, level);
     if (cache[key] !== undefined) return cache[key];
     if (typeof document !== 'undefined') {
       if (loading[key]) return null;
@@ -73,16 +76,23 @@
   // —— 日期标签 ——（注意：与 tools/build-bank.cjs 的 key 格式保持一致，day 不补零）
   var WD = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
   function dayKey(d) { return d.getUTCFullYear() + '-' + (d.getUTCMonth() + 1) + '-' + d.getUTCDate(); }
+  // ISO 8601 周号：周一为一周第一天（保证「每周谜题」每周一换题）
   function weekKey(d) {
-    var onejan = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-    var wk = Math.ceil((((d - onejan) / 86400000) + onejan.getUTCDay() + 1) / 7);
-    return d.getUTCFullYear() + '-W' + wk;
+    var t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+    var dn = (t.getUTCDay() + 6) % 7;        // 周一=0 … 周日=6
+    t.setUTCDate(t.getUTCDate() - dn + 3);   // 移到本周周四
+    var isoYear = t.getUTCFullYear();
+    var jan4 = new Date(Date.UTC(isoYear, 0, 4));
+    var jdn = (jan4.getUTCDay() + 6) % 7;
+    jan4.setUTCDate(jan4.getUTCDate() - jdn + 3);
+    var wk = 1 + Math.round((t - jan4) / 604800000);
+    return isoYear + '-W' + wk;
   }
   function monthKey(d) { return d.getUTCFullYear() + '-' + (d.getUTCMonth() + 1); }
   function keyOf(level, d) { var m = modeOf(level) || 'daily'; return m === 'daily' ? dayKey(d) : m === 'weekly' ? weekKey(d) : monthKey(d); }
 
   function dayLabel(d) { return dayKey(d) + ' ' + WD[d.getUTCDay()]; }
-  function weekLabel(d) { return d.getUTCFullYear() + ' 第' + weekKey(d).split('-W')[1] + '周'; }
+  function weekLabel(d) { var wk = weekKey(d).split('-W'); return wk[0] + ' 第' + wk[1] + '周'; }
   function monthLabel(d) { return d.getUTCFullYear() + '年' + (d.getUTCMonth() + 1) + '月'; }
   function labelOf(level, d) { var m = modeOf(level) || 'daily'; return m === 'daily' ? dayLabel(d) : m === 'weekly' ? weekLabel(d) : monthLabel(d); }
 
@@ -94,7 +104,7 @@
 
   // 同步抽题：仅当该关已预加载完成才返回；否则 null（render 退回 generate）
   function pickSync(game, level, mode, date) {
-    var data = cache[game + '/' + level];
+    var data = cache[ckey(game, level)];
     if (data == null) return null;
     if (isDateMode(level)) {
       var d = date ? new Date(date) : new Date();
@@ -107,14 +117,14 @@
 
   // 按确切日期键直接取题（重玩列表用，避免日期字符串重新解析的时区/补零歧义）
   function getByKey(game, mode, key) {
-    var data = cache[game + '/' + mode];
+    var data = cache[ckey(game, mode)];
     if (data && typeof data === 'object' && data[key]) return data[key];
     return null;
   }
 
   // 最近 n 期已生成的题（降序），用于历史重玩列表
   function listPast(game, mode, n) {
-    var data = cache[game + '/' + mode];
+    var data = cache[ckey(game, mode)];
     if (!data || typeof data !== 'object') return [];
     var out = [];
     var now = new Date();
@@ -142,15 +152,29 @@
     (levels || []).forEach(function (lv) { load(game, lv); });
   }
 
+  // 等待某关题库加载完成（已有缓存直接 resolve；超时 5s 也 resolve，由调用方兜底）
+  function ensure(game, level) {
+    var key = ckey(game, level);
+    if (cache[key] !== undefined) return Promise.resolve(cache[key]);
+    load(game, level);
+    return new Promise(function (resolve) {
+      var t = setInterval(function () {
+        if (cache[key] !== undefined) { clearInterval(t); resolve(cache[key]); }
+      }, 25);
+      setTimeout(function () { clearInterval(t); resolve(cache[key] === undefined ? null : cache[key]); }, 5000);
+    });
+  }
+
   global.Bank = {
     load: load,
+    ensure: ensure,
     pick: pick,
     pickSync: pickSync,
     getByKey: getByKey,
     listPast: listPast,
     preload: preload,
     size: function (game, level) {
-      var a = cache[game + '/' + level];
+      var a = cache[ckey(game, level)];
       if (!a) return 0;
       return Array.isArray(a) ? a.length : Object.keys(a).length;
     },

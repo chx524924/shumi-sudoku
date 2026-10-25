@@ -398,11 +398,11 @@ img,svg{display:block}
 /* 控制卡 */
 .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
 .card .c-title{font-size:12px;font-weight:700;color:var(--text-3);letter-spacing:1px}
-.actions-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.action-btn{height:48px;border-radius:10px;background:var(--surface-3);display:flex;align-items:center;gap:10px;padding:0 16px;font-size:14px;color:var(--text);transition:background .15s;border:1px solid var(--line-2)}
+.actions-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.action-btn{height:48px;border-radius:10px;background:var(--surface-3);display:flex;align-items:center;gap:8px;padding:0 10px 0 8px;font-size:13px;color:var(--text);transition:background .15s;border:1px solid var(--line-2);white-space:nowrap;min-width:0;overflow:hidden;text-align:left}
 .action-btn:hover{background:#243049}
-.action-btn svg{color:var(--text-2)}
-.action-btn small{margin-left:auto;font-size:11px;color:var(--text-3)}
+.action-btn svg{flex:0 0 18px;width:18px;height:18px;color:var(--text-2)}
+.action-btn small{margin-left:auto;font-size:11px;color:var(--text-3);flex:0 0 auto;font-variant-numeric:tabular-nums}
 .action-btn:disabled{opacity:.4;cursor:not-allowed}
 .toggle-row{display:flex;align-items:center;justify-content:space-between}
 .toggle-row .lbl{display:flex;flex-direction:column;gap:2px}
@@ -686,6 +686,13 @@ kbd{
 .game-ab .zone-a{width:213px;flex-shrink:0;display:flex;flex-direction:column;gap:14px}
 .game-ab .zone-c{flex:1;min-width:0;display:flex;flex-direction:column;gap:20px}
 .game-ab .zone-d{width:200px;flex-shrink:0;display:flex;flex-direction:column;gap:14px}
+/* 三栏外壳内的棋盘区：去掉原页面的大边距，给「操作」栏留足宽度（否则按钮会被挤成竖排文字） */
+.game-ab .game-main{padding:0;gap:20px;align-items:flex-start}
+.game-ab .board-col{min-width:0}
+.game-ab .control-col{width:280px;flex:0 0 280px;min-width:280px}
+.game-ab .control-col .card{padding:12px}
+.game-ab .actions-grid{gap:8px}
+.game-ab .action-btn{padding:0 8px 0 6px;font-size:12.5px;gap:6px}
 .game-ab .ad-strip{min-height:90px;border:1px dashed var(--line);border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--text-3);font-size:12px;background:repeating-linear-gradient(45deg,transparent,transparent 10px,rgba(255,255,255,.02) 10px,rgba(255,255,255,.02) 20px);flex-shrink:0}
 .game-ab .ad-box{min-height:250px;border:1px dashed var(--line);border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--text-3);font-size:12px;background:repeating-linear-gradient(45deg,transparent,transparent 10px,rgba(255,255,255,.02) 10px,rgba(255,255,255,.02) 20px)}
 
@@ -926,3 +933,7 @@ body.variant-killer .notes{padding:15px 6px 6px 16px;font-size:10px}
 .hex-num.err { fill: #DC2626; }
 .hex-notes text { fill: #94A3B8; font-weight: 600; pointer-events: none; }
 .hex-legend { display: flex; justify-content: space-between; max-width: 540px; margin: 8px auto 0; font-size: 12px; color: var(--text-3, #8A93A6); }
+
+/* 三栏外壳内棋盘尺寸：按「视口 - 左右栏 - 操作栏」计算，避免棋盘把操作栏挤出屏幕 */
+.game-ab.game-mode .board-wrap{--b:clamp(240px, calc(100vw - 760px), 520px)}
+body.variant-outside .game-ab.game-mode .board-wrap{--b:clamp(200px, calc(100vw - 864px), 520px)}

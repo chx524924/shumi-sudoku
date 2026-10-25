@@ -64,13 +64,15 @@ window.Level = (function () {
       + '</div>';
   }
 
-  /* 渲染到容器：gameId 为空=总等级；有值=该游戏单项等级（展示一致，均极简） */
-  function renderInto(el, gameId) {
-    if (!el) return;
+  /* 渲染到容器：gameId 为空=总等级；有值=该游戏单项等级（展示一致，均极简）
+   * 注册过的容器会在登录/退出后自动重绘（见下方 shumi:auth 监听），
+   * 保证「上传记录」里注册登录成功后，左上角立刻显示当前玩家。 */
+  var mounts = [];
+  function paint(el, gameId) {
     if (!window.Auth || !Auth.isLoggedIn()) {
       el.innerHTML = guestCard();
       const b = el.querySelector('.uc-login');
-      if (b) b.onclick = () => Auth.open().then(() => renderInto(el, gameId));
+      if (b) b.onclick = () => Auth.open().then(() => paint(el, gameId));
       return;
     }
     const cid = Auth.clientId();
@@ -81,6 +83,20 @@ window.Level = (function () {
       el.innerHTML = loggedCard(i);
     }).catch(() => {
       el.innerHTML = loggedCard(info(0));
+    });
+  }
+  function renderInto(el, gameId) {
+    if (!el) return;
+    var hit = null;
+    for (var k = 0; k < mounts.length; k++) if (mounts[k].el === el) { hit = mounts[k]; break; }
+    if (hit) hit.gameId = gameId; else mounts.push({ el: el, gameId: gameId });
+    paint(el, gameId);
+  }
+  if (typeof window !== 'undefined') {
+    window.addEventListener('shumi:auth', function () {
+      for (var k = 0; k < mounts.length; k++) {
+        if (mounts[k].el && document.body.contains(mounts[k].el)) paint(mounts[k].el, mounts[k].gameId);
+      }
     });
   }
 

@@ -56,9 +56,15 @@ function genPuzzle(R, C) {
 // —— 日期键 ——
 function dayKey(d) { return d.getUTCFullYear() + '-' + (d.getUTCMonth() + 1) + '-' + d.getUTCDate(); }
 function weekKey(d) {
-  const onejan = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-  const wk = Math.ceil((((d - onejan) / 86400000) + onejan.getUTCDay() + 1) / 7);
-  return d.getUTCFullYear() + '-W' + wk;
+  const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  const dn = (t.getUTCDay() + 6) % 7;
+  t.setUTCDate(t.getUTCDate() - dn + 3);
+  const isoYear = t.getUTCFullYear();
+  const jan4 = new Date(Date.UTC(isoYear, 0, 4));
+  const jdn = (jan4.getUTCDay() + 6) % 7;
+  jan4.setUTCDate(jan4.getUTCDate() - jdn + 3);
+  const wk = 1 + Math.round((t - jan4) / 604800000);
+  return isoYear + '-W' + wk;
 }
 function monthKey(d) { return d.getUTCFullYear() + '-' + (d.getUTCMonth() + 1); }
 function keyOf(mode, d) { return mode === 'daily' ? dayKey(d) : mode === 'weekly' ? weekKey(d) : monthKey(d); }
@@ -91,11 +97,11 @@ function ensureDatePuzzle(mode, date, cap) {
   writeJSON(mode, map);
   return true;
 }
-function backfillRecent(mode, n) {
+function backfillRecent(mode, n, ahead) {
   const cfg = DATE_MODES[mode];
   let added = 0;
   const now = new Date();
-  for (let i = 0; i < n; i++) if (ensureDatePuzzle(mode, addPeriod(mode, now, -i), cfg.cap)) added++;
+  for (let i = -(ahead || 0); i < n; i++) if (ensureDatePuzzle(mode, addPeriod(mode, now, -i), cfg.cap)) added++;
   return added;
 }
 function topupSizes(step) {
@@ -161,11 +167,11 @@ function main() {
   const t0 = Date.now();
   const stop = () => Date.now() - t0 > capMin * 60000;
 
-  let addedDaily = backfillRecent('daily', DATE_MODES.daily.replay);
+  let addedDaily = backfillRecent('daily', DATE_MODES.daily.replay, 14);
   if (stop()) { console.log(`[cap] 每日回填 ${addedDaily} 题后到点`); return; }
-  let addedWeekly = backfillRecent('weekly', DATE_MODES.weekly.replay);
+  let addedWeekly = backfillRecent('weekly', DATE_MODES.weekly.replay, 4);
   if (stop()) { console.log(`[cap] 每周回填 ${addedWeekly} 题后到点`); return; }
-  let addedMonthly = backfillRecent('monthly', DATE_MODES.monthly.replay);
+  let addedMonthly = backfillRecent('monthly', DATE_MODES.monthly.replay, 2);
   if (stop()) { console.log(`[cap] 每月回填 ${addedMonthly} 题后到点`); return; }
   let addedSizes = topupSizes(5);
 

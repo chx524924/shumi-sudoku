@@ -397,7 +397,8 @@
       const tk = ++rankToken;
       markRankLevel(el, level);
       // 补 game 过滤（此前连 game 都没带，会把其他游戏的纪录混进来）+ 按当前难度过滤
-      const data = await apiGet(`/api/board?period=${tab || 'day'}&game=honeycomb&level=${encodeURIComponent(level)}&clientId=${encodeURIComponent(CLIENT.id())}`);
+      const _pk = (window.Period && Period.modeOf(level)) ? Period.key(level) : '';
+      const data = await apiGet(`/api/board?period=${tab || 'day'}&game=honeycomb&level=${encodeURIComponent(level)}&clientId=${encodeURIComponent(CLIENT.id())}` + (_pk ? `&periodKey=${encodeURIComponent(_pk)}` : ''));
       if (!data || !data.board || tk !== rankToken) return;
       const list = data.board.slice(0, 10);
       if (!list.length) { el.innerHTML = `<div style="font-size:12px;color:var(--text-3);text-align:center;padding:20px 0">「${escapeHtml(level)}」还没有人上榜，来当第一名！</div>`; return; }
@@ -548,7 +549,7 @@
     let sessionId = null;
     async function startPlaylog() {
       sessionId = null;
-      const st = await apiPost('/api/playlog/start', { clientId: CLIENT.id(), name: CLIENT.getName() || '', level, game: 'honeycomb' });
+      const st = await apiPost('/api/playlog/start', { clientId: CLIENT.id(), name: CLIENT.getName() || '', level, game: 'honeycomb', periodKey: (window.Period && Period.modeOf(level)) ? Period.key(level) : '' });
       if (st && st.ok) sessionId = st.id;
     }
     async function finishRecording() {
@@ -561,7 +562,7 @@
       updateProfileUI();
       if (!identity) return null;
       if (!sessionId) {
-        const st = await apiPost('/api/playlog/start', { clientId: identity.clientId, name: identity.name, level, game: 'honeycomb' });
+        const st = await apiPost('/api/playlog/start', { clientId: identity.clientId, name: identity.name, level, game: 'honeycomb', periodKey: (window.Period && Period.modeOf(level)) ? Period.key(level) : '' });
         if (st && st.ok) sessionId = st.id;
       }
       if (sessionId) await apiPost('/api/playlog/complete', { id: sessionId, time: elapsed, mistakes, name: identity.name, clientId: identity.clientId });
@@ -585,11 +586,16 @@
     // keepPuzzle=true：「重来一遍」沿用同一道题
     function newGame(lv, keepPuzzle) {
       if (lv) level = lv;
+      if (window.Period) Period.sync(level);
       const cl = $('current-level'); if (cl) cl.textContent = level;
       if (window.WinBar) WinBar.clear(document.querySelector('.board-wrap') || document.body);
       if (!keepPuzzle) {
         let res = null;
-        try { res = HoneyEngine.generate(level); } catch (e) { console.error('[蜂巢数独] 引擎报错', e); return; }
+        const pk = (window.Period && Period.modeOf(level)) ? Period.key(level) : '';
+        try {
+          const gen = () => HoneyEngine.generate(level);
+          res = (pk && window.Seed) ? window.Seed.run('honeycomb|' + level + '|' + pk, gen) : gen();
+        } catch (e) { console.error('[蜂巢数独] 引擎报错', e); return; }
         if (!res || !res.puzzle) return;
         puzzle = res.puzzle; solution = res.solution;
         const ci = $('clue-info'); if (ci) ci.textContent = `提示 ${res.clues} / ${N}`;
@@ -720,6 +726,8 @@
       newGame(level, true);
     }
     global.__SHUMI_RESTART__ = restartSame;
+    // 日期选择框切换期号后：同一难度重新开一局
+    global.__SHUMI_NEW_LEVEL__ = () => newGame(level);
 
     setup();
     return { newGame, restartSame, showLobby, showPlayState, setNotesMode, inputNumber };

@@ -167,6 +167,42 @@
     if (window.Level) Level.renderInto(ab.querySelector('#user-card'));
     if (window.GameGrid) GameGrid.renderInto(bottom, key);
 
+    // —— 每日/每周/每月：棋盘下方日期选择（所有游戏页统一）——
+    (function setupPeriodPicker() {
+      if (!window.Period) return;
+      const boardEl = document.getElementById('board') || document.querySelector('.board-mount') || document.querySelector('.sudoku-board');
+      if (!boardEl) return;
+      function levelNameFromBtn(b) {
+        if (!b) return '';
+        if (b.dataset && b.dataset.level) return b.dataset.level.trim();
+        const n = b.querySelector('.lc-name');
+        if (n) return n.textContent.trim();
+        return (b.textContent || '').replace(/\(\d+\)/g, '').trim();
+      }
+      Period.attach({
+        gameId: key,
+        anchor: boardEl,
+        onChange: function () {
+          // 期号变了：用同一难度重新开局（新题从题库按所选期号取）
+          if (typeof window.__SHUMI_NEW_LEVEL__ === 'function') window.__SHUMI_NEW_LEVEL__();
+          else {
+            const b = document.querySelector('#dp-pills .pill.active, #lobby-pills .lobby-pill.active');
+            if (b) b.click();
+          }
+        },
+      });
+      // 初始同步（页面默认难度可能是每日/每周/每月）
+      const act = document.querySelector('#dp-pills .pill.active, #lobby-pills .lobby-pill.active');
+      if (act) Period.sync(levelNameFromBtn(act));
+      // 难度切换后同步（点击捕获阶段，先于控制器开局）
+      document.addEventListener('click', function (e) {
+        const b = e.target.closest && e.target.closest('#dp-pills .pill, #lobby-pills .lobby-pill, .lobby-chal');
+        if (!b) return;
+        const lv = levelNameFromBtn(b);
+        if (lv) setTimeout(function () { Period.sync(lv); }, 0);
+      }, true);
+    })();
+
     // 「重来一遍」：同一道题重新开始（各控制器暴露 window.__SHUMI_RESTART__）
     // 有「新游戏」按钮就贴它下面同款样式；没有（数织等逻辑谜题）就放到对局区顶部
     (function injectRestart() {

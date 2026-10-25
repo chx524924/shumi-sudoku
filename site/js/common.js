@@ -23,7 +23,7 @@
     let selected = -1;
     let settings = { same: true, peer: true, auto: false };
     let errorCells = new Set();
-    let history = [], finished = false, hintsLeft = 3, mistakes = 0, elapsed = 0, timerId = null;
+    let history = [], finished = false, hintsLeft = 3, checksLeft = 3, mistakes = 0, elapsed = 0, timerId = null;
     let cellEls = [], gameStarted = false, notesMode = false;
     let currentRankTab = 'day';
     let gameExtra = {}; // 该局标记/提示/笼和
@@ -97,7 +97,9 @@
       // 会把数织/温度计等其他游戏的纪录混进来，看起来「成绩不对」）
       // 分难度过滤：榜单只显示「本游戏 + 当前难度」的成绩（此前不带 level，各难度混在一榜）
       markRankLevel(el, level);
-      const data = await apiGet(`/api/board?period=${tab || 'day'}&game=${encodeURIComponent(rule.id)}&level=${encodeURIComponent(level)}&clientId=${encodeURIComponent(CLIENT.id())}`);
+      // 每日/每周/每月：按所选期号出榜（历史题也有独立榜单）
+      const pk = (window.Period && Period.modeOf(level)) ? Period.key(level) : '';
+      const data = await apiGet(`/api/board?period=${tab || 'day'}&game=${encodeURIComponent(rule.id)}&level=${encodeURIComponent(level)}&clientId=${encodeURIComponent(CLIENT.id())}` + (pk ? `&periodKey=${encodeURIComponent(pk)}` : ''));
       if (!data || !data.board || rankTokens.get(el) !== tk) return;
       const list = data.board.slice(0, 10);
       if (!list.length) { el.innerHTML = `<div style="font-size:12px;color:var(--text-3);text-align:center;padding:20px 0">「${escapeHtml(level)}」还没有人上榜，来当第一名！</div>`; return; }
@@ -142,10 +144,12 @@
       const ch = $('lobby-challenge'); if (!ch) return;
       ch.addEventListener('click', e => {
         const b = e.target.closest('.lobby-chal'); if (!b) return;
-        const lv = normalizeLevel(b.dataset.level);
+        const raw = b.dataset.level;
+        const lv = normalizeLevel(raw);
         const lp = $('lobby-pills');
-        if (lp) lp.querySelectorAll('.lobby-pill').forEach(p => p.classList.toggle('active', p.dataset.level === lv));
-        showPlayState(); newGame(lv);
+        // 难度按钮统一显示「每日数独/每周数独/每月数独」，比较时忽略「数独」后缀
+        if (lp) lp.querySelectorAll('.lobby-pill').forEach(p => p.classList.toggle('active', normalizeLevel(p.dataset.level) === lv));
+        showPlayState(); newGame(raw);
       });
     }
 
@@ -305,15 +309,27 @@
       updateCell(i); renderPad(); updateHighlights(); updateStats();
     }
     function undo() { if (!history.length || finished) return; const s = history.pop(); board = s.board; notes = s.notes; given = s.given; hintFlag = s.hintFlag; for (let i = 0; i < 81; i++) updateCell(i); renderPad(); updateHighlights(); updateStats(); }
-    function checkAll() { if (finished) return; for (let i = 0; i < 81; i++) if (!given[i] && board[i] !== 0 && board[i] !== solution[i] && !hintFlag[i]) cellEls[i]?.classList.add('error'); updateStats(); }
+    function checkAll() {
+      if (finished || checksLeft <= 0) return;
+      checksLeft--;
+      const cb = $('btn-check');
+      if (cb) {
+        if (checksLeft === 0) cb.disabled = true;
+        const cl = cb.querySelector('.check-left');
+        if (cl) cl.textContent = `(${checksLeft})`;
+      }
+      for (let i = 0; i < 81; i++) if (!given[i] && board[i] !== 0 && board[i] !== solution[i] && !hintFlag[i]) cellEls[i]?.classList.add('error');
+      updateStats();
+    }
     function startTimer() { clearInterval(timerId); timerId = setInterval(() => { elapsed++; const m = String(Math.floor(elapsed / 60)).padStart(2, '0'), s = String(elapsed % 60).padStart(2, '0'); const te = $('timer'); if (te) te.textContent = `${m}:${s}`; if (!finished) updateStats(); }, 1000); }
     function stopTimer() { clearInterval(timerId); timerId = null; }
     // 通关记录：游客先弹登录/注册，成功后自动记录并返回
     let sessionId = null;
     async function startPlaylog() {
       sessionId = null;
+      const pk = (window.Period && Period.modeOf(level)) ? Period.key(level) : '';
       const st = await apiPost('/api/playlog/start', {
-        clientId: CLIENT.id(), name: CLIENT.getName() || '', level, game: rule.id,
+        clientId: CLIENT.id(), name: CLIENT.getName() || '', level, game: rule.id, periodKey: pk,
       });
       if (st && st.ok) sessionId = st.id;
     }
@@ -328,7 +344,8 @@
       updateProfileUI();
       if (!identity) return null;
       if (!sessionId) {
-        const st = await apiPost('/api/playlog/start', { clientId: identity.clientId, name: identity.name, level, game: rule.id });
+        const pk = (window.Period && Period.modeOf(level)) ? Period.key(level) : '';
+        const st = await apiPost('/api/playlog/start', { clientId: identity.clientId, name: identity.name, level, game: rule.id, periodKey: pk });
         if (st && st.ok) sessionId = st.id;
       }
       if (sessionId) {
@@ -371,8 +388,18 @@
     }
 
     // keepPuzzle=true：「重来一遍」——沿用同一道题，只清空玩家填写 / 计时 / 撤销栈 / 提示次数
+    let pendingDateStart = false;
     function newGame(lv, keepPuzzle) {
       if (lv) level = lv;
+      // 每日/每周/每月：等题库加载完再开局，保证同一期所有玩家拿到同一道固定题
+      if (!keepPuzzle && global.Period && Period.modeOf(level) && global.Bank && !Period.isReady(rule.id, level) && !pendingDateStart) {
+        pendingDateStart = true;
+        global.Bank.load(rule.id, level);
+        setTimeout(function () { pendingDateStart = false; newGame(level); }, 160);
+        return;
+      }
+      // 同步棋盘下方「题目日期」下拉框（非日/周/月难度自动隐藏）
+      if (global.Period) Period.sync(level);
       // 任何新局（切难度/新游戏）都先移除上一局的「恭喜完成」祝贺条，否则会一直残留
       if (global.WinBar) WinBar.clear(document.querySelector('.board-wrap') || document.body);
       const cl = $('current-level'); if (cl) cl.textContent = level;
@@ -380,8 +407,12 @@
       setBodyVariant(rule.type);
       if (!keepPuzzle) {
         let res = null;
-        // 优先从本地题库取题（即时、不卡 UI）；题库未加载/缺失则退回实时生成
-        if (global.Bank && isBankedLevel(level)) {
+        // 每日/每周/每月：先按「所选期号」从静态题库取固定题（同一天/周/月对所有玩家一致）
+        if (global.Period) {
+          try { res = Period.pick(rule.id, level); } catch (e) { res = null; }
+        }
+        // 其他难度：优先从本地题库取题（即时、不卡 UI）；题库未加载/缺失则退回实时生成
+        if (!res && global.Bank && isBankedLevel(level)) {
           try { res = global.Bank.pickSync(rule.id, normalizeLevel(level)); } catch (e) { res = null; }
         }
         // 锯齿数独：题库题必须自带「入库时的实际区域」，否则区域与解不匹配（锯齿显示错误）→ 丢弃退回实时生成
@@ -393,7 +424,11 @@
           } else {
             playRule = rule;
           }
-          try { res = SudokuVariants.generate(playRule, level); } catch (e) { console.error('[变形数独] 引擎报错', e); return; }
+          const gen = () => SudokuVariants.generate(playRule, normalizeLevel(level));
+          const pk = (global.Period && Period.modeOf(level)) ? Period.key(level) : '';
+          try {
+            res = (pk && global.Seed) ? global.Seed.run(rule.id + '|' + level + '|' + pk, gen) : gen();
+          } catch (e) { console.error('[变形数独] 引擎报错', e); return; }
         }
         if (!res || !res.puzzle) return;
         // 锯齿数独：以「本题实际求解所用区域」为准——题库题用 extras.regions，实时局用引擎 usedRule
@@ -409,7 +444,12 @@
       }
       board = puzzle.slice(); given = puzzle.map(v => v !== 0); hintFlag = puzzle.map(() => false);
       notes = puzzle.map(() => new Set());
-      selected = -1; finished = false; mistakes = 0; hintsLeft = 3; elapsed = 0; history = []; errorCells.clear();
+      selected = -1; finished = false; mistakes = 0; hintsLeft = 3; checksLeft = 3; elapsed = 0; history = []; errorCells.clear();
+      // 新局重置「提示 / 检查」次数徽标
+      const hb0 = $('btn-hint');
+      if (hb0) { hb0.disabled = false; const hl0 = hb0.querySelector('.hint-left'); if (hl0) hl0.textContent = '(3)'; }
+      const cb0 = $('btn-check');
+      if (cb0) { cb0.disabled = false; const cl0 = cb0.querySelector('.check-left'); if (cl0) cl0.textContent = '(3)'; }
       // 杀手数独：建立 格->笼 映射（点击高亮整笼）
       cageOf = null;
       if (playRule.type === 'killer' && gameExtra.cageSums) {
@@ -461,6 +501,8 @@
     // 事件绑定
     function setup() {
       renderLobbyPills(); setupPills(); setupChallenge();
+      // 日期选择框切换期号后：同一难度重新开一局
+      global.__SHUMI_NEW_LEVEL__ = () => newGame(level);
       // 预热本地题库（困难/每日/周/月），首次点击即时取题、不卡 UI；题库缺失则自动退回实时生成
       if (global.Bank) {
         const banked = (rule.levels || []).filter(lv => isBankedLevel(lv));
@@ -476,6 +518,13 @@
       if (bh) bh.addEventListener('click', hint);
       if (bu) bu.addEventListener('click', undo);
       if (be) be.addEventListener('click', erase);
+      // 「检查」与「提示」一样限 3 次：按钮右侧补 (3) 计数徽标
+      if (bck && !bck.querySelector('.check-left')) {
+        const cl = document.createElement('small');
+        cl.className = 'check-left';
+        cl.textContent = '(3)';
+        bck.appendChild(cl);
+      }
       if (bck) bck.addEventListener('click', checkAll);
       const bn = $('btn-new'); if (bn) bn.addEventListener('click', () => newGame());
       const ba = $('btn-again'); if (ba) ba.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); const o = $('overlay'); if (o) o.classList.remove('show'); requestAnimationFrame(() => newGame()); });

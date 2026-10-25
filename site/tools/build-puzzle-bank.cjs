@@ -20,7 +20,7 @@ const BANK_DIR = path.join(ROOT, 'bank', GAME);
 // —— 加载引擎 ——
 global.window = global;   // 引擎是 (function(global){…})(window) 形态，Node 下需先备好 window
 require(path.join(ROOT, 'js', GAME + '.js'));
-const ENG = globalThis[GAME === 'slitherlink' ? 'Slitherlink' : GAME === 'bridges' ? 'Bridges' : GAME === 'thermometers' ? 'Thermometers' : GAME === 'slant' ? 'Slant' : 'LightUp'];
+const ENG = globalThis[GAME === 'slitherlink' ? 'Slitherlink' : GAME === 'bridges' ? 'Bridges' : GAME === 'thermometers' ? 'Thermometers' : GAME === 'slant' ? 'Slant' : GAME === 'kakuro' ? 'Kakuro' : 'LightUp'];
 if (!ENG || typeof ENG.generate !== 'function') { console.error('引擎加载失败: ' + GAME); process.exit(1); }
 
 // —— 与 bank.js 一致的 fileKey / 日期键 ——
@@ -28,15 +28,21 @@ function fileKey(level) {
   const m = /^(daily|weekly|monthly)$/.exec(level); if (m) return m[1];
   if (level === '简单') return 'easy';
   if (level === '困难') return 'hard';
-  const m2 = /^(\d+x\d+)\s*(简单|普通|困难|Dense)$/.exec(level);
-  if (m2) return m2[1] + '-' + (m2[2] === '简单' ? 'easy' : m2[2] === '普通' ? 'normal' : m2[2] === '困难' ? 'hard' : 'dense');
+  const m2 = /^(\d+x\d+)\s*(简单|普通|中等|困难|Dense)$/.exec(level);
+  if (m2) return m2[1] + '-' + (m2[2] === '简单' ? 'easy' : (m2[2] === '普通' || m2[2] === '中等') ? 'normal' : m2[2] === '困难' ? 'hard' : 'dense');
   return level;
 }
 function dayKey(d) { return d.getUTCFullYear() + '-' + (d.getUTCMonth() + 1) + '-' + d.getUTCDate(); }
 function weekKey(d) {
-  const onejan = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-  const wk = Math.ceil((((d - onejan) / 86400000) + onejan.getUTCDay() + 1) / 7);
-  return d.getUTCFullYear() + '-W' + wk;
+  const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  const dn = (t.getUTCDay() + 6) % 7;
+  t.setUTCDate(t.getUTCDate() - dn + 3);
+  const isoYear = t.getUTCFullYear();
+  const jan4 = new Date(Date.UTC(isoYear, 0, 4));
+  const jdn = (jan4.getUTCDay() + 6) % 7;
+  jan4.setUTCDate(jan4.getUTCDate() - jdn + 3);
+  const wk = 1 + Math.round((t - jan4) / 604800000);
+  return isoYear + '-W' + wk;
 }
 function monthKey(d) { return d.getUTCFullYear() + '-' + (d.getUTCMonth() + 1); }
 function addPeriod(mode, base, k) {
@@ -187,6 +193,36 @@ const CONFIGS = {
     // countSolutions 签名：(islands, R, C)
     verify: (p) => ENG.countSolutions(p.islands, p.R, p.C) === 1,
   },
+  kakuro: {
+    practice: [
+      { level: '6x6 简单',  gen: { blackProb: .46, maxRun: 4, requireLogic: true, maxMs: 4000 } },
+      { level: '6x6 中等',  gen: { blackProb: .38, maxRun: 5, requireLogic: true, maxMs: 4000 } },
+      { level: '6x6 困难',  gen: { blackProb: .30, maxRun: 6, requireLogic: true, maxMs: 4000 } },
+      { level: '10x10 简单', gen: { blackProb: .46, maxRun: 4, requireLogic: true, maxMs: 8000 } },
+      { level: '10x10 中等', gen: { blackProb: .38, maxRun: 5, requireLogic: true, maxMs: 8000 } },
+      { level: '10x10 困难', gen: { blackProb: .30, maxRun: 6, requireLogic: true, maxMs: 8000 } },
+      { level: '16x16 简单', gen: { blackProb: .44, maxRun: 4, requireLogic: true, maxMs: 12000 } },
+      { level: '16x16 中等', gen: { blackProb: .36, maxRun: 5, requireLogic: true, maxMs: 12000 } },
+      { level: '16x16 困难', gen: { blackProb: .28, maxRun: 6, requireLogic: true, maxMs: 12000 } },
+      { level: '20x20 简单', gen: { blackProb: .44, maxRun: 4, requireLogic: true, maxMs: 15000 } },
+      { level: '20x20 中等', gen: { blackProb: .36, maxRun: 5, requireLogic: true, maxMs: 15000 } },
+      { level: '20x20 困难', gen: { blackProb: .28, maxRun: 6, requireLogic: true, maxMs: 15000 } },
+      { level: '30x30 简单', gen: { blackProb: .44, maxRun: 4, requireLogic: true, maxMs: 25000 } },
+      { level: '30x30 中等', gen: { blackProb: .36, maxRun: 5, requireLogic: true, maxMs: 25000 } },
+      { level: '30x30 困难', gen: { blackProb: .28, maxRun: 6, requireLogic: true, maxMs: 25000 } },
+    ],
+    periodic: {
+      daily:   { gen: { size: 10, blackProb: .38, maxRun: 5, requireLogic: true, maxMs: 8000 }, replay: 30 },
+      weekly:  { gen: { size: 16, blackProb: .34, maxRun: 5, requireLogic: true, maxMs: 12000 }, replay: 15 },
+      monthly: { gen: { size: 20, blackProb: .30, maxRun: 6, requireLogic: true, maxMs: 15000 }, replay: 6 },
+    },
+    practiceN: DRY ? 2 : 40,
+    // 只收「纯逻辑可推完 + 唯一解」的题
+    verify: (p) => {
+      if (!ENG.deductionSolve(p.grid, p.R, p.C)) return false;
+      return ENG.countSolutions(p.grid, p.R, p.C, 2) === 1;
+    },
+  },
 };
 
 const cfg = CONFIGS[GAME];
@@ -230,13 +266,15 @@ for (const item of cfg.practice) {
   console.log(`  [练习] ${item.level}: ${before} → ${arr.length} 题`);
 }
 
-// —— 2) 每日/每周/每月：日期键对象，回填最近 N 期 + 保证本期存在 ——
+// —— 2) 每日/每周/每月：日期键对象，回填最近 N 期 + 预生成未来几期 ——
+// 前瞻缓冲：保证「明天/下周/下月」打开网站时题目已存在（题库是静态文件，需提前铺）
+const AHEAD = { daily: 14, weekly: 4, monthly: 2 };
 for (const [mode, pc] of Object.entries(cfg.periodic)) {
   const f = mode + '.json';
   const obj = readJSON(f) || {};
   const before = Object.keys(obj).length;
   const now = new Date();
-  for (let k = 0; k <= pc.replay; k++) {
+  for (let k = -AHEAD[mode]; k <= pc.replay; k++) {
     const d = addPeriod(mode, now, -k);
     const key = mode === 'daily' ? dayKey(d) : mode === 'weekly' ? weekKey(d) : monthKey(d);
     if (obj[key]) continue;

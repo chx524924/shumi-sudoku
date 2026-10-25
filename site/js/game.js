@@ -61,6 +61,7 @@
   let history = [];
   let finished = false;
   let hintsLeft = 3;
+  let checksLeft = 3;
   let mistakes = 0;
   let elapsed = 0, timerId = null;
   let cellEls = [];
@@ -122,8 +123,9 @@
   let sessionId = null;
   async function startPlaylog() {
     sessionId = null;
+    const pk = (window.Period && Period.modeOf(level)) ? Period.key(level) : '';
     const st = await apiPost('/api/playlog/start', {
-      clientId: CLIENT.id(), name: CLIENT.getName() || '', level, game: 'sudoku',
+      clientId: CLIENT.id(), name: CLIENT.getName() || '', level, game: 'sudoku', periodKey: pk,
     });
     if (st && st.ok) sessionId = st.id;
   }
@@ -138,7 +140,8 @@
     updateProfileUI();
     if (!identity) return null;
     if (!sessionId) {
-      const st = await apiPost('/api/playlog/start', { clientId: identity.clientId, name: identity.name, level, game: 'sudoku' });
+      const pk = (window.Period && Period.modeOf(level)) ? Period.key(level) : '';
+      const st = await apiPost('/api/playlog/start', { clientId: identity.clientId, name: identity.name, level, game: 'sudoku', periodKey: pk });
       if (st && st.ok) sessionId = st.id;
     }
     if (sessionId) {
@@ -256,8 +259,9 @@
     if (!el) return;
     const token = ++rankRenderToken; // 防止并发渲染错乱
     markRankLevel(el, level);
-    // 补 game 过滤（此前连 game 都没带）+ 按当前难度过滤
-    const data = await apiGet(`/api/board?period=${tab || 'day'}&game=sudoku&level=${encodeURIComponent(level)}&clientId=${encodeURIComponent(CLIENT.id())}`);
+    // 补 game 过滤（此前连 game 都没带）+ 按当前难度过滤；每日/周/月再按期号过滤
+    const pk = (window.Period && Period.modeOf(level)) ? Period.key(level) : '';
+    const data = await apiGet(`/api/board?period=${tab || 'day'}&game=sudoku&level=${encodeURIComponent(level)}&clientId=${encodeURIComponent(CLIENT.id())}` + (pk ? `&periodKey=${encodeURIComponent(pk)}` : ''));
     if (!data || !data.board || token !== rankRenderToken) return;
     const list = data.board.slice(0, 10);
     if (list.length === 0) {
@@ -310,16 +314,32 @@
   function newGame(lv, keepPuzzle) {
     if (lv) level = lv;
     currentLevelEl.textContent = level;
+    // 同步棋盘下方「题目日期」下拉框（非日/周/月难度自动隐藏）
+    if (window.Period) Period.sync(level);
 
     if (!keepPuzzle) {
       try {
-        const result = Sudoku.newGame(level);
-        if (!result || !result.puzzle || !result.solution) {
-          console.error('[数独] 引擎返回异常', result);
-          return;
+        // 每日/每周/每月：优先取静态题库中的「当期固定题」（对所有玩家一致）
+        let fixed = null;
+        if (window.Period) fixed = Period.pick('sudoku', level);
+        if (!fixed && window.Bank) {
+          try { fixed = Bank.pickSync('sudoku', level); } catch (e) { fixed = null; }
         }
-        puzzle = result.puzzle.flat();
-        solution = result.solution.flat();
+        if (fixed && fixed.puzzle && fixed.solution) {
+          puzzle = fixed.puzzle.flat ? fixed.puzzle.flat() : [].concat.apply([], fixed.puzzle);
+          solution = fixed.solution.flat ? fixed.solution.flat() : [].concat.apply([], fixed.solution);
+        } else {
+          // 兜底：按「游戏+难度+期号」做确定性生成，保证同期所有玩家拿到同一题
+          const pk = (window.Period && Period.modeOf(level)) ? Period.key(level) : '';
+          const gen = () => Sudoku.newGame(level);
+          const result = (pk && window.Seed) ? Seed.run('sudoku|' + level + '|' + pk, gen) : gen();
+          if (!result || !result.puzzle || !result.solution) {
+            console.error('[数独] 引擎返回异常', result);
+            return;
+          }
+          puzzle = result.puzzle.flat();
+          solution = result.solution.flat();
+        }
       } catch (e) {
         console.error('[数独] 引擎报错', e);
         return;
@@ -334,6 +354,7 @@
     finished = false;
     mistakes = 0;
     hintsLeft = 3;
+    checksLeft = 3;
     elapsed = 0;
     history = [];
     errorCells.clear();
@@ -346,6 +367,12 @@
     if (hintBtn) hintBtn.disabled = false;
     const hintLabel = hintBtn?.querySelector('.hint-left');
     if (hintLabel) hintLabel.textContent = '(3)';
+    const checkBtn = document.getElementById('btn-check');
+    if (checkBtn) {
+      checkBtn.disabled = false;
+      const checkLabel = checkBtn.querySelector('.check-left');
+      if (checkLabel) checkLabel.textContent = '(3)';
+    }
 
     buildBoard();
     buildLabels();
@@ -618,7 +645,14 @@
   }
 
   function checkAll() {
-    if (finished) return;
+    if (finished || checksLeft <= 0) return;
+    checksLeft--;
+    const cb = document.getElementById('btn-check');
+    if (cb) {
+      if (checksLeft === 0) cb.disabled = true;
+      const cl = cb.querySelector('.check-left');
+      if (cl) cl.textContent = `(${checksLeft})`;
+    }
     for (let i = 0; i < 81; i++) {
       if (!given[i] && board[i] !== 0 && board[i] !== solution[i] && !hintFlag[i]) {
         cellEls[i]?.classList.add('error');
@@ -732,6 +766,16 @@
   document.getElementById('btn-hint')?.addEventListener('click', hint);
   document.getElementById('btn-undo')?.addEventListener('click', undo);
   document.getElementById('btn-erase')?.addEventListener('click', erase);
+  // 「检查」限 3 次：按钮右侧补 (3) 计数徽标
+  (function initCheckCounter() {
+    const cb = document.getElementById('btn-check');
+    if (cb && !cb.querySelector('.check-left')) {
+      const cl = document.createElement('small');
+      cl.className = 'check-left';
+      cl.textContent = '(3)';
+      cb.appendChild(cl);
+    }
+  })();
   document.getElementById('btn-check')?.addEventListener('click', checkAll);
 
   /* 新游戏按钮（侧栏——游戏中直接换一局） */
@@ -744,6 +788,8 @@
     newGame(level, true);
   }
   window.__SHUMI_RESTART__ = restartSame;
+  // 日期选择框切换期号后：同一难度重新开一局（按所选期号取固定题）
+  window.__SHUMI_NEW_LEVEL__ = () => newGame(level);
 
   /* 再来一局（弹窗内） */
   const btnAgain = document.getElementById('btn-again');

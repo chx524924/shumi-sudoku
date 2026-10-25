@@ -189,7 +189,7 @@
       id: 'killer', name: '杀手数独', label: 'Killer', page: 'killer.html',
       desc: '虚线笼内数字之和=角标和，且笼内不重复；标准行列宫不重复。',
       // 专业难度模型（对齐 sudoku-online-puzzles）：难度↑ = 笼更大更少、1格笼消失、45规则依赖↑
-      levels: ['简单', '中等', '困难', '每日', '每周', '每月'], holes: {}, minGivens: 12,
+      levels: ['简单', '中等', '困难', '每日数独', '每周数独', '每月数独'], holes: {}, minGivens: 12,
       type: 'killer', base: 1600, weight: 20,
       cageTemplate: killerTemplate(),
     },
@@ -197,7 +197,7 @@
       id: 'vx', name: 'VX 数独', label: 'VX', page: 'vx.html',
       desc: '相邻格标 V 则和=5，标 X 则和=10；未标则不能为 5 或 10。',
       // 难度↑ = V/X 标记更少 + 提示数更少
-      levels: ['简单', '中等', '困难', '每日', '每周', '每月'], holes: {}, minGivens: 17,
+      levels: ['简单', '中等', '困难', '每日数独', '每周数独', '每月数独'], holes: {}, minGivens: 17,
       type: 'vx', base: 1400, weight: 18,
     },
     {
@@ -205,14 +205,14 @@
       desc: '盘内无提示数；外围数字必须出现在该行/列最近的 3 格中。',
       // 专业规则（对齐 sudoku.by / gridpuzzle）：盘内全空，每行/列可有 0~3 个外围数字，
       // 难度↑ = 外围提示更少、3数字提示占比更低
-      levels: ['简单', '中等', '困难', '每日', '每周', '每月'], holes: {}, minGivens: 0,
+      levels: ['简单', '中等', '困难', '每日数独', '每周数独', '每月数独'], holes: {}, minGivens: 0,
       type: 'outside', base: 1200, weight: 15,
     },
     {
       id: 'consecutive', name: '连续数独', label: 'Consecutive', page: 'consecutive.html',
       desc: '白点/短线相邻两格差=1；无标记相邻差≠1。',
       // 全标规则：唯一性校验必须带「标记对差=1 + 未标记对差≠1」，可挖到极少提示
-      levels: ['简单', '中等', '困难', '每日', '每周', '每月'],
+      levels: ['简单', '中等', '困难', '每日数独', '每周数独', '每月数独'],
       holes: { '简单': 45, '中等': 55, '困难': 62, '每日': 68, '每周': 70, '每月': 71 },
       minGivens: 5,
       minGivensByLevel: { '简单': 28, '中等': 20, '困难': 12, '每日': 8, '每周': 6, '每月': 5 },
@@ -222,7 +222,7 @@
       id: 'nonconsecutive', name: '不连续数独', label: 'Nonconsecutive', page: 'nonconsecutive.html',
       desc: '任意正交相邻格差≠1。',
       // 难度纯粹由提示数决定（负约束全盘一致），越难挖越深
-      levels: ['简单', '中等', '困难', '每日', '每周', '每月'],
+      levels: ['简单', '中等', '困难', '每日数独', '每周数独', '每月数独'],
       holes: { '简单': 40, '中等': 48, '困难': 56, '每日': 62, '每周': 63, '每月': 64 },
       minGivens: 16,
       minGivensByLevel: { '简单': 30, '中等': 22, '困难': 18, '每日': 17, '每周': 16, '每月': 16 },
@@ -231,7 +231,7 @@
     {
       id: 'jigsaw', name: '锯齿数独', label: 'Jigsaw', page: 'jigsaw.html',
       desc: '行列不重复，9 个不规则锯齿区域各 1-9 不重复。',
-      levels: ['简单', '中等', '困难', '每日', '每周', '每月'],
+      levels: ['简单', '中等', '困难', '每日数独', '每周数独', '每月数独'],
       holes: { '简单': 40, '中等': 50, '困难': 58, '每日': 60, '每周': 61, '每月': 62 }, minGivens: 18,
       type: 'jigsaw', base: 1200, weight: 15,
       regions: jigsawRegions(),
@@ -239,7 +239,7 @@
     {
       id: 'diagonal', name: '对角线数独', label: 'Diagonal', page: 'diagonal.html',
       desc: '标准数独 + 两条长对角线 1-9 不重复。',
-      levels: ['简单', '中等', '困难', '每日', '每周', '每月'],
+      levels: ['简单', '中等', '困难', '每日数独', '每周数独', '每月数独'],
       holes: { '简单': 40, '中等': 50, '困难': 58, '每日': 62, '每周': 63, '每月': 64 }, minGivens: 17,
       type: 'diagonal', base: 1100, weight: 14,
       regions: diagonalRegions(),
@@ -247,7 +247,7 @@
     {
       id: 'pyramid', name: '金字塔数独', label: 'Pyramid', page: 'pyramid.html',
       desc: '标准数独 + 4 个金字塔区域各 1-9 不重复。',
-      levels: ['简单', '中等', '困难', '每日', '每周', '每月'],
+      levels: ['简单', '中等', '困难', '每日数独', '每周数独', '每月数独'],
       holes: { '简单': 40, '中等': 50, '困难': 58, '每日': 62, '每周': 63, '每月': 64 }, minGivens: 18,
       type: 'pyramid', base: 1200, weight: 15,
       regions: pyramidRegions(),
@@ -255,7 +255,7 @@
     {
       id: 'pyramid-diag', name: '金字塔对角线数独', label: 'Pyramid Diag', page: 'pyramid-diag.html',
       desc: '对角线 + 金字塔：两对角线 + 4 金字塔区域均 1-9 不重复。',
-      levels: ['简单', '中等', '困难', '每日', '每周', '每月'],
+      levels: ['简单', '中等', '困难', '每日数独', '每周数独', '每月数独'],
       holes: { '简单': 40, '中等': 50, '困难': 56, '每日': 61, '每周': 62, '每月': 63 }, minGivens: 20,
       type: 'pyramid-diag', base: 1400, weight: 18,
       regions: pyramidRegions().concat(diagonalRegions()),
@@ -270,7 +270,7 @@
     {
       id: 'windoku', name: '窗口数独', label: 'Windoku', page: 'windoku.html',
       desc: '标准数独 + 4 个阴影 3×3 窗口各 1-9 不重复。',
-      levels: ['简单', '中等', '困难', '每日', '每周', '每月'],
+      levels: ['简单', '中等', '困难', '每日数独', '每周数独', '每月数独'],
       holes: { '简单': 40, '中等': 50, '困难': 58, '每日': 62, '每周': 63, '每月': 64 }, minGivens: 18,
       type: 'windoku', base: 1200, weight: 15,
       regions: windowRegions(),
@@ -278,7 +278,7 @@
     {
       id: 'window-diag', name: '窗口对角线数独', label: 'Window Diag', page: 'window-diag.html',
       desc: '窗口 + 对角线：4 窗口 + 两对角线均 1-9 不重复。',
-      levels: ['简单', '中等', '困难', '每日', '每周', '每月'],
+      levels: ['简单', '中等', '困难', '每日数独', '每周数独', '每月数独'],
       holes: { '简单': 40, '中等': 50, '困难': 56, '每日': 61, '每周': 62, '每月': 63 }, minGivens: 20,
       type: 'window-diag', base: 1400, weight: 18,
       regions: windowRegions().concat(diagonalRegions()),

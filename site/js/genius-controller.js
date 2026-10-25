@@ -101,7 +101,8 @@
       const el = target || $('rank-list'); if (!el) return;
       const tk = ++rankToken;
       markRankLevel(el, level);
-      const data = await apiGet(`/api/board?period=${tab || 'day'}&game=${GAME_ID}&level=${encodeURIComponent(level)}&clientId=${encodeURIComponent(CLIENT.id())}`);
+      const _pk = (window.Period && Period.modeOf(level)) ? Period.key(level) : '';
+      const data = await apiGet(`/api/board?period=${tab || 'day'}&game=${GAME_ID}&level=${encodeURIComponent(level)}&clientId=${encodeURIComponent(CLIENT.id())}` + (_pk ? `&periodKey=${encodeURIComponent(_pk)}` : ''));
       if (!data || !data.board || tk !== rankToken) return;
       const list = data.board.slice(0, 10);
       if (!list.length) { el.innerHTML = `<div style="font-size:12px;color:var(--text-3);text-align:center;padding:20px 0">「${escapeHtml(level)}」还没有人上榜，来当第一名！</div>`; return; }
@@ -121,6 +122,8 @@
       newGame(level, true);
     }
     global.__SHUMI_RESTART__ = restartSame;
+    // 日期选择框切换期号后：同一难度重新开一局
+    global.__SHUMI_NEW_LEVEL__ = () => newGame(level);
 
     // 高难度档挖空要 0.2-2 秒，先把「生成中」画出去再同步生题，避免点了没反应
     function startLevel(lv) {
@@ -334,6 +337,7 @@
       sessionId = null;
       const st = await apiPost('/api/playlog/start', {
         clientId: CLIENT.id(), name: CLIENT.getName() || '', level, game: GAME_ID,
+        periodKey: (window.Period && Period.modeOf(level)) ? Period.key(level) : '',
       });
       if (st && st.ok) sessionId = st.id;
     }
@@ -348,7 +352,7 @@
       updateProfileUI();
       if (!identity) return null;
       if (!sessionId) {
-        const st = await apiPost('/api/playlog/start', { clientId: identity.clientId, name: identity.name, level, game: GAME_ID });
+        const st = await apiPost('/api/playlog/start', { clientId: identity.clientId, name: identity.name, level, game: GAME_ID, periodKey: (window.Period && Period.modeOf(level)) ? Period.key(level) : '' });
         if (st && st.ok) sessionId = st.id;
       }
       if (sessionId) {
@@ -383,11 +387,16 @@
     // keepPuzzle=true：「重来一遍」——沿用同一道题，只清空填写 / 计时 / 撤销 / 提示次数
     function newGame(lv, keepPuzzle) {
       if (lv) level = lv;
+      if (global.Period) Period.sync(level);
       if (global.WinBar && boardEl.parentNode) WinBar.clear(boardEl.parentNode);
       const cl = $('current-level'); if (cl) cl.textContent = level;
       let res = null;
       if (!keepPuzzle) {
-        try { res = GE.generate(level); } catch (e) { console.error('[九联数独] 引擎报错', e); return; }
+        const pk = (global.Period && Period.modeOf(level)) ? Period.key(level) : '';
+        try {
+          const gen = () => GE.generate(level);
+          res = (pk && global.Seed) ? global.Seed.run(GAME_ID + '|' + level + '|' + pk, gen) : gen();
+        } catch (e) { console.error('[九联数独] 引擎报错', e); return; }
         if (!res || !res.puzzle) return;
       }
       if (!keepPuzzle) {

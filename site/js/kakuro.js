@@ -11,9 +11,9 @@
 (function (global) {
   'use strict';
 
-  // ===== 常量 =====
-  const MAX_RUN = 5;            // 每段白格最大长度（短段 => 更易推理、更易唯一）
-  const P_BLACK = 0.36;         // 内部格作为黑格的概率
+  // ===== 常量（默认值，可按难度覆盖）=====
+  const MAX_RUN = 5;            // 每段白格默认最大长度（短段 => 更易推理、更易唯一）
+  const P_BLACK = 0.36;         // 内部格作为黑格的默认概率
   const COPRIME = [1, 2, 4, 5, 7, 8]; // 与 9 互质，用于对角填充保证段内不重复
 
   // ===== 通用小工具 =====
@@ -460,16 +460,22 @@
   }
 
   // ===== 生成 =====
-  function generate(size) {
-    const R = size, C = size;
-    const deadline = Date.now() + (size <= 6 ? 1200 : size <= 10 ? 1600 : 2000);
+  // opts: { blackProb, maxRun, requireLogic, maxMs, cols }
+  // 难度模型（对齐参考站：同尺寸下 简单→中等→困难 = 黑格变少、段变长、线索更少更绕）
+  function generate(size, opts) {
+    opts = opts || {};
+    const R = size, C = opts.cols || size;
+    const blackProb = opts.blackProb == null ? P_BLACK : opts.blackProb;
+    const maxRun = opts.maxRun || MAX_RUN;
+    const requireLogic = !!opts.requireLogic;
+    const deadline = Date.now() + (opts.maxMs || (size <= 6 ? 1500 : size <= 10 ? 2500 : 6000));
     let attempts = 0;
     let fallback = null;
     let last = null;
 
-    while (attempts < 3000 && Date.now() < deadline) {
+    while (attempts < 6000 && Date.now() < deadline) {
       attempts++;
-      const layout = genLayout(R, C);
+      const layout = genLayout(R, C, blackProb, maxRun);
       if (!layout) continue;
       const sol = fillLatin(layout, R, C);
       const puzzle = buildPuzzle(layout, sol, R, C);
@@ -481,15 +487,16 @@
         if (countSolutions(puzzle.grid, R, C, 2) === 1) return finalize(puzzle);
         continue; // 可解但不唯一 => 重试
       }
-      // 不可纯逻辑解 => 作为唯一性兜底候选
-      if (countSolutions(puzzle.grid, R, C, 2) === 1) {
+      // 不可纯逻辑解 => 仅作为非严格模式的兜底
+      if (!requireLogic && countSolutions(puzzle.grid, R, C, 2) === 1) {
         if (!fallback) fallback = puzzle;
       }
     }
+    if (requireLogic) return null; // 题库只收「纯逻辑 + 唯一解」
     if (fallback) return finalize(fallback);
     if (last) return finalize(last);
     // 极端兜底
-    const lay = genLayout(R, C) || defaultLayout(R, C);
+    const lay = genLayout(R, C, blackProb, maxRun) || defaultLayout(R, C);
     return finalize(buildPuzzle(lay, fillLatin(lay, R, C), R, C));
   }
 
@@ -512,10 +519,30 @@
   function render(boardEl, diff, hooks, opts) {
     opts = opts || {};
     const size = (diff && diff.size) || 10;
-    const puzzle = (opts && opts.puzzle) || generate(size);
+    let puzzle = (opts && opts.puzzle) || null;
+    if (!puzzle) {
+      // 每日/每周/每月：优先取题库中「当期固定题」（同一天/周/月对所有玩家一致）
+      if (window.Period) {
+        try { puzzle = Period.pick('kakuro', (diff && diff.name) || ''); } catch (e) { puzzle = null; }
+      }
+      if (!puzzle && window.Bank) {
+        try { puzzle = Bank.pickSync('kakuro', (diff && diff.name) || String(size)); } catch (e) { puzzle = null; }
+      }
+      if (!puzzle) {
+        const genOpts = {
+          blackProb: diff && diff.blackProb,
+          maxRun: diff && diff.maxRun,
+          cols: diff && diff.cols,
+          requireLogic: false,
+        };
+        const pk = (window.Period && Period.modeOf((diff && diff.name) || '')) ? Period.key(diff.name) : '';
+        const gen = () => generate(size, genOpts);
+        puzzle = (pk && window.Seed) ? window.Seed.run('kakuro|' + diff.name + '|' + pk, gen) : gen();
+      }
+    }
     if (window.PuzzleBank) PuzzleBank.register('kakuro', (diff && diff.name) || String(size), puzzle);
     const { R, C, grid } = puzzle;
-    const cell = size <= 6 ? 46 : size <= 10 ? 38 : 30;
+    const cell = size <= 6 ? 46 : size <= 10 ? 38 : size <= 16 ? 30 : size <= 20 ? 24 : 18;
 
     injectCss();
 
@@ -599,18 +626,22 @@
       st.id = 'style-kakuro';
       st.textContent = `
 .kakuro{display:flex;flex-direction:column;align-items:center;gap:14px;user-select:none;color:var(--text);}
-.kk-grid{display:grid;gap:2px;background:var(--line);padding:2px;border-radius:8px;}
-.kk-cell{width:var(--kk);height:var(--kk);box-sizing:border-box;position:relative;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:calc(var(--kk) * 0.46);border-radius:4px;}
-.kk-white{background:#131A26;color:var(--text);cursor:pointer;transition:background .12s,box-shadow .12s;}
-.kk-white:hover{background:#1A2333;}
-.kk-white.selected{box-shadow:0 0 0 2px var(--accent) inset;background:#1E2A40;}
-.kk-white.filled{color:#CFe0ff;}
-.kk-white.wrong{color:#FF6B6B;box-shadow:0 0 0 2px #FF6B6B inset;}
-.kk-white.done{background:#16331F;color:#9ff0b5;}
-.kk-black{background:#0A0E14;color:var(--accent);}
-.kk-black.kk-wall{background:#0A0E14;}
-.kk-right{position:absolute;top:1px;right:4px;font-size:calc(var(--kk) * 0.34);font-weight:700;}
-.kk-down{position:absolute;bottom:1px;left:4px;font-size:calc(var(--kk) * 0.34);font-weight:700;}
+.kk-grid{display:grid;gap:1px;background:#0b1220;padding:2px;border:2px solid #0b1220;border-radius:4px;width:max-content;}
+.kk-cell{width:var(--kk);height:var(--kk);box-sizing:border-box;position:relative;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:calc(var(--kk) * 0.46);background:#fff;color:#1c2430;border-radius:0;}
+.kk-white{cursor:pointer;transition:background .12s,box-shadow .12s;}
+.kk-white:hover{background:#eef4ff;}
+.kk-white.selected{box-shadow:0 0 0 2px #3E8BFF inset;background:#e6f0ff;}
+.kk-white.filled{color:#1c2430;}
+.kk-white.wrong{color:#d92d20;box-shadow:0 0 0 2px #d92d20 inset;}
+.kk-white.done{background:#e8f7ee;color:#1a7f43;}
+/* 提示格：黑底白字（对齐参考站） */
+.kk-black{background:#20293a;color:#eef3fa;}
+/* 无提示数的纯墙：更深，不画斜线 */
+.kk-black.kk-wall{background:#131a26;}
+/* 提示数用「\\」斜线分开：右上=横向右和，左下=纵向下和 */
+.kk-black:not(.kk-wall)::before{content:'';position:absolute;left:50%;top:50%;width:calc(var(--kk) * 1.42);height:1px;background:rgba(255,255,255,.26);transform:translate(-50%,-50%) rotate(45deg);pointer-events:none;}
+.kk-right{position:absolute;right:3px;top:1px;font-size:calc(var(--kk) * 0.34);font-weight:800;line-height:1.15;}
+.kk-down{position:absolute;left:3px;bottom:1px;font-size:calc(var(--kk) * 0.34);font-weight:800;line-height:1.15;}
 .kk-cand{position:absolute;inset:2px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);font-size:calc(var(--kk) * 0.22);font-weight:500;color:#7E8AA0;}
 .kk-cand span{display:flex;align-items:center;justify-content:center;}
 .kk-pad{display:grid;grid-template-columns:repeat(5,44px);gap:8px;}
@@ -618,7 +649,7 @@
 .kk-padbtn:hover{border-color:var(--accent);}
 .kk-padbtn.on{background:var(--accent);color:#06101f;}
 .kk-padbtn.kk-clear{color:#FF6B6B;}
-.kk-hint{font-size:13px;color:#7E8AA0;max-width:520px;text-align:center;}
+.kk-hint{font-size:13px;color:var(--text-2);max-width:520px;text-align:center;}
 `;
       document.head.appendChild(st);
     }
@@ -738,9 +769,26 @@
     title: '卡库罗 Kakuro',
     desc: '在白格填入 1-9，使每个连续白格段的和等于提示数且段内数字不重复。纯逻辑可解。',
     difficulties: [
-      { key: 'easy', name: '简单', size: 6 },
-      { key: 'medium', name: '中等', size: 10 },
-      { key: 'hard', name: '困难', size: 16 },
+      // 对齐参考站 cn.puzzle-kakuro.com：6x6 / 10x10 / 16x16 / 20x20 / 30x30 × 简单·中等·困难
+      // 难度差异 = 黑格密度（高=段短=简单）与段长上限（长=难）
+      { key: '6x6-easy', name: '6x6 简单', size: 6, blackProb: .46, maxRun: 4 },
+      { key: '6x6-normal', name: '6x6 中等', size: 6, blackProb: .38, maxRun: 5 },
+      { key: '6x6-hard', name: '6x6 困难', size: 6, blackProb: .30, maxRun: 6 },
+      { key: '10x10-easy', name: '10x10 简单', size: 10, blackProb: .46, maxRun: 4 },
+      { key: '10x10-normal', name: '10x10 中等', size: 10, blackProb: .38, maxRun: 5 },
+      { key: '10x10-hard', name: '10x10 困难', size: 10, blackProb: .30, maxRun: 6 },
+      { key: '16x16-easy', name: '16x16 简单', size: 16, blackProb: .44, maxRun: 4 },
+      { key: '16x16-normal', name: '16x16 中等', size: 16, blackProb: .36, maxRun: 5 },
+      { key: '16x16-hard', name: '16x16 困难', size: 16, blackProb: .28, maxRun: 6 },
+      { key: '20x20-easy', name: '20x20 简单', size: 20, blackProb: .44, maxRun: 4 },
+      { key: '20x20-normal', name: '20x20 中等', size: 20, blackProb: .36, maxRun: 5 },
+      { key: '20x20-hard', name: '20x20 困难', size: 20, blackProb: .28, maxRun: 6 },
+      { key: '30x30-easy', name: '30x30 简单', size: 30, blackProb: .44, maxRun: 4 },
+      { key: '30x30-normal', name: '30x30 中等', size: 30, blackProb: .36, maxRun: 5 },
+      { key: '30x30-hard', name: '30x30 困难', size: 30, blackProb: .28, maxRun: 6 },
+      { key: 'daily', name: '每日谜题', size: 10, blackProb: .38, maxRun: 5 },
+      { key: 'weekly', name: '每周谜题', size: 16, blackProb: .34, maxRun: 5 },
+      { key: 'monthly', name: '每月谜题', size: 20, blackProb: .30, maxRun: 6 },
     ],
     buildGame: (diff, board, hooks, opts) => Kakuro.render(board, diff, hooks, opts),
   };

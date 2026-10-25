@@ -209,17 +209,24 @@ function computeProfile(clientId) {
   };
 }
 
+// 难度名归一：去掉「数独」/「谜题」后缀，让新名（每周数独、每周谜题）与旧数据（每周）能对齐
+function normLevel(l) { return String(l || '').replace(/谜题$/, '').replace(/数独$/, ''); }
+
 // cheat=true 时返回「外挂程序」榜：只收 time < 2s 的异常完成局（正常榜剔除的那些）。
 // 异常成绩照样记录、照样展示，但与正常成绩分榜，互不污染。
-function getBoard(period, clientId, gameFilter, levelFilter, cheat) {
+function getBoard(period, clientId, gameFilter, levelFilter, cheat, periodKey) {
   const { start, end } = periodRange(period);
+  const wantLevel = normLevel(levelFilter);
+  // 指定期号（每日/每周/每月）时：直接按该期成绩出榜，不受时间窗限制（历史题也有独立榜单）
+  const byPeriod = !!periodKey;
   const timeOK = cheat
     ? (t) => Number(t) < 2    // 异常局（简单谜题 9 秒内属真人实力，只有 <2s 才疑似外挂）
     : (t) => Number(t) >= 2;  // 正常局
   const inRange = data.playlog.filter(s =>
-    s.completed && s.ts >= start && s.ts < end && timeOK(s.time) &&
+    s.completed && timeOK(s.time) &&
+    (byPeriod ? (s.periodKey === periodKey) : (s.ts >= start && s.ts < end)) &&
     (!gameFilter || s.game === gameFilter) &&
-    (!levelFilter || s.level === levelFilter));
+    (!wantLevel || normLevel(s.level) === wantLevel));
   const bestByPlayer = {};
   for (const s of inRange) {
     // 每个玩家取该时段内最短用时（外挂榜取「最快完成」同样成立：越快越可疑）
@@ -397,10 +404,12 @@ async function handleApi(req, res, url) {
     const name = String(b.name || '').slice(0, 16);
     const level = String(b.level || '简单').slice(0, 16);
     const game = String(b.game || '').slice(0, 32);
+    // 期号：每日 '2026-10-25' / 每周 '2026-W43' / 每月 '2026-10'（历史题重玩也归到该期榜单）
+    const periodKey = String(b.periodKey || '').slice(0, 16);
     if (!clientId) return sendJSON(res, 400, { ok: false, error: 'missing clientId' });
     const entry = {
       id: crypto.randomUUID(),
-      clientId, name, level, game,
+      clientId, name, level, game, periodKey,
       startTs: Date.now(),
       completed: false, time: null, mistakes: null,
       ts: null, entryDate: null,
@@ -449,7 +458,8 @@ async function handleApi(req, res, url) {
     const level = url.searchParams.get('level') || '';
     const limit = Math.max(1, Math.min(1000, Math.floor(Number(url.searchParams.get('limit')) || 50)));
     const cheat = url.searchParams.get('mode') === 'cheat';
-    const board = getBoard(period, clientId, url.searchParams.get('game'), level, cheat).slice(0, limit);
+    const periodKey = (url.searchParams.get('periodKey') || '').slice(0, 16);
+    const board = getBoard(period, clientId, url.searchParams.get('game'), level, cheat, periodKey).slice(0, limit);
     return sendJSON(res, 200, { ok: true, period, board });
   }
 
@@ -538,7 +548,13 @@ function serveStatic(req, res, url) {
     const ext = path.extname(full).toLowerCase();
     fs.readFile(full, (e3, buf) => {
       if (e3) { res.writeHead(500); return res.end('Server Error'); }
-      res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
+      // 代码类资源一律协商缓存：避免改了 js/css 浏览器还在用旧文件
+      const noCache = ['.html', '.js', '.css', '.json', '.webmanifest'].includes(ext);
+      const headers = {
+        'Content-Type': MIME[ext] || 'application/octet-stream',
+        'Cache-Control': noCache ? 'no-cache, must-revalidate' : 'public, max-age=86400',
+      };
+      res.writeHead(200, headers);
       res.end(buf);
     });
   });

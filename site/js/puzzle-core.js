@@ -41,6 +41,12 @@
 
     init(config) {
       this.cfg = config;
+      // 预热「每日/每周/每月」题库（练习题按需加载，避免一次拉取全部大文件）
+      if (window.Bank && config.difficulties) {
+        Bank.preload(config.gameId, config.difficulties
+          .map(function (d) { return d.name; })
+          .filter(function (n) { return /每日|每周|每月/.test(n); }));
+      }
       this.cacheDom();
       this.renderLobby();
       this.bindUI();
@@ -58,6 +64,8 @@
         if (!this._lastPuzzle) { this.startGame(); return; }
         this.startGame(true);
       };
+      // 日期选择框切换期号后：用同一难度重新开一局（从题库取所选期号的题）
+      global.__SHUMI_NEW_LEVEL__ = () => this.startGame();
     },
 
     cacheDom() {
@@ -134,18 +142,46 @@
       this.tickTimer();
       this.el.board.innerHTML = '';
       if (this.controller && this.controller.destroy) this.controller.destroy();
-      const opts = keepPuzzle && this._lastPuzzle ? { puzzle: this._lastPuzzle } : undefined;
-      this.controller = this.cfg.buildGame(this.diff, this.el.board, {
+      // 每日/每周/每月：按期号从题库取固定题（同一天/周/月对所有玩家一致）
+      const lvName = (this.diff && this.diff.name) || '';
+      const pk = (window.Period && Period.key(lvName)) || '';
+      this._periodKey = pk;
+      let opts = undefined;
+      if (keepPuzzle && this._lastPuzzle) {
+        opts = { puzzle: this._lastPuzzle };
+      } else if (pk) {
+        let fixed = window.Period.pick(this.cfg.gameId, lvName);
+        // 题库还没加载完：先等它（保证所有玩家拿到同一道固定题，而不是随机兜底）
+        if (!fixed && window.Bank && !Period.isReady(this.cfg.gameId, lvName)) {
+          await Bank.ensure(this.cfg.gameId, lvName);
+          fixed = window.Period.pick(this.cfg.gameId, lvName);
+        }
+        if (fixed) opts = { puzzle: fixed };
+      } else {
+        // 自由练习档：从对应题库随机取一题（题库缺失则实时生成）
+        let fixed = null;
+        if (window.Bank) {
+          try { fixed = Bank.pickSync(this.cfg.gameId, lvName); } catch (e) { fixed = null; }
+          if (!fixed && window.Period && !Period.isReady(this.cfg.gameId, lvName)) {
+            await Bank.ensure(this.cfg.gameId, lvName);
+            try { fixed = Bank.pickSync(this.cfg.gameId, lvName); } catch (e) { fixed = null; }
+          }
+        }
+        if (fixed) opts = { puzzle: fixed };
+      }
+      const build = () => this.cfg.buildGame(this.diff, this.el.board, {
         solved: (mistakes) => this.onSolved(mistakes || 0),
         markMistake: () => { this.mistakes++; this.updateMistakes(); },
       }, opts);
+      // 无题库条目时：按「游戏+难度+期号」确定性生成，保证同期所有玩家同一题
+      this.controller = (pk && window.Seed) ? Seed.run(this.cfg.gameId + '|' + lvName + '|' + pk, build) : build();
       if (!keepPuzzle) this._lastPuzzle = (this.controller && this.controller.puzzle) || null;
-      // 记录游玩日志（开始时间 / 难度），通关时补全
+      // 记录游玩日志（开始时间 / 难度 / 期号），通关时补全
       this._sessionId = null;
       const name = (isLoggedIn() && getPlayerName()) ? getPlayerName() : '';
       const st = await api('/api/playlog/start', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ clientId: getClientId(), name, level: this.diff.name, game: this.cfg.gameId }),
+        body: JSON.stringify({ clientId: getClientId(), name, level: this.diff.name, game: this.cfg.gameId, periodKey: this._periodKey }),
       });
       if (st && st.ok) this._sessionId = st.id;
       // 难度切换后立即同步「最快榜单」到当前难度（榜单在游戏页常驻可见，切难度需即时刷新）
@@ -197,7 +233,7 @@
     async _submitScore(identity, time, mistakes) {
       const level = this.diff.name;
       if (!this._sessionId) {
-        const st = await api('/api/playlog/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clientId: identity.clientId, name: identity.name, level, game: this.cfg.gameId }) });
+        const st = await api('/api/playlog/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clientId: identity.clientId, name: identity.name, level, game: this.cfg.gameId, periodKey: this._periodKey || '' }) });
         if (st && st.ok) this._sessionId = st.id;
       }
       if (!this._sessionId) return false;
@@ -264,9 +300,10 @@
     },
 
     async loadRank() {
-      // 按当前难度过滤（此前所有难度混在一榜）
+      // 按当前难度过滤（此前所有难度混在一榜）；每日/每周/每月再按期号过滤
       const lvName = (this.diff && this.diff.name) || '';
-      const qs = 'period=day&game=' + encodeURIComponent(this.cfg.gameId) + '&level=' + encodeURIComponent(lvName) + '&clientId=' + encodeURIComponent(getClientId());
+      const pk = this._periodKey || '';
+      const qs = 'period=day&game=' + encodeURIComponent(this.cfg.gameId) + '&level=' + encodeURIComponent(lvName) + '&clientId=' + encodeURIComponent(getClientId()) + (pk ? '&periodKey=' + encodeURIComponent(pk) : '');
       let list = [], cheatList = [];
       try {
         const [r1, r2] = await Promise.all([

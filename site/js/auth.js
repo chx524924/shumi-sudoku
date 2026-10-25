@@ -33,10 +33,20 @@
   function setIdentity(name) {
     localStorage.setItem(LS_NAME, name);
     localStorage.setItem(LS_LOGIN, '1');
+    notifyAuthChange();
   }
   function logout() {
     localStorage.removeItem(LS_NAME);
     localStorage.removeItem(LS_LOGIN);
+    notifyAuthChange();
+  }
+  // 登录/退出后广播，页面各处（左上角玩家卡、身份标签等）即时刷新
+  function notifyAuthChange() {
+    try {
+      window.dispatchEvent(new CustomEvent('shumi:auth', {
+        detail: { name: getName(), loggedIn: isLoggedIn() },
+      }));
+    } catch (e) {}
   }
 
   /* ---------- 弹窗 UI（仅注入一次） ---------- */
@@ -52,8 +62,9 @@
 .auth-pop.show{display:flex}
 .auth-card{width:340px;max-width:92vw;background:var(--surface,#11151c);border:1px solid var(--line,#222a36);border-radius:18px;padding:24px;box-shadow:0 24px 60px -12px rgba(0,0,0,.6)}
 .auth-tabs{display:flex;gap:8px;margin-bottom:16px}
-.auth-tab{flex:1;padding:9px 0;border-radius:11px;background:var(--surface-2,#1a212c);color:var(--text-2,#9aa6b6);font-size:14px;font-weight:600;cursor:pointer;border:1px solid transparent}
-.auth-tab.active{background:var(--accent,#3E8BFF);color:#fff}
+.auth-tab{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;height:40px;padding:0;border-radius:11px;background:var(--surface-2,#1a212c);color:var(--text,#e8ecf4);font-size:14px;font-weight:600;line-height:1;letter-spacing:.5px;text-align:center;white-space:nowrap;cursor:pointer;border:1px solid var(--line,#222a36);transition:background .15s,color .15s,border-color .15s}
+.auth-tab:hover{border-color:var(--accent,#3E8BFF);color:#fff}
+.auth-tab.active{background:var(--accent,#3E8BFF);color:#fff;border-color:var(--accent,#3E8BFF);font-weight:700}
 .auth-input{width:100%;box-sizing:border-box;padding:11px 13px;margin-bottom:10px;border-radius:11px;background:var(--surface-2,#1a212c);border:1px solid var(--line,#222a36);color:var(--text,#e8ecf4);font-size:14px}
 .auth-input:focus{outline:none;border-color:var(--accent,#3E8BFF)}
 .auth-err{color:#ff6b6b;font-size:13px;min-height:18px;margin-bottom:8px}
