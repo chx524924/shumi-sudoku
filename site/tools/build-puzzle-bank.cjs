@@ -195,30 +195,31 @@ const CONFIGS = {
   },
   kakuro: {
     practice: [
-      // 与 js/kakuro.js 的 difficulties 一一对应：p1 固定 3（短段恒为 2 格，无单格笼子）；
-      // 难度靠 p2（长段格数）、k（长段行密度）、bias（提示数大小）区分。
-      { level: '6x6 简单',  gen: { size: 6,  p1: 3, p2: 4, k: 2, maxRun: 5, mode: 'low' } },
-      { level: '6x6 中等',  gen: { size: 6,  p1: 3, p2: 6, k: 2, maxRun: 7, mode: 'low' } },
-      { level: '6x6 困难',  gen: { size: 6,  p1: 3, p2: 7, k: 3, maxRun: 8, mode: 'high' } },
-      { level: '10x10 简单', gen: { size: 10, p1: 3, p2: 4, k: 2, maxRun: 5, mode: 'low' } },
-      { level: '10x10 中等', gen: { size: 10, p1: 3, p2: 6, k: 2, maxRun: 7, mode: 'low' } },
-      { level: '10x10 困难', gen: { size: 10, p1: 3, p2: 7, k: 3, maxRun: 8, mode: 'high' } },
-      { level: '16x16 简单', gen: { size: 16, p1: 3, p2: 4, k: 2, maxRun: 5, mode: 'low' } },
-      { level: '16x16 中等', gen: { size: 16, p1: 3, p2: 6, k: 2, maxRun: 7, mode: 'low' } },
-      { level: '16x16 困难', gen: { size: 16, p1: 3, p2: 7, k: 3, maxRun: 8, mode: 'high' } },
-      { level: '20x20 简单', gen: { size: 20, p1: 3, p2: 4, k: 2, maxRun: 5, mode: 'low' } },
-      { level: '20x20 中等', gen: { size: 20, p1: 3, p2: 6, k: 2, maxRun: 7, mode: 'low' } },
-      { level: '20x20 困难', gen: { size: 20, p1: 3, p2: 7, k: 3, maxRun: 8, mode: 'high' } },
-      { level: '30x30 简单', gen: { size: 30, p1: 3, p2: 4, k: 2, maxRun: 5, mode: 'low' },  n: 6 },
-      { level: '30x30 中等', gen: { size: 30, p1: 3, p2: 6, k: 2, maxRun: 7, mode: 'low' },  n: 6 },
-      { level: '30x30 困难', gen: { size: 30, p1: 3, p2: 7, k: 3, maxRun: 8, mode: 'high' }, n: 6 },
+      // 与 js/kakuro.js 的 difficulties 一一对应：难度靠 mode（目标数字均值）+ ratio（黑格密度）+ shapeK（段长惩罚）区分。
+      // 硬要求由 verify 把关：无单格笼子 + 纯传播唯一解（generate 内部已保证，这里二次校验）。
+      { level: '6x6 简单',   gen: { size: 6,  ratio: 0.34, shapeK: 2.2, mode: 3.0, maxMs: 8000 } },
+      { level: '6x6 中等',   gen: { size: 6,  ratio: 0.31, shapeK: 1.8, mode: 4.2, maxMs: 8000 } },
+      { level: '6x6 困难',   gen: { size: 6,  ratio: 0.28, shapeK: 1.2, mode: 4.6, maxMs: 8000 } },
+      { level: '10x10 简单', gen: { size: 10, ratio: 0.37, shapeK: 2.2, mode: 3.0, maxMs: 15000 } },
+      { level: '10x10 中等', gen: { size: 10, ratio: 0.35, shapeK: 1.8, mode: 4.2, maxMs: 15000 } },
+      { level: '10x10 困难', gen: { size: 10, ratio: 0.32, shapeK: 1.2, mode: 4.6, maxMs: 15000 } },
+      { level: '16x16 简单', gen: { size: 16, ratio: 0.37, shapeK: 2.2, mode: 3.0, maxMs: 30000 } },
+      { level: '16x16 中等', gen: { size: 16, ratio: 0.35, shapeK: 1.8, mode: 4.2, maxMs: 30000 } },
+      { level: '16x16 困难', gen: { size: 16, ratio: 0.32, shapeK: 1.2, mode: 4.6, maxMs: 30000 } },
+      { level: '20x20 简单', gen: { size: 20, ratio: 0.37, shapeK: 2.2, mode: 3.0, maxMs: 60000 } },
+      { level: '20x20 中等', gen: { size: 20, ratio: 0.35, shapeK: 1.8, mode: 4.2, maxMs: 60000 } },
+      { level: '20x20 困难', gen: { size: 20, ratio: 0.32, shapeK: 1.2, mode: 4.6, maxMs: 60000 } },
+      { level: '30x30 简单', gen: { size: 30, ratio: 0.37, shapeK: 2.2, mode: 3.0, maxMs: 150000 }, n: 4 },
+      { level: '30x30 中等', gen: { size: 30, ratio: 0.35, shapeK: 1.8, mode: 4.2, maxMs: 150000 }, n: 4 },
+      { level: '30x30 困难', gen: { size: 30, ratio: 0.32, shapeK: 1.2, mode: 4.6, maxMs: 150000 }, n: 4 },
     ],
     periodic: {
-      // 对齐参考站 cn.puzzle-kakuro.com：每日/每周/每月结构相同，靠棋盘变大拉难度
-      // （参考站 40×40 / 50×50 / 60×60，实时生成成本太高，这里做 20 / 24 / 30 的尺寸阶梯）
-      daily:   { gen: { size: 20, p1: 3, p2: 7, k: 3, maxRun: 8, mode: 'high' }, replay: 30 },
-      weekly:  { gen: { size: 24, p1: 3, p2: 7, k: 3, maxRun: 8, mode: 'high' }, replay: 15 },
-      monthly: { gen: { size: 30, p1: 3, p2: 7, k: 3, maxRun: 8, mode: 'high' }, replay: 6 },
+      // 尺寸阶梯 20/22/24（困难档），与 js/kakuro.js 的 difficulties 保持一致。
+      // 参考站是 42/52/62，但当前生成器 24+ 收敛率低；42+ 需构造式生成器，暂不可行。
+      // monthly 出题慢（单题可能要几分钟×多次重试），建议单独跑构建。
+      daily:   { gen: { size: 20, ratio: 0.32, shapeK: 1.2, mode: 4.6, maxMs: 120000 }, replay: 8 },
+      weekly:  { gen: { size: 22, ratio: 0.32, shapeK: 1.2, mode: 4.6, maxMs: 150000 }, replay: 4 },
+      monthly: { gen: { size: 24, ratio: 0.32, shapeK: 1.2, mode: 4.6, maxMs: 180000 }, replay: 2 },
     },
     practiceN: DRY ? 2 : 10,
     // 硬要求：无单格笼子 + 解必须唯一（与 js/kakuro.js 的生成口径一致）

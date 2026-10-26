@@ -121,118 +121,203 @@
     return true;
   }
 
-  // ===== 对角条纹布局（对齐参考站 cn.puzzle-kakuro.com 的真实结构）=====
-  // 参考站棋盘的黑格沿对角线排列：短段行每 p1 列一个黑格（段长 p1-1），
-  // 每 k 行插入一个「长段行」，用 p2 列一个黑格（段长 p2-1）。
-  // 这种结构下段长只有少数几个离散值，约束紧、提示数小，才可能凑出唯一解。
-  function stripeLayout(R, C, p1, p2, k) {
-    p1 = Math.max(3, p1 || 3);
-    p2 = Math.max(p1 + 1, p2 || 7);
-    k = Math.max(2, k || 3);
-    const ao = Math.floor(Math.random() * p1);
-    const bo = Math.floor(Math.random() * p1);
+  // ===== 布局：随机撒黑格 + 模拟退火修复（对齐参考站 cn.puzzle-kakuro.com）=====
+  // 实测参考站 42 道真题（6x6 ~ 30x30，三档难度）的共同结构：
+  //   1) 白格连成一片（没有孤立小区域，任何白格都能不跨黑格走遍全盘）；
+  //   2) 横/纵每段长度恒在 2~9 之间（≥2 是因为不能有单格笼子，≤9 是因为数字 1-9 不能重复）；
+  //   3) 内部黑格占 33%~42%，白段以 2 格为主（2 格段占 54%~68%，3 格占 13%~25%）；
+  //   4) 所有题都能「纯逻辑推完」（把每格候选穷举到唯一值），这也是它们解唯一的根因。
+  // 这里用随机初始 + 退火修复来同时满足 1)2)4)，并用「平均段长」把 3) 压到位。
+  // 关键量化：参考站各尺寸的「平均段长」几乎是同一个常数 ——
+  //   6x6 2.74｜10x10 2.98｜16x16 2.71｜20x20 2.75｜30x30 2.65
+  // 所以不必去逐档匹配段长直方图（那个目标函数太碎、退火爬不动），
+  // 直接用「段数 = 白格数 / 2.72」当目标，等价于把平均段长钉死在参考站水平。
+  // 为什么短段重要：2 格段组合数天然只有 1~4 个，段越短传播越强；长段一多，
+  // 组合数飙到 8~12，传播失效、题目必然多解。这也是参考站能「纯逻辑推完」的根因。
+  const TARGET_RUN_LEN = 2.72;
+
+  // 参考站 42 道真题（6986 条段）合并统计出的「段长占比」，下标就是段长：
+  //   L2 61.8%｜L3 18.1%｜L4 10.0%｜L5 4.6%｜L6 2.9%｜L7 1.3%｜L8 0.8%｜L9 0.5%
+  // 这个形状非常稳定 —— 各尺寸、各难度单独看会抖，但「2 格占六成、3 格近两成、
+  // 4 格一成、5 格以上不到 6%」是不变的。只钉「平均段长 2.72」做不到这点：
+  // 平均段长 2.72 既能由「全是 2 和 3」构成，也能由「一堆 2 加几个 8」构成，
+  // 后者就是之前生成出来的盘面（2:54% 3:36% 4:8% 8:0%），和参考站差得远。
+  const RUN_MIX = [0, 0, 0.618, 0.181, 0.100, 0.046, 0.029, 0.013, 0.008, 0.005];
+
+  function layoutEval(black, R, C, maxRun, whiteTarget, shapeK, seen, stack) {
+    let cost = 0, hard = 0, white = 0;
+    const hist = {};
+    for (let pass = 0; pass < 2; pass++) {
+      const rows = pass === 0;
+      const out = rows ? R - 1 : C - 1;
+      for (let a = 1; a < out; a++) {
+        let b = 1;
+        while (b < out) {
+          if (rows ? black[a][b] : black[b][a]) { b++; continue; }
+          const s = b;
+          while (b < out && !(rows ? black[a][b] : black[b][a])) b++;
+          const L = b - s;
+          if (rows) white += L;
+          hist[L] = (hist[L] || 0) + 1;
+          if (L < 2) { cost += 9; hard += 9; }
+          else if (L > maxRun) { const p = 12 * (L - maxRun); cost += p; hard += p; }
+        }
+      }
+    }
+    // 段长分布项：直接和参考站的段长占比做 L1 距离（而不是只压平均段长）。
+    // 早期版本用「4 格起平方罚」，结果退火把 3 格段越做越多（2:54% 3:36%），
+    // 因为平方罚只关心「别太长」，完全不管「2 格该占六成」。
+    // 换成整条分布比 L1 距离之后，2/3/4 格之间的配比才被真正约束住。
+    let rtot = 0;
+    for (const L in hist) if (+L >= 2) rtot += hist[L];
+    let shape = 0;
+    if (rtot > 0) {
+      for (let n = 2; n <= 9; n++) shape += Math.abs((hist[n] || 0) / rtot - RUN_MIX[n]);
+      // 换算成「等效段数」量级，和上面几项同尺度，shapeK 才好按难度微调
+      shape *= rtot * 1.4;
+    }
+    cost += shape * shapeK;
+    let sr = -1;
+    for (let r = 1; r < R - 1 && sr < 0; r++) for (let c = 1; c < C - 1; c++) if (!black[r][c]) { sr = r * C + c; break; }
+    if (sr >= 0) {
+      seen.fill(0);
+      let sp = 0;
+      stack[sp++] = sr; seen[sr] = 1;
+      let n = 1;
+      while (sp) {
+        const p = stack[--sp], r = (p / C) | 0, c = p % C;
+        if (c > 1 && !black[r][c - 1] && !seen[p - 1]) { seen[p - 1] = 1; n++; stack[sp++] = p - 1; }
+        if (c < C - 2 && !black[r][c + 1] && !seen[p + 1]) { seen[p + 1] = 1; n++; stack[sp++] = p + 1; }
+        if (r > 1 && !black[r - 1][c] && !seen[p - C]) { seen[p - C] = 1; n++; stack[sp++] = p - C; }
+        if (r < R - 2 && !black[r + 1][c] && !seen[p + C]) { seen[p + C] = 1; n++; stack[sp++] = p + C; }
+      }
+      if (n !== white) { const p = 25 * Math.max(1, Math.min(10, (white - n) / 4)); cost += p; hard += p; }
+    }
+    cost += Math.abs(white - whiteTarget) * 2.2;
+    return { cost: cost, hard: hard, white: white, hist: hist };
+  }
+
+  // ratio = 内部黑格比例；shapeK 越大 2 格段占比越高
+  function genLayout(R, C, ratio, maxRun, shapeK, budget) {
+    maxRun = maxRun || 9;
     const black = [];
     for (let r = 0; r < R; r++) {
       const row = [];
-      for (let c = 0; c < C; c++) row.push(r === 0 || c === 0);
+      for (let c = 0; c < C; c++) row.push(r === 0 || c === 0 || r === R - 1 || c === C - 1);
       black.push(row);
     }
-    for (let r = 1; r < R; r++) {
-      const isLong = (r % k) === (k - 1);
-      const p = isLong ? p2 : p1;
-      for (let c = 1; c < C; c++) {
-        const a = (((c + ao) % p) + p) % p;
-        const b = (((r + bo) % p) + p) % p;
-        if (a === b) black[r][c] = true;
+    const n = (R - 2) * (C - 2);
+    const whiteTarget = Math.round(n * (1 - ratio));
+    // 初始解用「对角三周期点阵」而不是纯随机撒黑：
+    //   黑格取 (r+c) % 3 === 0 —— 密度正好 1/3（参考站实测 33%~42%），
+    //   且每一行、每一列都是「白 白 黑」的节拍，任何白格的上下左右都必有白邻，
+    //   所以天然「没有单格段、所有段长都是 2」，白区也天然连通。
+    // 纯随机撒黑会撒出大量单格段，退火为了消掉它们只能把段合并变长
+    // （实测平均段长从 2.7 被拉到 5.5），这正是之前大棋盘一直生不出合格布局的根因。
+    // 从这里再抖一点噪声，退火就只需要做「微调密度 + 打散规律性」，收敛快且稳。
+    for (let r = 1; r < R - 1; r++) {
+      // 贴边那一行/列必须和它里面那一行/列镜像同相：否则贴边白格的外侧是外框黑边、
+      // 内侧又恰好是点阵的黑格，就变成单格段（实测 20x20 会冒出 28 个）。
+      const rr = r === 1 ? 2 : (r === R - 2 ? R - 3 : r);
+      for (let c = 1; c < C - 1; c++) {
+        const cc = c === 1 ? 2 : (c === C - 2 ? C - 3 : c);
+        // 再随机「挖掉」约 22% 的黑格：点阵本身每个白格恰好只有 2 个白邻（右和下），
+        // 白色是一片互不相通的菱形环，连通性根本不成立。挖黑格只会让段变长、
+        // 绝不会产生单格段，同时把相邻环打成一片 —— 这是唯一两全的起手式。
+        black[r][c] = ((rr + cc) % 3 === 0) && Math.random() > 0.22;
       }
     }
-    return black;
-  }
-
-  // 修补：单格段优先「挖开相邻黑格」把它接长，挖不动才填黑；超长段从中间切一刀
-  function repairLayout(black, R, C, maxRun, rounds) {
-    const segsNow = () => {
-      const out = [];
-      for (let r = 1; r < R; r++) {
-        let c = 1;
-        while (c < C) {
-          if (black[r][c]) { c++; continue; }
-          const s = c;
-          while (c < C && !black[r][c]) c++;
-          out.push({ dir: 'H', r, c0: s, len: c - s });
+    const seen = new Uint8Array(R * C), stack = new Int32Array(R * C);
+    const pool = [];
+    for (let r = 1; r < R - 1; r++) for (let c = 1; c < C - 1; c++) pool.push(r * C + c);
+    const frontier = [];
+    for (let r = 1; r < R - 1; r++) for (let c = 1; c < C - 1; c++) {
+      if (black[r][c]) continue;
+      if (black[r - 1][c] || black[r + 1][c] || black[r][c - 1] || black[r][c + 1]) frontier.push(r * C + c);
+    }
+    const pickCell = () => {
+      if (frontier.length && Math.random() < 0.55) {
+        for (let t = 0; t < 6; t++) {
+          const q = frontier[(Math.random() * frontier.length) | 0];
+          if (!black[(q / C) | 0][q % C]) return q;
         }
       }
-      for (let c = 1; c < C; c++) {
-        let r = 1;
-        while (r < R) {
-          if (black[r][c]) { r++; continue; }
-          const s = r;
-          while (r < R && !black[r][c]) r++;
-          out.push({ dir: 'V', c, c0: s, len: r - s });
-        }
-      }
-      return out;
+      return pool[(Math.random() * pool.length) | 0];
     };
-    for (let g = 0; g < (rounds || 16); g++) {
-      let busy = false;
-      const segs = segsNow();
-      for (const seg of segs) {
-        if (seg.len === 1) {
-          busy = true;
-          const r = seg.dir === 'H' ? seg.r : seg.c0;
-          const c = seg.dir === 'H' ? seg.c0 : seg.c;
-          const nbrs = seg.dir === 'H'
-            ? [[r, c - 1], [r, c + 1]]
-            : [[r - 1, c], [r + 1, c]];
-          let fixed = false;
-          for (const [rr, cc] of nbrs) {
-            if (rr < 1 || cc < 1 || rr >= R || cc >= C || !black[rr][cc]) continue;
-            black[rr][cc] = false;
-            const after = segsNow();
-            if (!after.some(s2 => s2.len === 1 || s2.len > maxRun)) { fixed = true; break; }
-            black[rr][cc] = true;
-          }
-          if (!fixed) black[r][c] = true;
-        } else if (seg.len > maxRun) {
-          busy = true;
-          const pos = [];
-          for (let q = 2; q <= seg.len - 2; q++) pos.push(q);
-          if (!pos.length) continue;
-          const q = pos[Math.floor(Math.random() * pos.length)];
-          if (seg.dir === 'H') black[seg.r][seg.c0 + q] = true;
-          else black[seg.c0 + q][seg.c] = true;
+    let cur = layoutEval(black, R, C, maxRun, whiteTarget, shapeK, seen, stack);
+    const iters = budget || Math.min(400000, n * 30);
+    const T0 = 0.9, T1 = 0.02;
+    for (let it = 0; it < iters; it++) {
+      const T = T0 * Math.pow(T1 / T0, it / iters);
+      const p = pickCell();
+      const r = (p / C) | 0, c = p % C;
+      // 一半的步数用「黑白互换」：白格数完全不变，优化器不必先去抵消密度漂移，
+      // 才能真的把长段拆成短段。单纯翻转会把白格数带偏，被白格数偏差项拉回来，
+      // 结果只有「合并成长段」这一个方向走得通（这就是之前长段越优化越多的原因）。
+      if (Math.random() < 0.5) {
+        const nb = [];
+        if (r > 1 && black[r - 1][c] !== black[r][c]) nb.push((r - 1) * C + c);
+        if (r < R - 2 && black[r + 1][c] !== black[r][c]) nb.push((r + 1) * C + c);
+        if (c > 1 && black[r][c - 1] !== black[r][c]) nb.push(r * C + c - 1);
+        if (c < C - 2 && black[r][c + 1] !== black[r][c]) nb.push(r * C + c + 1);
+        if (nb.length) {
+          const q = nb[(Math.random() * nb.length) | 0];
+          const qr = (q / C) | 0, qc = q % C;
+          const t = black[r][c]; black[r][c] = black[qr][qc]; black[qr][qc] = t;
+          const nxt = layoutEval(black, R, C, maxRun, whiteTarget, shapeK, seen, stack);
+          const d = nxt.cost - cur.cost;
+          if (d <= 0 || Math.random() < Math.exp(-d / T)) cur = nxt;
+          else { const u = black[r][c]; black[r][c] = black[qr][qc]; black[qr][qc] = u; }
+          continue;
         }
       }
-      if (!busy) return true;
+      black[r][c] = !black[r][c];
+      const nxt = layoutEval(black, R, C, maxRun, whiteTarget, shapeK, seen, stack);
+      const d = nxt.cost - cur.cost;
+      if (d <= 0 || Math.random() < Math.exp(-d / T)) cur = nxt;
+      else black[r][c] = !black[r][c];
     }
-    return true;
-  }
-
-  // 生成一次布局：条纹 + 修补 + 合法性校验
-  function genLayout(R, C, p1, p2, k, maxRun) {
-    const black = stripeLayout(R, C, p1, p2, k);
-    repairLayout(black, R, C, maxRun, 16);
-    for (let r = 1; r < R; r++) {
-      let c = 1;
-      while (c < C) {
-        if (black[r][c]) { c++; continue; }
-        const s = c;
-        while (c < C && !black[r][c]) c++;
-        if (c - s < 2 || c - s > maxRun) return null;
+    // 收尾 A：先把「硬约束」清零（单格段 / 超长段 / 断开）
+    for (let pass = 0; pass < 80 && cur.hard > 0; pass++) {
+      let improved = false;
+      const order = pool.slice();
+      for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = order[i]; order[i] = order[j]; order[j] = t; }
+      for (let i = 0; i < order.length; i++) {
+        const p = order[i], r = (p / C) | 0, c = p % C;
+        black[r][c] = !black[r][c];
+        const nxt = layoutEval(black, R, C, maxRun, whiteTarget, shapeK, seen, stack);
+        if (nxt.hard < cur.hard) { cur = nxt; improved = true; } else black[r][c] = !black[r][c];
       }
+      if (!improved) break;
     }
-    for (let c = 1; c < C; c++) {
-      let r = 1;
-      while (r < R) {
-        if (black[r][c]) { r++; continue; }
-        const s = r;
-        while (r < R && !black[r][c]) r++;
-        if (r - s < 2 || r - s > maxRun) return null;
-      }
+    if (cur.hard > 0) return null;
+    // 收尾 B：把白格数拉回目标（硬约束不变坏就接受），参考站的白格占比是硬指标
+    for (let guard = 0; guard < 40000; guard++) {
+      const back = cur.white < whiteTarget;
+      if (!back && cur.white <= whiteTarget) break;
+      if (back && cur.white >= whiteTarget) break;
+      const p = pool[(Math.random() * pool.length) | 0];
+      const r = (p / C) | 0, c = p % C;
+      const want = back ? false : true;      // 想变白 / 想变黑
+      if (black[r][c] === want) continue;
+      black[r][c] = want;
+      const nxt = layoutEval(black, R, C, maxRun, whiteTarget, shapeK, seen, stack);
+      if (nxt.hard === 0) cur = nxt; else black[r][c] = !want;
     }
+    // 收尾 C：在不破坏硬约束、不把白格数带偏太多的情况下，优化段长形状
+    for (let guard = 0; guard < 40000; guard++) {
+      const p = pool[(Math.random() * pool.length) | 0];
+      const r = (p / C) | 0, c = p % C;
+      black[r][c] = !black[r][c];
+      const nxt = layoutEval(black, R, C, maxRun, whiteTarget, shapeK, seen, stack);
+      if (nxt.hard === 0 && nxt.cost < cur.cost && Math.abs(nxt.white - whiteTarget) <= 2) cur = nxt;
+      else black[r][c] = !black[r][c];
+    }
+    if (window.__KKDBG) console.log('  [layout] R=' + R + ' white=' + cur.white + ' target=' + whiteTarget + ' cost=' + cur.cost.toFixed(1) + ' hard=' + cur.hard.toFixed(1));
+    if (cur.hard > 0) return null;
+    if (Math.abs(cur.white - whiteTarget) > Math.max(3, whiteTarget * 0.06)) return null;
     return black;
   }
-
 
   // 段长分布统计（横纵所有白格段）
   function runStats(black, R, C) {
@@ -410,14 +495,36 @@
     return rec() ? sol : null;
   }
 
+  // 难度唯一的杠杆：填充数字整体偏小 / 偏大。
+  // 实测参考站「解」的数字均值：简单 2.85~3.08、中等 4.05~4.60、困难 4.13~4.82，
+  // 对应提示数均值 7.5~8.6 / 11.3~12.9 / 12.4~14.3。这里按目标均值反解权重 exp(-(d-1)/tau)。
+  function digitWeights(dm) {
+    let best = null, bd = 1e9;
+    for (let tau = 0.3; tau <= 8.0001; tau += 0.05) {
+      const w = [0];
+      let s = 0, sw = 0;
+      for (let d = 1; d <= 9; d++) { const v = Math.exp(-(d - 1) / tau); w.push(v); s += d * v; sw += v; }
+      const m = s / sw;
+      if (Math.abs(m - dm) < bd) { bd = Math.abs(m - dm); best = { w: w, mean: m }; }
+    }
+    return best;
+  }
+
+  function modeMean(mode) {
+    if (typeof mode === 'number') return mode;
+    if (mode === 'high') return 4.6;
+    if (mode === 'low') return 3.0;
+    return 4.3;
+  }
+
   // ===== 紧致填充 =====
   // 唯一解的关键不在布局，而在「每段和值是否落在组合数最少的区间」。
   // 实测参考站每段的候选组合数几何均值只有 1.8~2.2（和值都压在最小侧或最大侧）；
   // 随机填充会把和值推到中间，那里每段有 4~11 种组合，约束太弱，必然多解。
   // 所以这里按「段长降序」填充，并以 low（偏小）/ high（偏大）的权重随机取数。
   function fillTight(black, R, C, mode) {
-    const high = mode === 'high';
-    const w = high ? (d => Math.pow(d, 6)) : (d => 1 / Math.pow(d, 6));
+    const wt = digitWeights(modeMean(mode));
+    const w = (d) => wt.w[d];
     const runs = [];
     for (let r = 1; r < R; r++) {
       let c = 1;
@@ -599,12 +706,54 @@
   }
 
   // 单段传播：精确求每格支持数字集合。返回 false=冲突，否则把变小的格下标推进 changedOut
-  function propagateRun(run, dom, C, changedOut) {
+  // L=2 / L=3 走直写快路径：这两种段占参考题全部段的 80% 以上，
+  // 通用 DP 每次都要 new Set/Array，全盘传播一次光分配就够呛（30x30 曾测到 4.3ms/次）。
+  // trail：可选的回溯日志，按 [格下标, 旧域] 成对压入，供增量搜索失败时精准回滚。
+  function propagateRun(run, dom, C, changedOut, trail) {
     const L = run.len;
     const combos = COMBOS_C[L][run.sum];
     if (!combos || !combos.length) return false;
     const idx = [];
     for (const cc of run.cells) idx.push(cc.r * C + cc.c);
+
+    // ---- L=2：枚举 2 个排列即可，支持集就是精确解 ----
+    if (L === 2) {
+      const i0 = idx[0], i1 = idx[1];
+      const d0 = dom[i0], d1 = dom[i1];
+      if (!d0 || !d1) return false;
+      let s0 = 0, s1 = 0;
+      for (let ci = 0; ci < combos.length; ci++) {
+        const p = combos[ci], b0 = 1 << p[0], b1 = 1 << p[1];
+        if ((d0 & b0) && (d1 & b1)) { s0 |= b0; s1 |= b1; }
+        if ((d0 & b1) && (d1 & b0)) { s0 |= b1; s1 |= b0; }
+      }
+      if (!s0 || !s1) return false;
+      if (s0 !== d0) { if (trail) trail.push(i0, d0); dom[i0] = s0; if (changedOut) changedOut.push(i0); }
+      if (s1 !== d1) { if (trail) trail.push(i1, d1); dom[i1] = s1; if (changedOut) changedOut.push(i1); }
+      return true;
+    }
+    // ---- L=3：6 个排列 ----
+    if (L === 3) {
+      const i0 = idx[0], i1 = idx[1], i2 = idx[2];
+      const d0 = dom[i0], d1 = dom[i1], d2 = dom[i2];
+      if (!d0 || !d1 || !d2) return false;
+      let s0 = 0, s1 = 0, s2 = 0;
+      for (let ci = 0; ci < combos.length; ci++) {
+        const p = combos[ci], A = 1 << p[0], B = 1 << p[1], G = 1 << p[2];
+        if ((d0 & A) && (d1 & B) && (d2 & G)) { s0 |= A; s1 |= B; s2 |= G; }
+        if ((d0 & A) && (d1 & G) && (d2 & B)) { s0 |= A; s1 |= G; s2 |= B; }
+        if ((d0 & B) && (d1 & A) && (d2 & G)) { s0 |= B; s1 |= A; s2 |= G; }
+        if ((d0 & B) && (d1 & G) && (d2 & A)) { s0 |= B; s1 |= G; s2 |= A; }
+        if ((d0 & G) && (d1 & A) && (d2 & B)) { s0 |= G; s1 |= A; s2 |= B; }
+        if ((d0 & G) && (d1 & B) && (d2 & A)) { s0 |= G; s1 |= B; s2 |= A; }
+      }
+      if (!s0 || !s1 || !s2) return false;
+      if (s0 !== d0) { if (trail) trail.push(i0, d0); dom[i0] = s0; if (changedOut) changedOut.push(i0); }
+      if (s1 !== d1) { if (trail) trail.push(i1, d1); dom[i1] = s1; if (changedOut) changedOut.push(i1); }
+      if (s2 !== d2) { if (trail) trail.push(i2, d2); dom[i2] = s2; if (changedOut) changedOut.push(i2); }
+      return true;
+    }
+
     // 快路径：全段已定值 → 只检查一次一致性
     let allFixed = true;
     for (let p = 0; p < L; p++) if (popcnt(dom[idx[p]]) !== 1) { allFixed = false; break; }
@@ -692,19 +841,59 @@
     for (let p = 0; p < L; p++) {
       const nd = dom[idx[p]] & sup[p];
       if (!nd) return false;
-      if (nd !== dom[idx[p]]) { dom[idx[p]] = nd; if (changedOut) changedOut.push(idx[p]); }
+      if (nd !== dom[idx[p]]) { if (trail) trail.push(idx[p], dom[idx[p]]); dom[idx[p]] = nd; if (changedOut) changedOut.push(idx[p]); }
     }
     for (let k = 0; k < must.length; k++) {
       const cellIdx = idx[must[k][0]];
       const nd = dom[cellIdx] & (1 << must[k][1]);
       if (!nd) return false;
-      if (nd !== dom[cellIdx]) { dom[cellIdx] = nd; if (changedOut) changedOut.push(cellIdx); }
+      if (nd !== dom[cellIdx]) { if (trail) trail.push(cellIdx, dom[cellIdx]); dom[cellIdx] = nd; if (changedOut) changedOut.push(cellIdx); }
     }
     return true;
   }
 
+  // 增量 AC-3：只从 seeds 指定的段出发，改动会带出一条 trail 供回滚。
+  // 和 propagateDom 的区别：① 不重扫全盘 ② 队列/inQ 复用 ③ 记录回溯日志
+  function propagateInc(setup, dom, seeds, trail) {
+    const runs = setup.runs, cell2runs = setup.cell2runs, C = setup.C;
+    let inq = setup._inq;
+    if (!inq) {
+      inq = setup._inq = new Uint8Array(runs.length);
+      setup._q = [];
+      setup._chg = [];
+    }
+    const queue = setup._q, changed = setup._chg;
+    queue.length = 0;
+    for (let i = 0; i < seeds.length; i++) {
+      const ri = seeds[i];
+      if (ri < 0 || inq[ri]) continue;
+      inq[ri] = 1;
+      queue.push(ri);
+    }
+    let head = 0, ok = true;
+    while (head < queue.length) {
+      const ri = queue[head++];
+      inq[ri] = 0;
+      changed.length = 0;
+      if (!propagateRun(runs[ri], dom, C, changed, trail)) { ok = false; break; }
+      for (let k = 0; k < changed.length; k++) {
+        const rs = cell2runs[changed[k]];
+        if (!rs) continue;
+        for (let t = 0; t < rs.length; t++) {
+          const rj = rs[t];
+          if (rj === ri || inq[rj]) continue;
+          inq[rj] = 1;
+          queue.push(rj);
+        }
+      }
+    }
+    // 冲突时队尾还有没处理的段，标记必须清掉，否则下一次会漏传播
+    for (let i = head; i < queue.length; i++) inq[queue[i]] = 0;
+    return ok;
+  }
+
   // AC-3 增量传播：seeds 为空时全量传播，否则只处理受影响的段
-  function propagateDom(setup, dom, seeds) {
+  function propagateDom(setup, dom, seeds, touched) {
     const runs = setup.runs;
     const cell2runs = setup.cell2runs;
     const C = setup.C;
@@ -721,6 +910,7 @@
     while (head < queue.length) {
       const ri = queue[head++];
       inQ[ri] = false;
+      if (touched) touched.push(ri);   // 供「局部评估」统计传播触达了哪些段
       changed.length = 0;
       if (!propagateRun(runs[ri], dom, C, changed)) return false;
       if (!changed.length) continue;
@@ -907,6 +1097,95 @@
     return { sols: out, capped };
   }
 
+  // 段列表（横 + 纵），每段是 [r,c] 数组，长度 ≥ 2
+  function listRuns(black, R, C) {
+    const runs = [];
+    for (let r = 1; r < R - 1; r++) {
+      let c = 1;
+      while (c < C - 1) {
+        if (black[r][c]) { c++; continue; }
+        const cells = [];
+        while (c < C - 1 && !black[r][c]) { cells.push([r, c]); c++; }
+        if (cells.length >= 2) runs.push(cells);
+      }
+    }
+    for (let c = 1; c < C - 1; c++) {
+      let r = 1;
+      while (r < R - 1) {
+        if (black[r][c]) { r++; continue; }
+        const cells = [];
+        while (r < R - 1 && !black[r][c]) { cells.push([r, c]); r++; }
+        if (cells.length >= 2) runs.push(cells);
+      }
+    }
+    return runs;
+  }
+
+  // 逐段填充：按随机顺序处理每段，把该段剩余空格一次性补完，且刻意让「本段数字和」落在
+  // 组合数最少的极值上（偏向小和 / 大和由 mode 控制）。
+  // 为什么这么填：卡库罗的传播强度取决于「每段组合数」。随机逐格填出来的段和值多数落在中段，
+  // 5 格段能有 30+ 个候选组合，传播几乎推不动；把和值压到两端，2 格段常常只剩 1 个组合
+  // （3={1,2}、17={8,9}），传播才可能一路推到底 —— 这也是参考站的真实特征。
+  function fillRuns(black, R, C, mode, mates) {
+    const sol = [];
+    for (let r = 0; r < R; r++) { const row = []; for (let c = 0; c < C; c++) row.push(0); sol.push(row); }
+    const runs = listRuns(black, R, C);
+    const order = runs.map(function (x, i) { return i; });
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = (Math.random() * (i + 1)) | 0;
+      const t = order[i]; order[i] = order[j]; order[j] = t;
+    }
+    const lowBias = modeMean(mode) < 3.6 ? 0.85 : 0.45;
+    for (const ri of order) {
+      const cells = runs[ri];
+      const used = new Set();
+      const free = [];
+      for (const rc of cells) {
+        const v = sol[rc[0]][rc[1]];
+        if (v) used.add(v); else free.push(rc);
+      }
+      if (!free.length) continue;
+      // 每格的候选：1~9 去掉「同段已有」与「交叉段已有」
+      const cands = [];
+      for (const rc of free) {
+        const blocked = new Set(used);
+        const gs = mates[rc[0]][rc[1]] || [];
+        for (const g of gs) {
+          if (g === cells) continue;
+          for (const o of g) {
+            if (o[0] === rc[0] && o[1] === rc[1]) continue;
+            const v = sol[o[0]][o[1]];
+            if (v) blocked.add(v);
+          }
+        }
+        const list = [];
+        for (let d = 1; d <= 9; d++) if (!blocked.has(d)) list.push(d);
+        if (!list.length) return null;
+        cands.push(list);
+      }
+      const pickLow = Math.random() < lowBias;
+      // 按「想要小和 / 大和」排序候选，再用回溯配一个可行的段内互异组合
+      for (const l of cands) l.sort(function (a, b) { return pickLow ? a - b : b - a; });
+      const acc = [];
+      const taken = new Set();
+      const assign = function (i) {
+        if (i === free.length) return true;
+        const l = cands[i];
+        for (let k = 0; k < l.length; k++) {
+          const d = l[k];
+          if (taken.has(d)) continue;
+          taken.add(d); acc.push(d);
+          if (assign(i + 1)) return true;
+          acc.pop(); taken.delete(d);
+        }
+        return false;
+      };
+      if (!assign(0)) return null;
+      for (let i = 0; i < free.length; i++) sol[free[i][0]][free[i][1]] = acc[i];
+    }
+    return sol;
+  }
+
   // 段成员表（用于扰动时保证同段不重复）
   function runMates(black, R, C) {
     const mates = [];
@@ -942,130 +1221,679 @@
     return mates;
   }
 
-  // 对指定格子重新随机取值（保证同段不重复），mode 控制偏小/偏大
+  // 检查给定格子的所有所属段是否都「无重复数字」（用于换值/换位后的合法性校验）
+  function runOk(mates, sol, cells) {
+    const seen = new Set();
+    for (const [r, c] of cells) {
+      const gs = mates[r][c];
+      if (!gs) continue;
+      for (const g of gs) {
+        if (seen.has(g)) continue;
+        seen.add(g);
+        const u = new Set();
+        for (const [rr, cc] of g) {
+          const v = sol[rr][cc];
+          if (!v || u.has(v)) return false;
+          u.add(v);
+        }
+      }
+    }
+    return true;
+  }
+
+  // 对指定格子重新随机取值（保证同段不重复），mode 控制数字整体偏小/偏大
   function perturbFill(black, sol, R, C, cells, mode, mates) {
-    const high = mode === 'high';
-    const step = high ? -1 : 1;   // 升序? 取前半段就是小数字；high 则反向
+    const w = digitWeights(modeMean(mode)).w;
     let touched = 0;
     for (const [r, c] of cells) {
       if (black[r][c]) continue;
-      const taken = new Set();
       const grps = mates[r][c] || [];
-      for (const g of grps) for (const [rr, cc] of g) {
-        if (rr === r && cc === c) continue;
-        if (sol[rr][cc]) taken.add(sol[rr][cc]);
+      // ① 一定概率「同段两格换值」：该段和与数字集合不变，只改交叉段，扰动最小
+      //    换位必须校验两格各自的交叉段 —— 只查共同段会造出「段内重复」的死盘
+      if (grps.length && Math.random() < 0.45) {
+        const g = grps[(Math.random() * grps.length) | 0];
+        if (g.length > 1) {
+          const o = g[(Math.random() * g.length) | 0];
+          if (o[0] !== r || o[1] !== c) {
+            const cv = sol[r][c], ov = sol[o[0]][o[1]];
+            if (cv && ov && cv !== ov) {
+              sol[r][c] = ov; sol[o[0]][o[1]] = cv;
+              if (runOk(mates, sol, [[r, c], o])) { touched++; continue; }
+              sol[r][c] = cv; sol[o[0]][o[1]] = ov;
+            }
+          }
+        }
       }
+      // ② 否则按难度权重换一个数字（改值会改提示数，是打破多解最直接的手段）
       const cand = [];
-      for (let d = 1; d <= 9; d++) if (!taken.has(d)) cand.push(d);
+      let tot = 0;
+      const old = sol[r][c];
+      for (let d = 1; d <= 9; d++) {
+        if (d === old) continue;
+        sol[r][c] = d;
+        if (!runOk(mates, sol, [[r, c]])) continue;
+        cand.push([d, w[d]]); tot += w[d];
+      }
+      sol[r][c] = old;
       if (!cand.length) continue;
-      // 按偏小/偏大排序，再在前半段里随机取，尽量改变原值
-      cand.sort((a, b) => (a - b) * step);
-      const pickFrom = [];
-      for (let i = 0; i < cand.length; i++) if (cand[i] !== sol[r][c]) pickFrom.push(cand[i]);
-      const pool = pickFrom.length ? pickFrom : cand;
-      const span = Math.min(2, pool.length);
-      const pick = pool[Math.floor(Math.random() * span)];
-      if (pick !== sol[r][c]) { sol[r][c] = pick; touched++; }
+      let t = Math.random() * tot, pick = cand[cand.length - 1][0];
+      for (const [d, ww] of cand) { t -= ww; if (t <= 0) { pick = d; break; } }
+      sol[r][c] = pick;
+      touched++;
     }
     return touched;
   }
 
-  // 生成一版：布局 + 紧致填充 → 以「两解差异区」为中心的窗口扰动 → 直到「解数恰为 1」
-  // 验收顺序：先用「纯逻辑可解」这个又快又强的判据（可解 ⇒ 唯一），再用解计数兜底。
-  function generate(size, opts) {
-    opts = opts || {};
-    const R = size, C = opts.cols || size;
-    const p1 = opts.p1 || 3;
-    const p2 = opts.p2 || 7;
-    const k = opts.k || 3;
-    const maxRun = opts.maxRun || Math.max(p2, 6);
-    const mode = opts.mode || opts.bias || 'low';
-    const budget = opts.maxMs || (R <= 10 ? 1500 : R <= 16 ? 3000 : R <= 22 ? 6000 : 20000);
-    const deadline = opts.deadline || (Date.now() + budget);
-    const winBase = opts.win || (R <= 12 ? 3 : 3);
-    let black = null, sol = null, mates = null;
-    let best = null, bestN = 1e9;
-    let restarts = 0, rounds = 0, sinceLayout = 0;
-    while (Date.now() < deadline) {
-      rounds++; sinceLayout++;
-      if (!black) {
-        black = genLayout(R, C, p1, p2, k, maxRun);
-        if (!black) continue;
-        const st0 = runStats(black, R, C);
-        if (st0.singles > 0 || st0.count < 8) { black = null; continue; }
-        sol = fillTight(black, R, C, mode);
-        if (!sol) { black = null; continue; }
-        mates = runMates(black, R, C);
-        restarts++; sinceLayout = 0;
-        if (restarts > 80) break;
-      }
-      const puzzle = buildPuzzle(black, sol, R, C);
-      // ① 纯逻辑可解 ⇒ 解唯一，直接收工（最快，也最符合「像参考站那样能纯逻辑推完」）
-      if (deductionSolve(puzzle.grid, R, C)) {
-        puzzle._stats = runStats(black, R, C);
-        return finalize(puzzle);
-      }
-      // ② 解计数：拿到两个解，定位差异区
-      const cs = collectSolutions(puzzle.grid, R, C, 2);
-      if (!cs.capped && cs.sols.length === 1) {
-        puzzle._stats = runStats(black, R, C);
-        return finalize(puzzle);
-      }
-      if (!cs.sols.length) { black = null; sol = null; continue; }
-      const A = cs.sols[0], B = cs.sols[1] || cs.sols[0];
-      const diff = [];
-      for (let r = 1; r < R; r++)
-        for (let c = 1; c < C; c++)
-          if (!black[r][c] && A[r][c] !== B[r][c]) diff.push([r, c]);
-      if (diff.length && diff.length < bestN) {
-        bestN = diff.length;
-        best = { black: black.map((row) => row.slice()), sol: A.map((row) => row.slice()) };
-      }
-      sol = A;
-      // ③ 扰动：优先整片改「两解差异格」——这是把多解掰成唯一最直接的着力点；
-      //    偶尔掺几格随机，避免在小范围里来回打转。
-      const targets = diff.slice();
-      if (!targets.length || Math.random() < 0.2) {
-        const extra = 2 + Math.floor(Math.random() * 4);
-        for (let t = 0; t < extra; t++) {
-          const rr = 1 + Math.floor(Math.random() * (R - 1));
-          const cc = 1 + Math.floor(Math.random() * (C - 1));
-          if (!black[rr][cc]) targets.push([rr, cc]);
+  // 把 upd（Map: "r,c" -> 值）应用后，检查受影响段内是否出现重复数字
+  function changesOk(mates, sol, upd) {
+    const seenRuns = new Set();
+    for (const [key, val] of upd) {
+      const p = key.split(',');
+      const r = +p[0], c = +p[1];
+      const gs = mates[r][c];
+      if (!gs) return false;
+      for (const g of gs) {
+        if (seenRuns.has(g)) continue;
+        seenRuns.add(g);
+        const used = new Set();
+        for (const [rr, cc] of g) {
+          const k = rr + ',' + cc;
+          const v = upd.has(k) ? upd.get(k) : sol[rr][cc];
+          if (!v || used.has(v)) return false;
+          used.add(v);
         }
       }
-      const touched = perturbFill(black, sol, R, C, targets, mode, mates);
-      if (!touched) { black = null; sol = null; continue; }
-      if (sinceLayout > 80) { black = null; sol = null; }   // 同一布局久攻不下 → 换布局
     }
-    // 兜底 1：换一组更紧的参数再试（更短的长段 ⇒ 约束更强），共用同一截止时间
-    if (!opts.noRelax && !best) {
-      return generate(size, {
-        p1: Math.max(3, p1 - 1), p2: Math.max(4, p2 - 2), k: Math.max(2, k - 1),
-        maxRun: Math.max(5, maxRun - 2), mode, cols: opts.cols,
-        deadline: deadline, noRelax: true,
-      });
-    }
-    // 兜底 2：返回「差异最少」的那一版（仍是合法可玩盘）
-    if (best) {
-      const puzzle = buildPuzzle(best.black, best.sol, R, C);
-      puzzle._stats = runStats(best.black, R, C);
-      return finalize(puzzle);
-    }
-    const lay = genLayout(R, C, 3, 6, 3, 8) || defaultLayout(R, C);
-    const s2 = fillTight(lay, R, C, 'low') || fillLatin(lay, R, C, 'flat');
-    const pz = buildPuzzle(lay, s2, R, C);
-    pz._stats = runStats(lay, R, C);
-    return finalize(pz);
+    return true;
   }
 
-  function defaultLayout(R, C) {
-    const black = [];
+  // ===== 矩形互换歧义修复 =====
+  // 卡库罗多解的最大来源是「矩形换位」：取两行 r1<r2、两列 c1<c2，记
+  //   a=(r1,c1) b=(r1,c2) c=(r2,c1) d=(r2,c2)
+  // 若 (r1,c1)(r1,c2) 同属一条横段、(r2,c1)(r2,c2) 同属一条横段、
+  //    (r1,c1)(r2,c1) 同属一条纵段、(r1,c2)(r2,c2) 同属一条纵段，
+  // 则「两行各自对调 c1/c2 的值」只把两条纵段的和分别换成 b+d 与 a+c，
+  // 只要 a+c == b+d（或上下对调的 a+b == c+d），所有段和都不变 → 第二个解。
+  // 参考站 42 题里「对角线和相等」的 2x2 块有 264 个，但互换后必然撞上段内重复 → 真歧义 0。
+  // 这里把同一判据升级成「任意两行 × 任意两列」（不要求相邻、不要求矩形内全白），
+  // 一发现真歧义就改掉左上角那格的数字，逐次破掉。
+  function ambiRepair(black, sol, R, C, mode, mates) {
+    const w = digitWeights(modeMean(mode)).w;
+    const N = R * C;
+    const hrun = new Int16Array(N).fill(-1);
+    const vrun = new Int16Array(N).fill(-1);
+    const rowSegs = [];
+    for (let r = 0; r < R; r++) rowSegs.push([]);
+    let id = 0;
+    for (let r = 1; r < R - 1; r++) {
+      let c = 1;
+      while (c < C - 1) {
+        if (black[r][c]) { c++; continue; }
+        const s = c;
+        while (c < C - 1 && !black[r][c]) c++;
+        if (c - s >= 2) {
+          for (let x = s; x < c; x++) hrun[r * C + x] = id;
+          rowSegs[r].push([s, c - 1]);
+          id++;
+        }
+      }
+    }
+    for (let c = 1; c < C - 1; c++) {
+      let r = 1;
+      while (r < R - 1) {
+        if (black[r][c]) { r++; continue; }
+        const s = r;
+        while (r < R - 1 && !black[r][c]) r++;
+        if (r - s >= 2) {
+          for (let y = s; y < r; y++) vrun[y * C + c] = id;
+          id++;
+        }
+      }
+    }
+    function fits(r, c, v) {
+      const gs = mates[r][c] || [];
+      for (let gi = 0; gi < gs.length; gi++) {
+        const g = gs[gi];
+        for (let k = 0; k < g.length; k++) {
+          const rc = g[k];
+          if (rc[0] === r && rc[1] === c) continue;
+          if (sol[rc[0]][rc[1]] === v) return false;
+        }
+      }
+      return true;
+    }
+    const quad = [];
+    let fixed = 0;
+    for (let guard = 0; guard < 500; guard++) {
+      let done = false;
+      for (let r1 = 1; r1 < R - 2 && !done; r1++) {
+        for (let r2 = r1 + 1; r2 < R - 1 && !done; r2++) {
+          const s1 = rowSegs[r1], s2 = rowSegs[r2];
+          for (let i = 0; i < s1.length && !done; i++) {
+            for (let j = 0; j < s2.length && !done; j++) {
+              const lo = Math.max(s1[i][0], s2[j][0]);
+              const hi = Math.min(s1[i][1], s2[j][1]);
+              if (hi - lo < 1) continue;
+              for (let c1 = lo; c1 <= hi - 1 && !done; c1++) {
+                const vTop1 = vrun[r1 * C + c1];
+                if (vTop1 < 0 || vTop1 !== vrun[r2 * C + c1]) continue;
+                const a = sol[r1][c1], cc = sol[r2][c1];
+                for (let c2 = c1 + 1; c2 <= hi && !done; c2++) {
+                  const vTop2 = vrun[r1 * C + c2];
+                  if (vTop2 < 0 || vTop2 !== vrun[r2 * C + c2]) continue;
+                  const b = sol[r1][c2], d = sol[r2][c2];
+                  const colEq = a + cc === b + d;
+                  const rowEq = a + b === cc + d;
+                  if (!colEq && !rowEq) continue;
+                  quad.length = 0;
+                  quad.push([r1, c1], [r1, c2], [r2, c1], [r2, c2]);
+                  let okCol = false, okRow = false;
+                  sol[r1][c1] = b; sol[r1][c2] = a; sol[r2][c1] = d; sol[r2][c2] = cc;
+                  if (colEq && runOk(mates, sol, quad)) okCol = true;
+                  if (!okCol && rowEq) {
+                    sol[r1][c1] = cc; sol[r1][c2] = d; sol[r2][c1] = a; sol[r2][c2] = b;
+                    if (runOk(mates, sol, quad)) okRow = true;
+                  }
+                  sol[r1][c1] = a; sol[r1][c2] = b; sol[r2][c1] = cc; sol[r2][c2] = d;
+                  if (!okCol && !okRow) continue;
+                  const cand = [];
+                  let tot = 0;
+                  for (let v = 1; v <= 9; v++) {
+                    if (v === a) continue;
+                    if (!fits(r1, c1, v)) continue;
+                    if (v + cc === b + d) continue;
+                    if (v + b === cc + d) continue;
+                    cand.push([v, w[v]]); tot += w[v];
+                  }
+                  if (!cand.length) continue;
+                  let t = Math.random() * tot, pick = cand[cand.length - 1][0];
+                  for (let k = 0; k < cand.length; k++) { t -= cand[k][1]; if (t <= 0) { pick = cand[k][0]; break; } }
+                  sol[r1][c1] = pick;
+                  fixed++;
+                  done = true;
+                }
+              }
+            }
+          }
+        }
+      }
+      if (!done) break;
+    }
+    return fixed;
+  }
+
+  // 拿到两个解 A/B 后，直接在「两解差异格」上改值：新值既不等于 A 也不等于 B，
+  // A、B 同时失效，歧义被定点拆掉。比随机撒点扰动收敛快得多。
+  function breakTwin(black, sol, R, C, A, B, mates, mode, diff) {
+    const w = digitWeights(modeMean(mode)).w;
+    const pool = diff.slice();
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = (Math.random() * (i + 1)) | 0;
+      const t = pool[i]; pool[i] = pool[j]; pool[j] = t;
+    }
+    const tries = Math.min(pool.length, 10);
+    for (let t = 0; t < tries; t++) {
+      const r = pool[t][0], c = pool[t][1];
+      if (black[r][c]) continue;
+      const old = sol[r][c], av = A[r][c], bv = B[r][c];
+      const cand = [];
+      let tot = 0;
+      for (let d = 1; d <= 9; d++) {
+        if (d === old || d === av || d === bv) continue;
+        sol[r][c] = d;
+        if (!runOk(mates, sol, [[r, c]])) continue;
+        cand.push([d, w[d]]); tot += w[d];
+      }
+      sol[r][c] = old;
+      if (!cand.length) continue;
+      let x = Math.random() * tot, pick = cand[cand.length - 1][0];
+      for (const [d, ww] of cand) { x -= ww; if (x <= 0) { pick = d; break; } }
+      sol[r][c] = pick;
+      return true;
+    }
+    return false;
+  }
+  // ===== 生成：布局 + 逐段填充 → 在「段和」空间做局部搜索 =====
+  // 判据只有一个：只用「传播、不猜」就能推出全盘。它等价于「解唯一」，也正是参考站 42/42 题的特征。
+  //
+  // 关键设计：把搜索变量从「每格填什么数字」换成「每段的和值」。
+  //   · 传播结果只由「各段和值」决定，与搜索顺序无关，所以和值就是完整的状态；
+  //   · cost = 0 时传播本身给出全盘数字，天然满足「可满足 + 唯一」；
+  //   · 换一个和值只会让个别段矛盾，比改格子取值干净得多（改格子会同时动两条交叉段的提示数）。
+  // 目标函数 cost = Σ(域大小-1)：0 就是「纯逻辑可解」。为什么不用「未定格个数」：
+  // 同样 5 个未定格，域从 4+4 缩到 2+2 也是进步，平方和式的目标才有下降梯度。
+
+  // 段模型：横段 + 纵段，各带「提示数挂在哪个黑格上」
+  function buildModel(black, R, C) {
+    const runs = [];
+    for (let r = 1; r < R - 1; r++) {
+      let c = 1;
+      while (c < C - 1) {
+        if (black[r][c]) { c++; continue; }
+        const s = c;
+        const cells = [];
+        while (c < C - 1 && !black[r][c]) { cells.push([r, c]); c++; }
+        if (cells.length >= 2) runs.push({ cells: cells, len: cells.length, ar: r, ac: s - 1, vert: false });
+        else if (cells.length === 1) runs.push({ cells: cells, len: 1, ar: r, ac: s - 1, vert: false });
+      }
+    }
+    for (let c = 1; c < C - 1; c++) {
+      let r = 1;
+      while (r < R - 1) {
+        if (black[r][c]) { r++; continue; }
+        const s = r;
+        const cells = [];
+        while (r < R - 1 && !black[r][c]) { cells.push([r, c]); r++; }
+        if (cells.length >= 2) runs.push({ cells: cells, len: cells.length, ar: s - 1, ac: c, vert: true });
+        else if (cells.length === 1) runs.push({ cells: cells, len: 1, ar: s - 1, ac: c, vert: true });
+      }
+    }
+    return { runs: runs, R: R, C: C, black: black };
+  }
+
+  // 由完整解反推各段和值
+  function sumsFromSol(model, sol) {
+    const sums = new Int16Array(model.runs.length);
+    for (let i = 0; i < model.runs.length; i++) {
+      const cs = model.runs[i].cells;
+      let t = 0;
+      for (let k = 0; k < cs.length; k++) t += sol[cs[k][0]][cs[k][1]];
+      sums[i] = t;
+    }
+    return sums;
+  }
+
+  // 由和值构造题目 grid（只需要提示数，不需要解）
+  function gridFromSums(model, sums) {
+    const R = model.R, C = model.C, black = model.black;
+    const grid = [];
     for (let r = 0; r < R; r++) {
       const row = [];
-      for (let c = 0; c < C; c++) row.push(r === 0 || c === 0 || (r % (MAX_RUN + 1) === 0) || (c % (MAX_RUN + 1) === 0));
-      black.push(row);
+      for (let c = 0; c < C; c++) {
+        row.push(black[r][c] ? { b: true, right: null, down: null } : { b: false, sol: 0 });
+      }
+      grid.push(row);
     }
-    return black;
+    for (let i = 0; i < model.runs.length; i++) {
+      if (!sums[i]) continue;            // 0 = 未定，不加约束
+      const run = model.runs[i];
+      const cell = grid[run.ar][run.ac];
+      if (!cell || !cell.b) continue;
+      if (run.vert) cell.down = sums[i]; else cell.right = sums[i];
+    }
+    return grid;
+  }
+
+  // 评估：传播一次，返回 { cost, unres, dom }；不可满足或出现空段返回 null
+  // ---- 快速评估器：只改「各段和值」，复用同一份传播结构，不重建棋盘 ----
+  // 退火要做上万次评估，每次重建 grid + reconstruct 太贵；这里把 setup 建一次，
+  // 之后只把 sum 写回 setup.runs 再重传播，单次评估能快一个数量级。
+  // 注意：必须用一组「真实和值」建结构 —— engineSetup 会跳过没有和值的段，
+  // 若先用全 0 建，setup.runs 会是空表，之后的映射和传播全都失效。
+  function mkFastEval(model, R, C, baseSums) {
+    const n = model.runs.length;
+    const grid = gridFromSums(model, baseSums);
+    const setup = engineSetup(grid, R, C);
+    if (!setup) return null;
+    const keyOf = function (r, c, horiz) { return (r * C + c) * 2 + (horiz ? 1 : 0); };
+    const m2s = new Map();
+    for (let i = 0; i < n; i++) {
+      const cs = model.runs[i].cells;
+      m2s.set(keyOf(cs[0][0], cs[0][1], !model.runs[i].vert), i);
+    }
+    const s2m = new Int32Array(setup.runs.length);
+    for (let j = 0; j < setup.runs.length; j++) {
+      const run = setup.runs[j];
+      const k = keyOf(run.cells[0].r, run.cells[0].c, run.type === 'H');
+      const mi = m2s.get(k);
+      s2m[j] = (mi !== undefined && model.runs[mi].len === run.len) ? mi : -1;
+    }
+    const domTpl = setup.dom.slice();
+    const m2sRun = new Int32Array(n).fill(-1);   // model 段下标 -> setup 段下标
+    for (let j = 0; j < setup.runs.length; j++) {
+      const mi = s2m[j];
+      if (mi >= 0) m2sRun[mi] = j;
+    }
+    const fe = function (sums) {
+      for (let j = 0; j < setup.runs.length; j++) {
+        const mi = s2m[j];
+        const v = mi >= 0 ? sums[mi] : 0;
+        setup.runs[j].sum = v > 0 ? v : null;
+      }
+      setup.dom.set(domTpl);
+      if (!propagateDom(setup, setup.dom, null)) return -1;
+      let cost = 0;
+      const dom = setup.dom;
+      for (let i = 0; i < dom.length; i++) {
+        const d = dom[i];
+        if (!d) continue;
+        const k = popcnt(d);
+        if (k > 1) cost += k - 1;
+      }
+      return cost;
+    };
+    // —— 供 annealFill 做「局部闭包评估」用的内部结构 ——
+    // 原理：改一格只会变两条段的和。从模板域出发、只从这两条段做 seeded 传播，
+    //       触达格子的收窄结果与全量传播一致（AC-3 不动点唯一），闭包外代价不变，
+    //       于是局部代价差 ≈ 全局代价差，比每次全量重传播快约一个数量级。
+    //       漏项（约束松弛导致的域变宽）靠定期全量校准兜底；最终 cost=0 仍由全量评估确认。
+    fe.setup = setup;
+    fe.s2m = s2m;
+    fe.m2sRun = m2sRun;
+    fe.domTpl = domTpl;
+    fe.lbuf = new Int32Array(setup.dom.length);
+    fe.touched = [];
+    return fe;
+  }
+
+  // ---- 退火：在「完整填法」空间里做局部搜索，目标 = 传播后域总量（0 ⇒ 纯逻辑可解 ⇒ 唯一解）----
+  // 为什么一定要在「填法」空间而不是「和值」空间动：
+  //   只要每段数字不重复，任何一种完整填法都天然对应一组「有解」的提示数（和值就从填法里算），
+  //   所以整条搜索路径都保证盘面可满足；反之随手改和值极容易写出无解的题。
+  // 搜索到的 cost=0 就等价于「只用传播、不猜就能推完」，此时解必然唯一 ——
+  // 这也正是参考站 42 道真题的共同特征（它们全部 nodes=1）。
+  function annealFill(black, sol, model, mates, R, C, mode, deadline, maxSteps) {
+    const sums = sumsFromSol(model, sol);
+    // 注意：这里必须是「全量重传播」。
+    // 曾经试过只从「和值变了的这两条段」做增量 AC-3，结果是对的但没用 ——
+    // 改和值会让约束「放宽」，而 AC-3 只会把域越缩越窄、永远收不回来，
+    // 于是搜索被困在一个被旧和值过度收窄的状态里（实测 cost 从 26 卡在 20 下不去）。
+    // 增量传播只在「单调加约束」时成立，这里是换约束，必须从空域重推。
+    const fe = mkFastEval(model, R, C, sums);
+    if (!fe) return null;
+    const n = model.runs.length;
+    // 每格所属的两条段（横/纵），用于增量维护和值
+    const cell2m = new Int32Array(R * C * 2).fill(-1);
+    for (let i = 0; i < n; i++) {
+      const cs = model.runs[i].cells;
+      for (let k = 0; k < cs.length; k++) {
+        const q = cs[k][0] * C + cs[k][1];
+        if (cell2m[q * 2] < 0) cell2m[q * 2] = i; else cell2m[q * 2 + 1] = i;
+      }
+    }
+    const cells = [];
+    for (let r = 1; r < R - 1; r++) for (let c = 1; c < C - 1; c++) if (!black[r][c]) cells.push(r * C + c);
+
+    // ---- 局部闭包评估（大棋盘能做出来的关键）----
+    // 之前每步 SA 都全量重传播：30x30 约 850 条段，一次评估 1ms+，40 万步根本跑不完。
+    // 现在每步只从「和值变了的段」做 seeded 传播、只统计触达格子的代价差，
+    // 速度约快 20 倍；代价是松弛类变动（域变宽）探测不到，会有累积漂移 ——
+    // 靠每 SYNC 步做一次全量校准兜底，且 cost=0 的判定永远以全量评估为准。
+    const lbuf = fe.lbuf, domTpl = fe.domTpl, m2sRun = fe.m2sRun;
+    // 自适应：小棋盘闭包≈全图，局部评估纯开销，直接用全量评估；段数多的大棋盘才切局部。
+    const useLocal = n >= 350;
+    const cellCost = new Int32Array(R * C);      // 每格当前计入 cost 的 (域大小-1)
+    const cellStamp = new Int32Array(R * C);     // 闭包内格子去重
+    let stampCtr = 0;
+    const pendQ = [], pendV = [];                // 待提交的 cellCost 更新（接受时才写入）
+    function syncCellCost() {                    // 全量评估后按 setup.dom 重算每格代价
+      const dom = fe.setup.dom;
+      for (let i = 0; i < dom.length; i++) {
+        const d = dom[i];
+        cellCost[i] = d ? popcnt(d) - 1 : 0;
+      }
+    }
+    // 改动 a/b 两条 model 段（和值已写入 sums、setup.runs[].sum）后的局部评估。
+    // 返回 ok=无冲突；delta=闭包内代价差（近似）；冲突时 delta 无意义按大惩罚处理。
+    function localEval(a, b) {
+      stampCtr++;
+      lbuf.set(domTpl);
+      const seeds = [];
+      if (a >= 0) seeds.push(m2sRun[a]);
+      if (b >= 0) seeds.push(m2sRun[b]);
+      if (!seeds.length || seeds.some(function (j) { return j < 0; })) return { ok: true, delta: 0 };
+      fe.touched.length = 0;
+      if (!propagateDom(fe.setup, lbuf, seeds, fe.touched)) return { ok: false, delta: 64 };
+      pendQ.length = 0; pendV.length = 0;
+      let delta = 0;
+      const touched = fe.touched;
+      for (let t = 0; t < touched.length; t++) {
+        const run = fe.setup.runs[touched[t]];
+        const cs = run.cells;
+        for (let k = 0; k < cs.length; k++) {
+          const q = cs[k].r * C + cs[k].c;
+          if (cellStamp[q] === stampCtr) continue;
+          cellStamp[q] = stampCtr;
+          const nd = lbuf[q];
+          if (nd === domTpl[q]) continue;      // 未被收窄：变化未知，按 0 计（全量校准兜底）
+          const nk = popcnt(nd) - 1;
+          delta += nk - cellCost[q];
+          pendQ.push(q); pendV.push(nk);
+        }
+      }
+      return { ok: true, delta: delta };
+    }
+
+    let cost = fe(sums);
+    if (cost < 0) return null;
+    syncCellCost();
+    if (cost === 0) return { cost: 0, sol: sol, sums: sums };
+    const steps = maxSteps;
+    let bestCost = cost, bestSol = sol.map(function (row) { return row.slice(); });
+    let lastSync = 0;
+    const w = digitWeights(modeMean(mode)).w;
+    // 温度要随 cost 量级缩放：10x10 初始 cost≈40 时 T0=2.4 合适，
+    // 30x30 初始 cost≈360，按 2.4 跑到后期全是「只接受下降」的纯贪心，一卡死就再也出不来。
+    // 温度上限只在特大棋盘（30x30 级，段数 ≥800）才随 cost 量级放大：
+    // 20x20 及以下固定 2.4 是实测最优（放大反而把 120s 内能收敛的拖到超时），
+    // 30x30 初始 cost≈360，按 2.4 跑到后期是纯贪心、一卡死就出不来，需要更高温起步。
+    const T0 = n >= 800 ? Math.max(2.4, cost * 0.03) : 2.4, T1 = 0.02;
+    let sinceImprove = 0, curT = T0;
+    for (let step = 0; step < steps; step++) {
+      if ((step & 31) === 0 && Date.now() > deadline) break;
+      let T = T0 * Math.pow(T1 / T0, step / steps);
+      // 停滞复热：长时间没有实质改进就回到中温，跳出局部极小再继续降
+      if (sinceImprove > 30000) { T = curT = Math.max(T, curT * 0.5, T0 * 0.35); sinceImprove = 0; }
+      const q = cells[(Math.random() * cells.length) | 0];
+      const r = (q / C) | 0, c = q % C;
+      const ov = sol[r][c];
+      // 同段内不能重复：把所有交叉段已占的数字排除
+      const grps = mates[r][c];
+      let allowed = DOM_ALL & ~(1 << ov);
+      if (grps) {
+        for (let gi = 0; gi < grps.length; gi++) {
+          const gp = grps[gi];
+          for (let k = 0; k < gp.length; k++) {
+            const rr = gp[k][0], cc = gp[k][1];
+            if (rr === r && cc === c) continue;
+            const v = sol[rr][cc];
+            if (v) allowed &= ~(1 << v);
+          }
+        }
+      }
+      if (!allowed) continue;
+      // 在允许的数字里加权随机：权重来自难度档的目标数字均值。
+      // 退火只优化「传播是否推得动」，对数字大小 indifferent（和值 3 和 17 都只有 1 个组合），
+      // 所以必须在这里按难度把数字整体压小 —— 否则会出现「提示数一堆 20 多，看着简单」的问题。
+      let tot = 0;
+      for (let d = 1; d <= 9; d++) if (allowed & (1 << d)) tot += w[d];
+      if (tot <= 0) continue;
+      let pick = 0, acc = Math.random() * tot;
+      for (let d = 1; d <= 9; d++) {
+        if (!(allowed & (1 << d))) continue;
+        acc -= w[d];
+        if (acc <= 0) { pick = d; break; }
+        pick = d;                       // 兜底：取最后一个可用的
+      }
+      const dlt = pick - ov;
+      const a = cell2m[q * 2], b = cell2m[q * 2 + 1];
+      const ja = a >= 0 ? m2sRun[a] : -1, jb = b >= 0 ? m2sRun[b] : -1;
+      sol[r][c] = pick;
+      if (a >= 0) sums[a] += dlt;
+      if (b >= 0) sums[b] += dlt;
+      // 保持 setup.runs[].sum 与 sums 同步（seeded 传播要读各段的和值）
+      if (ja >= 0) fe.setup.runs[ja].sum = sums[a];
+      if (jb >= 0) fe.setup.runs[jb].sum = sums[b];
+      let nc;
+      if (useLocal && cost > 8) {
+        // 粗降阶段：局部评估快约 20 倍，负责把 cost 从几百压到个位数
+        const le = localEval(a, b);
+        nc = le.ok ? cost + le.delta : cost + 64;
+      } else {
+        // 收官阶段：cost≤8 后局部评估的漂移会拖慢最后几步（20x20 实测被拖到超时），
+        // 切回全量评估 —— 每步虽贵但代价精确，几步内就能走完 8→0。
+        const c = fe(sums);
+        nc = c < 0 ? cost + 64 : c;
+        if (useLocal) syncCellCost();
+      }
+      const worse = nc - cost;
+      if (worse <= 0 || Math.random() < Math.exp(-worse / T)) {
+        cost = nc;
+        sinceImprove = worse < 0 ? 0 : sinceImprove + 1;
+        for (let pi = 0; pi < pendQ.length; pi++) cellCost[pendQ[pi]] = pendV[pi];
+        if (cost < bestCost) { bestCost = cost; bestSol = sol.map(function (row) { return row.slice(); }); }
+        if (cost === 0) break;                 // 全量评估确认的 cost=0 即真收敛
+        // 粗降阶段定期全量校准：消掉局部评估的累积漂移
+        if (useLocal && cost > 8 && step - lastSync >= 128) {
+          lastSync = step;
+          const c = fe(sums);
+          if (c >= 0) {
+            syncCellCost();
+            cost = c;
+            if (c < bestCost) { bestCost = c; bestSol = sol.map(function (row) { return row.slice(); }); }
+          }
+        }
+      } else {
+        sol[r][c] = ov;
+        if (a >= 0) sums[a] -= dlt;
+        if (b >= 0) sums[b] -= dlt;
+        if (ja >= 0) fe.setup.runs[ja].sum = sums[a];
+        if (jb >= 0) fe.setup.runs[jb].sum = sums[b];
+      }
+    }
+    if (useLocal && cost === 0) {
+      // 步数耗尽时局部跟踪的 cost=0 未必经全量确认，这里补一次全量判定
+      const c = fe(sums);
+      if (c === 0) syncCellCost();
+      else cost = c < 0 ? 999 : c;
+    }
+    if (cost !== 0) return { cost: bestCost, sol: bestSol, sums: null };
+    // ---- 第二段：锁死 cost=0，只做「让数字更小」的换位 ----
+    // 退火本身对数字大小无所谓（和值 3 和 17 都只有 1 个组合），但如果不管，
+    // 抖出来的解会整体偏大，提示数一堆 18~24，玩家一眼看穿、显得极简单。
+    // 这一段每次只接受「cost 仍为 0 且总和变小」的改动，等于在最优解集合里往低位走。
+    let dsum = 0;
+    for (let i = 0; i < cells.length; i++) { const q = cells[i]; dsum += sol[(q / C) | 0][q % C]; }
+    // 压到「目标数字均值」就停：简单档压得狠（数字整体偏小、提示数偏低），困难档留得高，
+    // 难度梯度就靠这个 stopSum 拉开——否则一律压到最低，三档难度会变得一模一样。
+    const mm = modeMean(mode);
+    const stopSum = Math.round(cells.length * Math.max(1.8, mm > 4 ? mm - 0.05 : mm - 0.25));
+    const polSteps = Math.min(6000, cells.length * 55);
+    for (let step = 0; step < polSteps; step++) {
+      if (dsum <= stopSum) break;
+      if ((step & 63) === 0 && Date.now() > deadline) break;
+      const q = cells[(Math.random() * cells.length) | 0];
+      const r = (q / C) | 0, c = q % C;
+      const ov = sol[r][c];
+      const grps = mates[r][c];
+      let allowed = DOM_ALL & ~(1 << ov);
+      if (grps) {
+        for (let gi = 0; gi < grps.length; gi++) {
+          const gp = grps[gi];
+          for (let k = 0; k < gp.length; k++) {
+            const rr = gp[k][0], cc = gp[k][1];
+            if (rr === r && cc === c) continue;
+            const v = sol[rr][cc];
+            if (v) allowed &= ~(1 << v);
+          }
+        }
+      }
+      for (let d = ov - 1; d >= 1; d--) {      // 只往小了试，优先压得最多的
+        if (!(allowed & (1 << d))) continue;
+        const dlt = d - ov;
+        const a = cell2m[q * 2], b = cell2m[q * 2 + 1];
+        const ja = a >= 0 ? m2sRun[a] : -1, jb = b >= 0 ? m2sRun[b] : -1;
+        sol[r][c] = d;
+        if (a >= 0) sums[a] += dlt;
+        if (b >= 0) sums[b] += dlt;
+        if (ja >= 0) fe.setup.runs[ja].sum = sums[a];
+        let ok = false;
+        if (useLocal) {
+          // 局部预筛：压数字只会收窄（和变小），局部有代价差必然非 0，直接否掉；
+          // 局部无差才做全量确认（压数字必须保证 cost 严格为 0）。
+          const le = localEval(a, b);
+          ok = le.ok && le.delta <= 0 && fe(sums) === 0;
+          if (ok) syncCellCost();
+        } else {
+          ok = fe(sums) === 0;
+          if (ok) syncCellCost();
+        }
+        if (ok) { dsum += dlt; break; }
+        sol[r][c] = ov;
+        if (a >= 0) sums[a] -= dlt;
+        if (b >= 0) sums[b] -= dlt;
+        if (ja >= 0) fe.setup.runs[ja].sum = sums[a];
+        if (jb >= 0) fe.setup.runs[jb].sum = sums[b];
+      }
+    }
+    return { cost: 0, sol: sol, sums: sums, dsum: dsum };
+  }
+
+  function generate(size, opts) {
+    opts = opts || {};
+    // 盘面 = 可玩区 size x size，外面一圈黑边（与参考站一致：30x30 的图是 32x32 格）
+    const R = size + 2, C = (opts.cols || size) + 2;
+    const maxRun = 9;
+    const ratio = opts.ratio === undefined ? 0.36 : opts.ratio;
+    const shapeK = opts.shapeK === undefined ? 1.5 : opts.shapeK;
+    const mode = opts.mode === undefined ? 4.3 : opts.mode;
+    const budget = opts.maxMs || (R <= 12 ? 8000 : R <= 18 ? 30000 : R <= 24 ? 60000 : R <= 34 ? 150000 : 240000);
+    const deadline = opts.deadline || (Date.now() + budget);
+    const startMs = Date.now();
+    let layouts = 0, fallback = null;
+    while (Date.now() < deadline) {
+      const black = genLayout(R, C, ratio, maxRun, shapeK);
+      if (!black) continue;
+      const st0 = runStats(black, R, C);
+      // 硬门槛：不能有单格笼子，段要够多（段太少 = 长段太多 = 约束太松，必然多解）
+      if (st0.singles > 0 || st0.count < Math.max(8, Math.round((R - 2) * (C - 2) * 0.42))) continue;
+      const model = buildModel(black, R, C);
+      const mates = runMates(black, R, C);
+      layouts++;
+      // 同一布局试几种填法：退火会卡在局部极小，换一张初始填法往往就掉进成功盆地
+      for (let att = 0; att < 3 && Date.now() < deadline; att++) {
+        const sol = fillRuns(black, R, C, mode, mates);
+        if (!sol) continue;
+        ambiRepair(black, sol, R, C, mode, mates);
+        const res = annealFill(black, sol, model, mates, R, C, mode, deadline, Math.round((R - 2) * (C - 2) * 2500));
+        if (window.__KKDBG) console.log('  [gen] 布局#' + layouts + ' 填法#' + att + ' cost=' + (res ? res.cost : 'F') + ' ' + (Date.now() - startMs) + 'ms');
+        if (res && res.cost === 0) {
+          const puzzle = buildPuzzle(black, res.sol, R, C);
+          puzzle._stats = st0;
+          return finalize(puzzle);
+        }
+        // 记录「最接近成功」的那一版，用于兜底（它的提示数来自真实填法，保证有解）
+        if (res && res.cost > 0 && (!fallback || res.cost < fallback.cost)) {
+          fallback = { black: black.map(function (row) { return row.slice(); }), sol: res.sol, cost: res.cost };
+        }
+      }
+    }
+    // 兜底 1：同一截止时间内再跑一轮（布局/填充/退火都有随机性）
+    if (!opts.noRelax) {
+      const r2 = generate(size, {
+        ratio: ratio, shapeK: shapeK, mode: mode, cols: opts.cols,
+        deadline: Date.now() + Math.max(2000, budget >> 1), noRelax: true,
+      });
+      if (r2) return r2;
+    }
+    // 兜底 2：用「最接近纯逻辑可解」的那一版（提示数来自真实填法，所以一定有解、能玩）
+    if (fallback) {
+      const pz = buildPuzzle(fallback.black, fallback.sol, R, C);
+      pz._stats = runStats(fallback.black, R, C);
+      return finalize(pz);
+    }
+    // 兜底 3：先求一张合法盘，保证不抛异常
+    for (let i = 0; i < 200; i++) {
+      const lay = genLayout(R, C, Math.min(0.40, ratio + 0.03), maxRun, shapeK);
+      if (!lay) continue;
+      const mates2 = runMates(lay, R, C);
+      const s2 = fillRuns(lay, R, C, mode, mates2);
+      if (!s2) continue;
+      const pz = buildPuzzle(lay, s2, R, C);
+      pz._stats = runStats(lay, R, C);
+      return finalize(pz);
+    }
+    throw new Error('kakuro: 布局生成失败');
   }
 
   function finalize(puzzle) {
@@ -1088,12 +1916,10 @@
       }
       if (!puzzle) {
         const genOpts = {
-          p1: diff && diff.p1,
-          p2: diff && diff.p2,
-          k: diff && diff.k,
-          maxRun: diff && diff.maxRun,
-          mode: diff && diff.bias,
-          cols: diff && diff.cols,
+          ratio: diff && diff.ratio,
+          shapeK: diff && diff.shapeK,
+          mode: diff && diff.mode,
+          maxMs: diff && diff.maxMs,
         };
         const pk = (window.Period && Period.modeOf((diff && diff.name) || '')) ? Period.key(diff.name) : '';
         const gen = () => generate(size, genOpts);
@@ -1102,6 +1928,12 @@
     }
     if (window.PuzzleBank) PuzzleBank.register('kakuro', (diff && diff.name) || String(size), puzzle);
     const { R, C, grid } = puzzle;
+
+    // ===== 段的索引（设置里 ① / ② / ④ / ⑤ 都要靠它定位「笼子」与「提示数」）=====
+    const rebuilt = reconstruct(grid, R, C);
+    const runList = rebuilt.runs;        // [{type:'H'|'V', cells:[{r,c}], sum, len}]
+    const cellRun = rebuilt.cellInfo;    // cellRun[r][c] = {h, hp, v, vp}（-1 表示无）
+
     // 格子尺寸上限 38px（6×6 放宽到 46px），再大就按棋盘区宽度自动缩，保证整盘不超出可视宽度
     const cell = size <= 6 ? 46 : 38;
 
@@ -1111,6 +1943,24 @@
     let pencil = false;
     let lastDigit = 0;
     let done = false;
+
+    // ===== 设置（5 个辅助开关，全部默认开启，选择结果记在 localStorage）=====
+    const SET_KEY = 'kk-settings-v1';
+    const SETTINGS = {
+      markDup: true,    // ① 标记重复数字
+      markSum: true,    // ② 标记错误总和
+      hlLine: true,     // ③ 高亮整行整列
+      hlClue: true,     // ④ 标记当前提示数
+      markDone: true,   // ⑤ 标记提示数完成
+    };
+    try {
+      const saved = JSON.parse(localStorage.getItem(SET_KEY) || '{}');
+      Object.keys(SETTINGS).forEach((k) => { if (typeof saved[k] === 'boolean') SETTINGS[k] = saved[k]; });
+    } catch (e) { /* 隐私模式下读不到 localStorage，用默认值 */ }
+    function saveSettings() {
+      try { localStorage.setItem(SET_KEY, JSON.stringify(SETTINGS)); } catch (e) {}
+    }
+
     const values = [];
     const cands = [];
     for (let r = 0; r < R; r++) {
@@ -1165,6 +2015,16 @@
         cellEls[r].push(d);
       }
     }
+    // 段 → 它的提示数 DOM（横向段取左侧黑格的右上数，纵向段取上方黑格的左下数）
+    const clueAt = (r, c, cls) => {
+      if (r < 0 || c < 0 || !cellEls[r] || !cellEls[r][c]) return null;
+      return cellEls[r][c].querySelector('.' + cls);
+    };
+    for (const run of runList) {
+      const s = run.cells[0];
+      run.clueEl = run.type === 'H' ? clueAt(s.r, s.c - 1, 'kk-right') : clueAt(s.r - 1, s.c, 'kk-down');
+    }
+
     const scroller = document.createElement('div');
     scroller.className = 'kk-scroll';
     scroller.appendChild(gridEl);
@@ -1194,6 +2054,7 @@
       erase: '<svg viewBox="0 0 24 24" fill="none"><path d="M4 15l7-7 8 8-4 4H8l-4-4Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 10l5 5" stroke="currentColor" stroke-width="2"/></svg>',
       hint: '<svg viewBox="0 0 24 24" fill="none"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10c1 1 1 2 1 3h6c0-1 0-2 1-3a6 6 0 0 0-4-10Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
       check: '<svg viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+      gear: '<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="2"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
     };
     function mkTool(name, icon, extra) {
       const b = document.createElement('button');
@@ -1207,6 +2068,7 @@
     const eraseBtn = mkTool('擦除', 'erase');
     const hintBtn = mkTool('提示', 'hint', '(3)');
     const checkBtn = mkTool('检查', 'check');
+    const setBtn = mkTool('设置', 'gear');
     undoBtn.addEventListener('click', undo);
     eraseBtn.addEventListener('click', clearSel);
     hintBtn.addEventListener('click', doHint);
@@ -1228,6 +2090,57 @@
     tools.appendChild(modeHint);
 
     wrap.insertBefore(tools, scroller);
+
+    // ===== 设置面板（点「设置」展开，5 个辅助开关）=====
+    const SET_DEFS = [
+      ['markDup', '标记重复数字', '同一笼内出现相同数字时，这些数字标红'],
+      ['markSum', '标记错误总和', '笼内数字之和 ≠ 提示数时，提示数标红'],
+      ['hlLine', '高亮整行整列', '选中格子时高亮同行同列（与数独一致）'],
+      ['hlClue', '标记当前提示数', '选中格子时，所属横向/纵向的提示数变色'],
+      ['markDone', '标记提示数完成', '笼内数字之和等于提示数时，提示数变绿'],
+    ];
+    const setPanel = document.createElement('div');
+    setPanel.className = 'card kk-settings';
+    setPanel.style.display = 'none';
+    const setTitle = document.createElement('span');
+    setTitle.className = 'c-title';
+    setTitle.textContent = '设置';
+    setPanel.appendChild(setTitle);
+    const setGrid = document.createElement('div');
+    setGrid.className = 'kk-set-grid';
+    setPanel.appendChild(setGrid);
+
+    const setEls = {};
+    SET_DEFS.forEach(([key, name, desc]) => {
+      const b = document.createElement('button');
+      b.className = 'mode-toggle kk-set-item';
+      b.type = 'button';
+      b.innerHTML = '<span class="tg-dot"></span><span class="kk-set-txt">' +
+        '<b class="tg-label">' + name + '</b><i>' + desc + '</i></span>';
+      b.addEventListener('click', () => {
+        SETTINGS[key] = !SETTINGS[key];
+        syncSetBtns();
+        saveSettings();
+        refreshMarks();
+      });
+      setGrid.appendChild(b);
+      setEls[key] = b;
+    });
+    function syncSetBtns() {
+      Object.keys(setEls).forEach((k) => {
+        const on = !!SETTINGS[k];
+        setEls[k].classList.toggle('on', on);
+        setEls[k].classList.toggle('off', !on);
+        setEls[k].setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+    syncSetBtns();
+    setBtn.addEventListener('click', () => {
+      const open = setPanel.style.display === 'none';
+      setPanel.style.display = open ? 'flex' : 'none';
+      setBtn.classList.toggle('kk-on', open);
+    });
+    wrap.insertBefore(setPanel, scroller);
 
     // 状态提示行（提示 / 检查 的结果写这里，不靠颜色标错）
     const statusEl = document.createElement('div');
@@ -1276,8 +2189,13 @@
 .kk-cell{width:var(--kk);height:var(--kk);box-sizing:border-box;position:relative;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:calc(var(--kk) * 0.46);background:#fff;color:#1c2430;border-radius:0;}
 .kk-white{cursor:pointer;transition:background .12s,box-shadow .12s;}
 .kk-white:hover{background:#eef4ff;}
-.kk-white.selected{box-shadow:0 0 0 2px #3E8BFF inset;background:#e6f0ff;}
-.kk-white.filled{color:#1c2430;}
+.kk-white.selected{box-shadow:inset 0 0 0 2.5px #D97706;background:#FFE9A8;}
+/* ③ 同行同列高亮：与数独 .peer 同色 */
+.kk-white.kk-peer{background:#FFD966;}
+/* 填入的确认数字：与「标准数独」玩家数字同色（浅色盘 #1A73E8 / 加粗） */
+.kk-white.filled{color:#1A73E8;font-weight:600;}
+/* ① 同一笼内重复数字标红 */
+.kk-white.kk-dup{color:#DC2626;}
 .kk-white.done{background:#e8f7ee;color:#1a7f43;}
 /* 候选模式开：光标（选中格）显示红色虚线 */
 .kk-white.nm-on{outline:2px dashed #EF4444;outline-offset:-3px;background:#fff7f7;}
@@ -1290,6 +2208,10 @@
 .kk-black:not(.kk-wall)::before{content:'';position:absolute;left:50%;top:50%;width:calc(var(--kk) * 1.42);height:1px;background:rgba(255,255,255,.26);transform:translate(-50%,-50%) rotate(45deg);pointer-events:none;}
 .kk-right{position:absolute;right:2px;top:0;font-size:calc(var(--kk) * 0.40);font-weight:800;line-height:1.1;}
 .kk-down{position:absolute;left:2px;bottom:0;font-size:calc(var(--kk) * 0.40);font-weight:800;line-height:1.1;}
+/* 提示数配色：④ 当前（琥珀）→ ⑤ 完成（绿）→ ② 错误（红）；后写的规则优先级更高 */
+.kk-right.kk-clue-hl,.kk-down.kk-clue-hl{color:#FBBF24;}
+.kk-right.kk-clue-done,.kk-down.kk-clue-done{color:#34D399;}
+.kk-right.kk-clue-bad,.kk-down.kk-clue-bad{color:#F87171;}
 .kk-cand{position:absolute;inset:2px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);font-size:calc(var(--kk) * 0.22);font-weight:500;color:#7E8AA0;}
 .kk-cand span{display:flex;align-items:center;justify-content:center;}
 /* 操作栏（横排，常驻棋盘上方） */
@@ -1302,8 +2224,109 @@
 .kk-candtoggle{width:auto;min-width:170px;padding:9px 14px;font-size:13px;border-radius:10px;}
 .kk-status{min-height:18px;font-size:12.5px;color:var(--accent);text-align:center;}
 .kk-hint{font-size:12.5px;color:var(--text-3);max-width:520px;text-align:center;}
+/* ===== 设置面板（5 个辅助开关）===== */
+.kk-settings{padding:12px 14px;gap:10px;}
+.kk-set-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px;}
+.kk-set-item{width:100%;box-sizing:border-box;display:flex;align-items:flex-start;gap:9px;padding:9px 12px;font-size:12.5px;font-weight:600;border-radius:10px;text-align:left;}
+.kk-set-item .tg-dot{margin-top:4px;}
+.kk-set-txt{display:flex;flex-direction:column;gap:2px;min-width:0;}
+.kk-set-txt b{font-size:12.5px;font-weight:700;line-height:1.3;}
+.kk-set-txt i{font-style:normal;font-size:11px;font-weight:400;color:var(--text-3);line-height:1.35;}
+.kk-tools .action-btn.kk-on{border-color:var(--accent);color:var(--accent);}
 `;
       document.head.appendChild(st);
+    }
+
+    // ===== 设置里的 5 个辅助标记 =====
+    // 每次只重算「上一轮标过的元素」，避免 60×60 全盘刷 class 造成卡顿。
+    const markedDigits = [];   // ① 标红过的数字格
+    const markedClues = [];    // ②④⑤ 改过颜色的提示数
+    const markedPeers = [];    // ③ 行列高亮过的格子
+
+    function clearMarks() {
+      for (let i = 0; i < markedDigits.length; i++) markedDigits[i].classList.remove('kk-dup');
+      markedDigits.length = 0;
+      for (let i = 0; i < markedClues.length; i++)
+        markedClues[i].classList.remove('kk-clue-bad', 'kk-clue-done', 'kk-clue-hl');
+      markedClues.length = 0;
+      for (let i = 0; i < markedPeers.length; i++) markedPeers[i].classList.remove('kk-peer');
+      markedPeers.length = 0;
+    }
+
+    function refreshMarks() {
+      clearMarks();
+      const S = SETTINGS;
+
+      // ③ 高亮整行整列（和数独的 .peer 同色 #FFD966，且不包含选中格自己）
+      if (S.hlLine && selected) {
+        const sr = selected.r, sc = selected.c;
+        for (let c = 0; c < C; c++) {
+          if (c === sc || grid[sr][c].b) continue;
+          cellEls[sr][c].classList.add('kk-peer');
+          markedPeers.push(cellEls[sr][c]);
+        }
+        for (let r = 0; r < R; r++) {
+          if (r === sr || grid[r][sc].b) continue;
+          cellEls[r][sc].classList.add('kk-peer');
+          markedPeers.push(cellEls[r][sc]);
+        }
+      }
+
+      // ④ 选中格所属的两条提示数（横向左上的「\」数 + 纵向上方的「\」数）
+      if (S.hlClue && selected) {
+        const info = cellRun[selected.r][selected.c];
+        if (info) {
+          [info.h, info.v].forEach((ri) => {
+            if (ri < 0) return;
+            const el = runList[ri].clueEl;
+            if (el) { el.classList.add('kk-clue-hl'); markedClues.push(el); }
+          });
+        }
+      }
+
+      // ①②⑤ 逐笼检查
+      for (let i = 0; i < runList.length; i++) {
+        const run = runList[i];
+        let sum = 0, filled = 0;
+        const cnt = {};                       // 数字 → 出现次数（只统计已确认的数字）
+        for (let p = 0; p < run.cells.length; p++) {
+          const cc = run.cells[p];
+          const v = values[cc.r][cc.c];
+          if (!v) continue;
+          sum += v; filled++;
+          cnt[v] = (cnt[v] || 0) + 1;
+        }
+
+        // ① 同一笼内出现重复数字 → 这些数字标红
+        if (S.markDup && filled > 1) {
+          let dup = false;
+          for (const v in cnt) if (cnt[v] > 1) { dup = true; break; }
+          if (dup) {
+            for (let p = 0; p < run.cells.length; p++) {
+              const cc = run.cells[p];
+              const v = values[cc.r][cc.c];
+              if (v && cnt[v] > 1) {
+                cellEls[cc.r][cc.c].classList.add('kk-dup');
+                markedDigits.push(cellEls[cc.r][cc.c]);
+              }
+            }
+          }
+        }
+
+        // ②⑤ 提示数配色：红（错）> 绿（完成）> 琥珀（当前），优先级靠 CSS 顺序保证
+        if (run.sum == null || !run.clueEl) continue;
+        const full = filled === run.len;
+        const over = sum > run.sum;                          // 已经超了，必错
+        const bad = S.markSum && (over || (full && sum !== run.sum));
+        const ok = !bad && S.markDone && full && sum === run.sum;
+        if (bad) {
+          run.clueEl.classList.add('kk-clue-bad');
+          markedClues.push(run.clueEl);
+        } else if (ok) {
+          run.clueEl.classList.add('kk-clue-done');
+          markedClues.push(run.clueEl);
+        }
+      }
     }
 
     function select(r, c) {
@@ -1316,6 +2339,7 @@
       selected = { r, c };
       cellEls[r][c].classList.add('selected');
       syncCursor();      // 候选模式下光标显示红色虚线
+      refreshMarks();    // ③ 行列高亮 / ④ 当前提示数
     }
 
     function rightClick(r, c) {
@@ -1339,12 +2363,15 @@
 
     function setValue(r, c, d) {
       if (grid[r][c].b) return;
+      // ① 再按一次同一个数字 = 擦除（和数独的手感一致，不必再去点「擦除」）
+      if (d !== 0 && values[r][c] === d) d = 0;
       if (values[r][c] === d && !cands[r][c].size) return;
       pushHistory(r, c);
       values[r][c] = d;
       cands[r][c].clear();      // 落数或擦除都清空本格候选
       renderCell(r, c);
       setStatus('');
+      refreshMarks();
       checkWin();
     }
 
@@ -1383,6 +2410,7 @@
       cands[st.r][st.c] = new Set(st.cand);
       renderCell(st.r, st.c);
       select(st.r, st.c);
+      refreshMarks();
       setStatus('');
     }
 
@@ -1402,6 +2430,7 @@
       cands[r][c].clear();
       renderCell(r, c);
       setStatus('已填入本格答案');
+      refreshMarks();
       checkWin();
     }
 
@@ -1460,6 +2489,7 @@
     }
 
     setPencil(false);
+    refreshMarks();     // 开局先按设置刷一遍（此时所有数组已初始化）
     document.addEventListener('keydown', onKey);
 
     return {
@@ -1473,7 +2503,15 @@
   }
 
   // ===== 导出与注册 =====
-  global.Kakuro = { generate, solve, render, countSolutions, deductionSolve };
+  // _i 是给 tools/build-puzzle-bank.cjs 和离线诊断脚本用的内部句柄，页面逻辑不依赖它。
+  global.Kakuro = {
+    generate, solve, render, countSolutions, deductionSolve,
+    _i: {
+      genLayout, fillRuns, buildModel, runMates, mkFastEval, annealFill, reconstruct,
+      runStats, sumsFromSol, buildPuzzle, engineSetup, propagateDom, layoutEval,
+      propagateRun, COMBOS_C,
+    },
+  };
 
   global.PuzzleGames = global.PuzzleGames || {};
   global.PuzzleGames['kakuro'] = {
@@ -1481,34 +2519,29 @@
     title: '卡库罗 Kakuro',
     desc: '在白格填入 1-9，使每个连续白格段的和等于提示数且段内数字不重复。每个提示数都是至少两格相加。',
     difficulties: [
-      // 实测标定（20×20 样本）：p1 固定 3 ⇒ 短段恒为 2 格，保证「每个提示数都是两格以上相加」。
-      //   难度三档只动「长段」：p2-1 = 长段格数，k = 每隔几行长段行，bias = 提示数偏小/偏大。
-      //   简单 p2=4/k=2/low  → 段长 2~3 为主，提示均值 ~7，最大 ~26
-      //   中等 p2=6/k=2/low  → 出现 6 格长段，提示均值 ~8，最大 ~32
-      //   困难 p2=7/k=3/high → 长段更密、提示均值 ~17，最大 ~39（提示显著变大，2 格笼子占比最低）
-      { key: '6x6-easy', name: '6x6 简单', size: 6, p1: 3, p2: 4, k: 2, maxRun: 5, bias: 'low' },
-      { key: '6x6-normal', name: '6x6 中等', size: 6, p1: 3, p2: 6, k: 2, maxRun: 7, bias: 'low' },
-      { key: '6x6-hard', name: '6x6 困难', size: 6, p1: 3, p2: 7, k: 3, maxRun: 8, bias: 'high' },
-      { key: '10x10-easy', name: '10x10 简单', size: 10, p1: 3, p2: 4, k: 2, maxRun: 5, bias: 'low' },
-      { key: '10x10-normal', name: '10x10 中等', size: 10, p1: 3, p2: 6, k: 2, maxRun: 7, bias: 'low' },
-      { key: '10x10-hard', name: '10x10 困难', size: 10, p1: 3, p2: 7, k: 3, maxRun: 8, bias: 'high' },
-      { key: '16x16-easy', name: '16x16 简单', size: 16, p1: 3, p2: 4, k: 2, maxRun: 5, bias: 'low' },
-      { key: '16x16-normal', name: '16x16 中等', size: 16, p1: 3, p2: 6, k: 2, maxRun: 7, bias: 'low' },
-      { key: '16x16-hard', name: '16x16 困难', size: 16, p1: 3, p2: 7, k: 3, maxRun: 8, bias: 'high' },
-      { key: '20x20-easy', name: '20x20 简单', size: 20, p1: 3, p2: 4, k: 2, maxRun: 5, bias: 'low' },
-      { key: '20x20-normal', name: '20x20 中等', size: 20, p1: 3, p2: 6, k: 2, maxRun: 7, bias: 'low' },
-      { key: '20x20-hard', name: '20x20 困难', size: 20, p1: 3, p2: 7, k: 3, maxRun: 8, bias: 'high' },
-      { key: '30x30-easy', name: '30x30 简单', size: 30, p1: 3, p2: 4, k: 2, maxRun: 5, bias: 'low' },
-      { key: '30x30-normal', name: '30x30 中等', size: 30, p1: 3, p2: 6, k: 2, maxRun: 7, bias: 'low' },
-      { key: '30x30-hard', name: '30x30 困难', size: 30, p1: 3, p2: 7, k: 3, maxRun: 8, bias: 'high' },
-      // 每日 / 每周 / 每月：对齐参考站 cn.puzzle-kakuro.com 的做法 ——
-      //   那三档的结构完全一样（2-3 格笼子约 81~84%、提示均值 ~12、最长段 8~9 格），
-      //   只靠「棋盘变大」拉难度（40×40 → 50×50 → 60×60）。
-      //   参考站那种尺寸我们实测生成一组要几分钟（唯一解收敛），浏览器里实时出不来，
-      //   所以按同款结构（提示均值 ~18、最长段 7 格）做成 20 → 24 → 30 的尺寸阶梯。
-      { key: 'daily', name: '每日谜题', size: 20, p1: 3, p2: 7, k: 3, maxRun: 8, bias: 'high' },
-      { key: 'weekly', name: '每周谜题', size: 24, p1: 3, p2: 7, k: 3, maxRun: 8, bias: 'high' },
-      { key: 'monthly', name: '每月谜题', size: 30, p1: 3, p2: 7, k: 3, maxRun: 8, bias: 'high' },
+      // 难度只用两个杠杆：① 数字整体大小（mode = 目标数字均值）② 内部黑格密度（ratio，越大白格越少、段越短）
+      // 实测参考站：简单解的数字均值 2.9 / 提示均值 7.7，中等 4.4 / 12.0，困难 4.5 / 12.9-14.3。
+      { key: '6x6-easy', name: '6x6 简单', size: 6, ratio: 0.34, shapeK: 2.2, mode: 3.0 },
+      { key: '6x6-normal', name: '6x6 中等', size: 6, ratio: 0.31, shapeK: 1.8, mode: 4.2 },
+      { key: '6x6-hard', name: '6x6 困难', size: 6, ratio: 0.28, shapeK: 1.2, mode: 4.6 },
+      { key: '10x10-easy', name: '10x10 简单', size: 10, ratio: 0.37, shapeK: 2.2, mode: 3.0 },
+      { key: '10x10-normal', name: '10x10 中等', size: 10, ratio: 0.35, shapeK: 1.8, mode: 4.2 },
+      { key: '10x10-hard', name: '10x10 困难', size: 10, ratio: 0.32, shapeK: 1.2, mode: 4.6 },
+      { key: '16x16-easy', name: '16x16 简单', size: 16, ratio: 0.37, shapeK: 2.2, mode: 3.0 },
+      { key: '16x16-normal', name: '16x16 中等', size: 16, ratio: 0.35, shapeK: 1.8, mode: 4.2 },
+      { key: '16x16-hard', name: '16x16 困难', size: 16, ratio: 0.32, shapeK: 1.2, mode: 4.6 },
+      { key: '20x20-easy', name: '20x20 简单', size: 20, ratio: 0.37, shapeK: 2.2, mode: 3.0 },
+      { key: '20x20-normal', name: '20x20 中等', size: 20, ratio: 0.35, shapeK: 1.8, mode: 4.2 },
+      { key: '20x20-hard', name: '20x20 困难', size: 20, ratio: 0.32, shapeK: 1.2, mode: 4.6 },
+      { key: '30x30-easy', name: '30x30 简单', size: 30, ratio: 0.37, shapeK: 2.2, mode: 3.0 },
+      { key: '30x30-normal', name: '30x30 中等', size: 30, ratio: 0.35, shapeK: 1.8, mode: 4.2 },
+      { key: '30x30-hard', name: '30x30 困难', size: 30, ratio: 0.32, shapeK: 1.2, mode: 4.6 },
+      // 每日/每周/每月：难度一律取困难档，尺寸阶梯 20/22/24。
+      // 参考站实测是 42x42/52x52/62x62，但当前退火生成器在 24x24 以上收敛率骤降
+      // （30x30 跑 5 分钟也只能压到 cost≈190，多解），42+ 需要换构造式生成器才能解锁。
+      { key: 'daily', name: '每日谜题', size: 20, ratio: 0.32, shapeK: 1.2, mode: 4.6 },
+      { key: 'weekly', name: '每周谜题', size: 22, ratio: 0.32, shapeK: 1.2, mode: 4.6 },
+      { key: 'monthly', name: '每月谜题', size: 24, ratio: 0.32, shapeK: 1.2, mode: 4.6 },
     ],
     buildGame: (diff, board, hooks, opts) => Kakuro.render(board, diff, hooks, opts),
   };
