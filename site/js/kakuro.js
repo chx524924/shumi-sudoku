@@ -1170,23 +1170,90 @@
     scroller.appendChild(gridEl);
     wrap.appendChild(scroller);
 
-    // 数字键盘已取消：直接键盘输入 1-9，只保留「清除」和「铅笔候选」两个小按钮
-    const pad = document.createElement('div');
-    pad.className = 'kk-pad';
-    const clr = document.createElement('button');
-    clr.className = 'kk-padbtn kk-clear'; clr.textContent = '⌫ 清除';
-    clr.addEventListener('click', () => clearSel());
-    pad.appendChild(clr);
-    const pen = document.createElement('button');
-    pen.className = 'kk-padbtn kk-pen'; pen.textContent = '✎ 候选';
-    pen.addEventListener('click', () => { pencil = !pencil; pen.classList.toggle('on', pencil); });
-    pad.appendChild(pen);
-    wrap.appendChild(pad);
+    // ===== 撤销栈（操作栏「撤销」用）=====
+    const history = [];
+    function pushHistory(r, c) {
+      history.push({ r, c, v: values[r][c], cand: Array.from(cands[r][c]) });
+      if (history.length > 300) history.shift();
+    }
 
-    const hint = document.createElement('div');
-    hint.className = 'kk-hint';
-    hint.textContent = '点选白格后按键盘 1-9 填入；Backspace 清除；右键标记候选；P 切换铅笔模式。';
-    wrap.appendChild(hint);
+    // ===== 操作栏（对齐数独的「操作」卡，横排常驻在棋盘上方）=====
+    // 大棋盘（30×30）高达 937px，操作栏放在棋盘下方会被挤出可视区，所以放在棋盘正上方。
+    const tools = document.createElement('div');
+    tools.className = 'card kk-tools';
+    const toolsTitle = document.createElement('span');
+    toolsTitle.className = 'c-title';
+    toolsTitle.textContent = '操作';
+    tools.appendChild(toolsTitle);
+    const toolsGrid = document.createElement('div');
+    toolsGrid.className = 'kk-actions';
+    tools.appendChild(toolsGrid);
+
+    const ICON = {
+      undo: '<svg viewBox="0 0 24 24" fill="none"><path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+      erase: '<svg viewBox="0 0 24 24" fill="none"><path d="M4 15l7-7 8 8-4 4H8l-4-4Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 10l5 5" stroke="currentColor" stroke-width="2"/></svg>',
+      hint: '<svg viewBox="0 0 24 24" fill="none"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10c1 1 1 2 1 3h6c0-1 0-2 1-3a6 6 0 0 0-4-10Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+      check: '<svg viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    };
+    function mkTool(name, icon, extra) {
+      const b = document.createElement('button');
+      b.className = 'action-btn';
+      b.innerHTML = ICON[icon] + '<span>' + name + '</span>' +
+        (extra ? '<small class="kk-left">' + extra + '</small>' : '');
+      toolsGrid.appendChild(b);
+      return b;
+    }
+    const undoBtn = mkTool('撤销', 'undo');
+    const eraseBtn = mkTool('擦除', 'erase');
+    const hintBtn = mkTool('提示', 'hint', '(3)');
+    const checkBtn = mkTool('检查', 'check');
+    undoBtn.addEventListener('click', undo);
+    eraseBtn.addEventListener('click', clearSel);
+    hintBtn.addEventListener('click', doHint);
+    checkBtn.addEventListener('click', doCheck);
+
+    // 输入模式：候选开关（与数独同款 mode-toggle，空格快捷键）
+    const barSep = document.createElement('span');
+    barSep.className = 'kk-bar-sep';
+    tools.appendChild(barSep);
+    const candToggle = document.createElement('button');
+    candToggle.className = 'mode-toggle off kk-candtoggle';
+    candToggle.setAttribute('aria-pressed', 'false');
+    candToggle.innerHTML = '<span class="tg-dot"></span><span class="tg-label">候选模式：关</span>';
+    candToggle.addEventListener('click', () => setPencil(!pencil));
+    tools.appendChild(candToggle);
+    const modeHint = document.createElement('span');
+    modeHint.className = 'mode-hint';
+    modeHint.innerHTML = '按 <kbd>空格</kbd> 切换';
+    tools.appendChild(modeHint);
+
+    wrap.insertBefore(tools, scroller);
+
+    // 状态提示行（提示 / 检查 的结果写这里，不靠颜色标错）
+    const statusEl = document.createElement('div');
+    statusEl.className = 'kk-status';
+    wrap.insertBefore(statusEl, scroller);
+    function setStatus(t) { statusEl.textContent = t || ''; }
+
+    const hintLine = document.createElement('div');
+    hintLine.className = 'kk-hint';
+    hintLine.textContent = '点选白格后按键盘 1-9 填入；空格切换候选模式；右键标记候选；Backspace 擦除。';
+    wrap.appendChild(hintLine);
+
+    function setPencil(on) {
+      pencil = !!on;
+      candToggle.classList.toggle('on', pencil);
+      candToggle.classList.toggle('off', !pencil);
+      candToggle.setAttribute('aria-pressed', pencil ? 'true' : 'false');
+      const lab = candToggle.querySelector('.tg-label');
+      if (lab) lab.textContent = pencil ? '候选模式：开' : '候选模式：关';
+      syncCursor();
+    }
+    // 光标（选中格）在候选模式下显示红色虚线
+    function syncCursor() {
+      if (!selected) return;
+      cellEls[selected.r][selected.c].classList.toggle('nm-on', pencil && !grid[selected.r][selected.c].b);
+    }
 
     boardEl.innerHTML = '';
     boardEl.appendChild(wrap);
@@ -1211,8 +1278,10 @@
 .kk-white:hover{background:#eef4ff;}
 .kk-white.selected{box-shadow:0 0 0 2px #3E8BFF inset;background:#e6f0ff;}
 .kk-white.filled{color:#1c2430;}
-.kk-white.wrong{color:#d92d20;box-shadow:0 0 0 2px #d92d20 inset;}
 .kk-white.done{background:#e8f7ee;color:#1a7f43;}
+/* 候选模式开：光标（选中格）显示红色虚线 */
+.kk-white.nm-on{outline:2px dashed #EF4444;outline-offset:-3px;background:#fff7f7;}
+.kk-white.nm-on.selected{background:#ffefef;box-shadow:none;}
 /* 提示格：黑底白字（对齐参考站） */
 .kk-black{background:#20293a;color:#eef3fa;}
 /* 无提示数的纯墙：更深，不画斜线 */
@@ -1223,21 +1292,30 @@
 .kk-down{position:absolute;left:2px;bottom:0;font-size:calc(var(--kk) * 0.40);font-weight:800;line-height:1.1;}
 .kk-cand{position:absolute;inset:2px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);font-size:calc(var(--kk) * 0.22);font-weight:500;color:#7E8AA0;}
 .kk-cand span{display:flex;align-items:center;justify-content:center;}
-.kk-pad{display:flex;gap:10px;}
-.kk-padbtn{height:34px;padding:0 16px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;}
-.kk-padbtn:hover{border-color:var(--accent);}
-.kk-padbtn.on{background:var(--accent);color:#06101f;}
-.kk-padbtn.kk-clear{color:#FF6B6B;}
-.kk-hint{font-size:13px;color:var(--text-2);max-width:520px;text-align:center;}
+/* 操作栏（横排，常驻棋盘上方） */
+.kakuro .card{max-width:100%;}
+.kk-tools{flex-direction:row;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 10px;padding:10px 12px;}
+.kk-tools .c-title{font-size:11.5px;letter-spacing:1px;margin-right:2px;}
+.kk-actions{display:flex;gap:8px;flex-wrap:wrap;}
+.kk-tools .action-btn{height:38px;padding:0 12px 0 9px;border-radius:9px;width:auto;min-width:92px;}
+.kk-bar-sep{width:1px;height:24px;background:var(--line-2);margin:0 2px;}
+.kk-candtoggle{width:auto;min-width:170px;padding:9px 14px;font-size:13px;border-radius:10px;}
+.kk-status{min-height:18px;font-size:12.5px;color:var(--accent);text-align:center;}
+.kk-hint{font-size:12.5px;color:var(--text-3);max-width:520px;text-align:center;}
 `;
       document.head.appendChild(st);
     }
 
     function select(r, c) {
       if (done || grid[r][c].b) return;
-      if (selected) cellEls[selected.r][selected.c].classList.remove('selected');
+      if (selected) {
+        const old = cellEls[selected.r][selected.c];
+        old.classList.remove('selected');
+        old.classList.remove('nm-on');
+      }
       selected = { r, c };
       cellEls[r][c].classList.add('selected');
+      syncCursor();      // 候选模式下光标显示红色虚线
     }
 
     function rightClick(r, c) {
@@ -1248,16 +1326,10 @@
 
     function toggleCand(r, c, d) {
       if (values[r][c] !== 0) return;
+      pushHistory(r, c);
       if (cands[r][c].has(d)) cands[r][c].delete(d);
       else cands[r][c].add(d);
       renderCell(r, c);
-    }
-
-    function padInput(d) {
-      if (done || !selected) return;
-      lastDigit = d;
-      if (pencil) toggleCand(selected.r, selected.c, d);
-      else setValue(selected.r, selected.c, d);
     }
 
     function clearSel() {
@@ -1267,22 +1339,12 @@
 
     function setValue(r, c, d) {
       if (grid[r][c].b) return;
-      const old = values[r][c];
+      if (values[r][c] === d && !cands[r][c].size) return;
+      pushHistory(r, c);
       values[r][c] = d;
-      if (d !== 0) cands[r][c].clear();
+      cands[r][c].clear();      // 落数或擦除都清空本格候选
       renderCell(r, c);
-      // 同段其他格子的「重复/和不对」状态会随本格变化，一并刷新
-      const touched = [];
-      const hInfo = runCells(r, c, 'H'), vInfo = runCells(r, c, 'V');
-      for (let i = 0; i < hInfo.cells.length; i++) touched.push(hInfo.cells[i]);
-      for (let i = 0; i < vInfo.cells.length; i++) touched.push(vInfo.cells[i]);
-      for (let i = 0; i < touched.length; i++) {
-        const t = touched[i];
-        if (t[0] === r && t[1] === c) continue;
-        renderCell(t[0], t[1]);
-      }
-      // 与唯一解逐格比对：填错立刻记一次失误
-      if (d !== 0 && d !== old && d !== grid[r][c].sol) hooks.markMistake();
+      setStatus('');
       checkWin();
     }
 
@@ -1290,7 +1352,7 @@
       const el = cellEls[r][c];
       if (grid[r][c].b) return;
       const d = values[r][c];
-      el.classList.toggle('wrong', d !== 0 && cellWrong(r, c));
+      // 填错不标红：正确与错误的数字外观完全一致（只有填满/通关时才体现）
       el.classList.toggle('filled', d !== 0);
       if (d !== 0) {
         el.textContent = d;
@@ -1313,45 +1375,47 @@
       }
     }
 
-    // ===== 判定：与唯一解逐格比对 =====
-    // 生成阶段已用求解器卡死「解数恰为 1」，所以每格都有唯一正确答案，直接比对即可。
-    // （runState 只用于给玩家做「重复/和不对」的辅助高亮。）
-    function runCells(r, c, dir) {
-      const cells = [];
-      let clue = null;
-      if (dir === 'H') {
-        let s = c;
-        while (s > 0 && !grid[r][s - 1].b) s--;
-        for (let k = s; k < C && !grid[r][k].b; k++) cells.push([r, k]);
-        if (s > 0 && grid[r][s - 1]) clue = grid[r][s - 1].right;
-      } else {
-        let t = r;
-        while (t > 0 && !grid[t - 1][c].b) t--;
-        for (let k = t; k < R && !grid[k][c].b; k++) cells.push([k, c]);
-        if (t > 0 && grid[t - 1]) clue = grid[t - 1][c].down;
-      }
-      return { cells: cells, clue: clue };
+    // ===== 撤销 / 提示 / 检查（操作栏）=====
+    function undo() {
+      if (done || !history.length) { setStatus('没有可撤销的操作'); return; }
+      const st = history.pop();
+      values[st.r][st.c] = st.v;
+      cands[st.r][st.c] = new Set(st.cand);
+      renderCell(st.r, st.c);
+      select(st.r, st.c);
+      setStatus('');
     }
 
-    function runState(r, c, dir) {
-      const info = runCells(r, c, dir);
-      let sum = 0, seen = 0, dup = false, full = true;
-      for (let i = 0; i < info.cells.length; i++) {
-        const cc = info.cells[i];
-        const v = values[cc[0]][cc[1]];
-        if (!v) { full = false; continue; }
-        if (seen & (1 << v)) dup = true;
-        seen |= 1 << v;
-        sum += v;
-      }
-      const over = full && info.clue != null && sum !== info.clue;
-      return { dup: dup, over: over, bad: dup || over, full: full, sum: sum, clue: info.clue };
+    let hintLeft = 3;
+    function doHint() {
+      if (done) return;
+      if (!selected) { setStatus('先点选一个白格，再点「提示」'); return; }
+      const r = selected.r, c = selected.c;
+      if (values[r][c] === grid[r][c].sol) { setStatus('这一格已经填对了'); return; }
+      if (hintLeft <= 0) { setStatus('提示已用完'); return; }
+      hintLeft--;
+      const tag = hintBtn.querySelector('.kk-left');
+      if (tag) tag.textContent = '(' + hintLeft + ')';
+      if (hintLeft === 0) hintBtn.disabled = true;
+      pushHistory(r, c);
+      values[r][c] = grid[r][c].sol;
+      cands[r][c].clear();
+      renderCell(r, c);
+      setStatus('已填入本格答案');
+      checkWin();
     }
 
-    function cellWrong(r, c) {
-      const v = values[r][c];
-      if (!v) return false;
-      return v !== grid[r][c].sol;
+    function doCheck() {
+      let filled = 0, wrong = 0;
+      for (let r = 1; r < R; r++)
+        for (let c = 1; c < C; c++) {
+          if (grid[r][c].b || !values[r][c]) continue;
+          filled++;
+          if (values[r][c] !== grid[r][c].sol) wrong++;
+        }
+      if (!filled) setStatus('还没有填入数字');
+      else if (!wrong) setStatus('已填 ' + filled + ' 格，全部正确');
+      else setStatus('已填 ' + filled + ' 格，其中 ' + wrong + ' 格需要再看看');
     }
 
     function checkWin() {
@@ -1369,18 +1433,33 @@
 
     function onKey(e) {
       if (done) return;
+      const tag = e.target && e.target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      // 空格：切换候选模式（与数独一致），不需要先选中格子
+      if (e.code === 'Space' || e.key === ' ' || e.key === 'Spacebar') {
+        setPencil(!pencil); e.preventDefault(); return;
+      }
+      if (e.key === 'p' || e.key === 'P') { setPencil(!pencil); e.preventDefault(); return; }
       if (!selected) return;
       if (e.key >= '1' && e.key <= '9') {
         lastDigit = +e.key;
         if (pencil) toggleCand(selected.r, selected.c, lastDigit);
         else setValue(selected.r, selected.c, lastDigit);
+        e.preventDefault();
       } else if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') {
-        clearSel();
-      } else if (e.key === 'p' || e.key === 'P') {
-        pencil = !pencil; pen.classList.toggle('on', pencil);
+        clearSel(); e.preventDefault();
+      } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        let { r, c } = selected;
+        if (e.key === 'ArrowUp') r--;
+        if (e.key === 'ArrowDown') r++;
+        if (e.key === 'ArrowLeft') c--;
+        if (e.key === 'ArrowRight') c++;
+        if (r >= 0 && c >= 0 && r < R && c < C) select(r, c);
+        e.preventDefault();
       }
     }
 
+    setPencil(false);
     document.addEventListener('keydown', onKey);
 
     return {
@@ -1422,9 +1501,14 @@
       { key: '30x30-easy', name: '30x30 简单', size: 30, p1: 3, p2: 4, k: 2, maxRun: 5, bias: 'low' },
       { key: '30x30-normal', name: '30x30 中等', size: 30, p1: 3, p2: 6, k: 2, maxRun: 7, bias: 'low' },
       { key: '30x30-hard', name: '30x30 困难', size: 30, p1: 3, p2: 7, k: 3, maxRun: 8, bias: 'high' },
-      { key: 'daily', name: '每日谜题', size: 10, p1: 3, p2: 6, k: 2, maxRun: 7, bias: 'low' },
-      { key: 'weekly', name: '每周谜题', size: 16, p1: 3, p2: 6, k: 2, maxRun: 7, bias: 'low' },
-      { key: 'monthly', name: '每月谜题', size: 20, p1: 3, p2: 7, k: 3, maxRun: 8, bias: 'high' },
+      // 每日 / 每周 / 每月：对齐参考站 cn.puzzle-kakuro.com 的做法 ——
+      //   那三档的结构完全一样（2-3 格笼子约 81~84%、提示均值 ~12、最长段 8~9 格），
+      //   只靠「棋盘变大」拉难度（40×40 → 50×50 → 60×60）。
+      //   参考站那种尺寸我们实测生成一组要几分钟（唯一解收敛），浏览器里实时出不来，
+      //   所以按同款结构（提示均值 ~18、最长段 7 格）做成 20 → 24 → 30 的尺寸阶梯。
+      { key: 'daily', name: '每日谜题', size: 20, p1: 3, p2: 7, k: 3, maxRun: 8, bias: 'high' },
+      { key: 'weekly', name: '每周谜题', size: 24, p1: 3, p2: 7, k: 3, maxRun: 8, bias: 'high' },
+      { key: 'monthly', name: '每月谜题', size: 30, p1: 3, p2: 7, k: 3, maxRun: 8, bias: 'high' },
     ],
     buildGame: (diff, board, hooks, opts) => Kakuro.render(board, diff, hooks, opts),
   };

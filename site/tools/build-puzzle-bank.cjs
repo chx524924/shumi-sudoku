@@ -214,9 +214,11 @@ const CONFIGS = {
       { level: '30x30 困难', gen: { size: 30, p1: 3, p2: 7, k: 3, maxRun: 8, mode: 'high' }, n: 6 },
     ],
     periodic: {
-      daily:   { gen: { size: 10, p1: 3, p2: 6, k: 2, maxRun: 7, mode: 'low' }, replay: 30 },
-      weekly:  { gen: { size: 16, p1: 3, p2: 6, k: 2, maxRun: 7, mode: 'low' }, replay: 15 },
-      monthly: { gen: { size: 20, p1: 3, p2: 7, k: 3, maxRun: 8, mode: 'high' }, replay: 6 },
+      // 对齐参考站 cn.puzzle-kakuro.com：每日/每周/每月结构相同，靠棋盘变大拉难度
+      // （参考站 40×40 / 50×50 / 60×60，实时生成成本太高，这里做 20 / 24 / 30 的尺寸阶梯）
+      daily:   { gen: { size: 20, p1: 3, p2: 7, k: 3, maxRun: 8, mode: 'high' }, replay: 30 },
+      weekly:  { gen: { size: 24, p1: 3, p2: 7, k: 3, maxRun: 8, mode: 'high' }, replay: 15 },
+      monthly: { gen: { size: 30, p1: 3, p2: 7, k: 3, maxRun: 8, mode: 'high' }, replay: 6 },
     },
     practiceN: DRY ? 2 : 10,
     // 硬要求：无单格笼子 + 解必须唯一（与 js/kakuro.js 的生成口径一致）
