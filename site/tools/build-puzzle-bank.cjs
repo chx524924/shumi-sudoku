@@ -195,35 +195,36 @@ const CONFIGS = {
   },
   kakuro: {
     practice: [
-      // band = 笼子格数（3 简单 / 4 中等 / 5 困难）；bias = 提示数大小倾向（low 小 / high 大）
-      { level: '6x6 简单',  gen: { size: 6,  band: 3, maxRun: 3, bias: 'low' } },
-      { level: '6x6 中等',  gen: { size: 6,  band: 4, maxRun: 4, bias: 'flat' } },
-      { level: '6x6 困难',  gen: { size: 6,  band: 5, maxRun: 5, bias: 'high' } },
-      { level: '10x10 简单', gen: { size: 10, band: 3, maxRun: 3, bias: 'low' } },
-      { level: '10x10 中等', gen: { size: 10, band: 4, maxRun: 4, bias: 'flat' } },
-      { level: '10x10 困难', gen: { size: 10, band: 5, maxRun: 6, bias: 'high' } },
-      { level: '16x16 简单', gen: { size: 16, band: 3, maxRun: 3, bias: 'low' } },
-      { level: '16x16 中等', gen: { size: 16, band: 4, maxRun: 4, bias: 'flat' } },
-      { level: '16x16 困难', gen: { size: 16, band: 5, maxRun: 6, bias: 'high' } },
-      { level: '20x20 简单', gen: { size: 20, band: 3, maxRun: 3, bias: 'low' } },
-      { level: '20x20 中等', gen: { size: 20, band: 4, maxRun: 4, bias: 'flat' } },
-      { level: '20x20 困难', gen: { size: 20, band: 5, maxRun: 6, bias: 'high' } },
-      { level: '30x30 简单', gen: { size: 30, band: 3, maxRun: 3, bias: 'low' } },
-      { level: '30x30 中等', gen: { size: 30, band: 4, maxRun: 4, bias: 'flat' } },
-      { level: '30x30 困难', gen: { size: 30, band: 5, maxRun: 6, bias: 'high' } },
+      // 与 js/kakuro.js 的 difficulties 一一对应：p1 固定 3（短段恒为 2 格，无单格笼子）；
+      // 难度靠 p2（长段格数）、k（长段行密度）、bias（提示数大小）区分。
+      { level: '6x6 简单',  gen: { size: 6,  p1: 3, p2: 4, k: 2, maxRun: 5, mode: 'low' } },
+      { level: '6x6 中等',  gen: { size: 6,  p1: 3, p2: 6, k: 2, maxRun: 7, mode: 'low' } },
+      { level: '6x6 困难',  gen: { size: 6,  p1: 3, p2: 7, k: 3, maxRun: 8, mode: 'high' } },
+      { level: '10x10 简单', gen: { size: 10, p1: 3, p2: 4, k: 2, maxRun: 5, mode: 'low' } },
+      { level: '10x10 中等', gen: { size: 10, p1: 3, p2: 6, k: 2, maxRun: 7, mode: 'low' } },
+      { level: '10x10 困难', gen: { size: 10, p1: 3, p2: 7, k: 3, maxRun: 8, mode: 'high' } },
+      { level: '16x16 简单', gen: { size: 16, p1: 3, p2: 4, k: 2, maxRun: 5, mode: 'low' } },
+      { level: '16x16 中等', gen: { size: 16, p1: 3, p2: 6, k: 2, maxRun: 7, mode: 'low' } },
+      { level: '16x16 困难', gen: { size: 16, p1: 3, p2: 7, k: 3, maxRun: 8, mode: 'high' } },
+      { level: '20x20 简单', gen: { size: 20, p1: 3, p2: 4, k: 2, maxRun: 5, mode: 'low' } },
+      { level: '20x20 中等', gen: { size: 20, p1: 3, p2: 6, k: 2, maxRun: 7, mode: 'low' } },
+      { level: '20x20 困难', gen: { size: 20, p1: 3, p2: 7, k: 3, maxRun: 8, mode: 'high' } },
+      { level: '30x30 简单', gen: { size: 30, p1: 3, p2: 4, k: 2, maxRun: 5, mode: 'low' },  n: 6 },
+      { level: '30x30 中等', gen: { size: 30, p1: 3, p2: 6, k: 2, maxRun: 7, mode: 'low' },  n: 6 },
+      { level: '30x30 困难', gen: { size: 30, p1: 3, p2: 7, k: 3, maxRun: 8, mode: 'high' }, n: 6 },
     ],
     periodic: {
-      daily:   { gen: { size: 10, band: 4, maxRun: 4, bias: 'flat' }, replay: 30 },
-      weekly:  { gen: { size: 16, band: 4, maxRun: 5, bias: 'flat' }, replay: 15 },
-      monthly: { gen: { size: 20, band: 5, maxRun: 6, bias: 'flat' }, replay: 6 },
+      daily:   { gen: { size: 10, p1: 3, p2: 6, k: 2, maxRun: 7, mode: 'low' }, replay: 30 },
+      weekly:  { gen: { size: 16, p1: 3, p2: 6, k: 2, maxRun: 7, mode: 'low' }, replay: 15 },
+      monthly: { gen: { size: 20, p1: 3, p2: 7, k: 3, maxRun: 8, mode: 'high' }, replay: 6 },
     },
-    practiceN: DRY ? 2 : 40,
-    // 只收「所有笼子 ≥2 格」的题（唯一解在数学上不可达，判定已改为按规则校验）
+    practiceN: DRY ? 2 : 10,
+    // 硬要求：无单格笼子 + 解必须唯一（与 js/kakuro.js 的生成口径一致）
     verify: (p) => {
       const R = p.R, C = p.C, g = p.grid;
-      for (let r = 1; r < R; r++) { let c = 1; while (c < C) { if (g[r][c].b) { c++; continue; } const s = c; while (c < C && !g[r][c].b) c++; if (c - s === 1) return false; } }
-      for (let c = 1; c < C; c++) { let r = 1; while (r < R) { if (g[r][c].b) { r++; continue; } const s = r; while (r < R && !g[r][c].b) r++; if (r - s === 1) return false; } }
-      return true;
+      for (let r = 1; r < R; r++) { let c = 1; while (c < C) { if (g[r][c].b) { c++; continue; } const s = c; while (c < C && !g[r][c].b) c++; if (c - s < 2) return false; } }
+      for (let c = 1; c < C; c++) { let r = 1; while (r < R) { if (g[r][c].b) { r++; continue; } const s = r; while (r < R && !g[r][c].b) r++; if (r - s < 2) return false; } }
+      return ENG.countSolutions(g, R, C, 2) === 1;
     },
   },
 };
@@ -260,7 +261,8 @@ for (const item of cfg.practice) {
   const f = fileKey(item.level) + '.json';
   const arr = readJSON(f) || [];
   const before = arr.length;
-  while (arr.length < cfg.practiceN) {
+  const wantN = item.n || cfg.practiceN;
+  while (arr.length < wantN) {
     const p = genVerified(sizeOf(item.level, item.gen));
     if (!p) { fail++; break; }
     arr.push(p); total++;
