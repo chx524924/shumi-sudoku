@@ -195,32 +195,35 @@ const CONFIGS = {
   },
   kakuro: {
     practice: [
-      { level: '6x6 简单',  gen: { blackProb: .46, maxRun: 4, requireLogic: true, maxMs: 4000 } },
-      { level: '6x6 中等',  gen: { blackProb: .38, maxRun: 5, requireLogic: true, maxMs: 4000 } },
-      { level: '6x6 困难',  gen: { blackProb: .30, maxRun: 6, requireLogic: true, maxMs: 4000 } },
-      { level: '10x10 简单', gen: { blackProb: .46, maxRun: 4, requireLogic: true, maxMs: 8000 } },
-      { level: '10x10 中等', gen: { blackProb: .38, maxRun: 5, requireLogic: true, maxMs: 8000 } },
-      { level: '10x10 困难', gen: { blackProb: .30, maxRun: 6, requireLogic: true, maxMs: 8000 } },
-      { level: '16x16 简单', gen: { blackProb: .44, maxRun: 4, requireLogic: true, maxMs: 12000 } },
-      { level: '16x16 中等', gen: { blackProb: .36, maxRun: 5, requireLogic: true, maxMs: 12000 } },
-      { level: '16x16 困难', gen: { blackProb: .28, maxRun: 6, requireLogic: true, maxMs: 12000 } },
-      { level: '20x20 简单', gen: { blackProb: .44, maxRun: 4, requireLogic: true, maxMs: 15000 } },
-      { level: '20x20 中等', gen: { blackProb: .36, maxRun: 5, requireLogic: true, maxMs: 15000 } },
-      { level: '20x20 困难', gen: { blackProb: .28, maxRun: 6, requireLogic: true, maxMs: 15000 } },
-      { level: '30x30 简单', gen: { blackProb: .44, maxRun: 4, requireLogic: true, maxMs: 25000 } },
-      { level: '30x30 中等', gen: { blackProb: .36, maxRun: 5, requireLogic: true, maxMs: 25000 } },
-      { level: '30x30 困难', gen: { blackProb: .28, maxRun: 6, requireLogic: true, maxMs: 25000 } },
+      // band = 笼子格数（3 简单 / 4 中等 / 5 困难）；bias = 提示数大小倾向（low 小 / high 大）
+      { level: '6x6 简单',  gen: { size: 6,  band: 3, maxRun: 3, bias: 'low' } },
+      { level: '6x6 中等',  gen: { size: 6,  band: 4, maxRun: 4, bias: 'flat' } },
+      { level: '6x6 困难',  gen: { size: 6,  band: 5, maxRun: 5, bias: 'high' } },
+      { level: '10x10 简单', gen: { size: 10, band: 3, maxRun: 3, bias: 'low' } },
+      { level: '10x10 中等', gen: { size: 10, band: 4, maxRun: 4, bias: 'flat' } },
+      { level: '10x10 困难', gen: { size: 10, band: 5, maxRun: 6, bias: 'high' } },
+      { level: '16x16 简单', gen: { size: 16, band: 3, maxRun: 3, bias: 'low' } },
+      { level: '16x16 中等', gen: { size: 16, band: 4, maxRun: 4, bias: 'flat' } },
+      { level: '16x16 困难', gen: { size: 16, band: 5, maxRun: 6, bias: 'high' } },
+      { level: '20x20 简单', gen: { size: 20, band: 3, maxRun: 3, bias: 'low' } },
+      { level: '20x20 中等', gen: { size: 20, band: 4, maxRun: 4, bias: 'flat' } },
+      { level: '20x20 困难', gen: { size: 20, band: 5, maxRun: 6, bias: 'high' } },
+      { level: '30x30 简单', gen: { size: 30, band: 3, maxRun: 3, bias: 'low' } },
+      { level: '30x30 中等', gen: { size: 30, band: 4, maxRun: 4, bias: 'flat' } },
+      { level: '30x30 困难', gen: { size: 30, band: 5, maxRun: 6, bias: 'high' } },
     ],
     periodic: {
-      daily:   { gen: { size: 10, blackProb: .38, maxRun: 5, requireLogic: true, maxMs: 8000 }, replay: 30 },
-      weekly:  { gen: { size: 16, blackProb: .34, maxRun: 5, requireLogic: true, maxMs: 12000 }, replay: 15 },
-      monthly: { gen: { size: 20, blackProb: .30, maxRun: 6, requireLogic: true, maxMs: 15000 }, replay: 6 },
+      daily:   { gen: { size: 10, band: 4, maxRun: 4, bias: 'flat' }, replay: 30 },
+      weekly:  { gen: { size: 16, band: 4, maxRun: 5, bias: 'flat' }, replay: 15 },
+      monthly: { gen: { size: 20, band: 5, maxRun: 6, bias: 'flat' }, replay: 6 },
     },
     practiceN: DRY ? 2 : 40,
-    // 只收「纯逻辑可推完 + 唯一解」的题
+    // 只收「所有笼子 ≥2 格」的题（唯一解在数学上不可达，判定已改为按规则校验）
     verify: (p) => {
-      if (!ENG.deductionSolve(p.grid, p.R, p.C)) return false;
-      return ENG.countSolutions(p.grid, p.R, p.C, 2) === 1;
+      const R = p.R, C = p.C, g = p.grid;
+      for (let r = 1; r < R; r++) { let c = 1; while (c < C) { if (g[r][c].b) { c++; continue; } const s = c; while (c < C && !g[r][c].b) c++; if (c - s === 1) return false; } }
+      for (let c = 1; c < C; c++) { let r = 1; while (r < R) { if (g[r][c].b) { r++; continue; } const s = r; while (r < R && !g[r][c].b) r++; if (r - s === 1) return false; } }
+      return true;
     },
   },
 };

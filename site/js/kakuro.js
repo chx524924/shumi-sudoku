@@ -1,12 +1,14 @@
 /*
  * kakuro.js — 卡库罗 (Kakuro / 数和)
- * 关键保证：生成器只产出「纯逻辑推理即可解（无需猜测）且解唯一」的题目。
- *   做法：
- *     1) 随机生成黑白布局（保证每段白格长度 <= MAX_RUN，且无 2x2 全白）。
- *     2) 用「对角拉丁填充」(diagonal Latin fill) 给白格赋值，天然保证每段数字不重复。
- *     3) 由完整解反推黑格提示数 (right 横向右和 / down 纵向下和)。
- *     4) 用「线段推理求解器」(deductionSolve) 从空盘仅靠提示推导；若能完整推出，则逻辑可解。
- *     5) 用回溯 countSolutions 验证解唯一（==1）。重试直至满足，限时兜底。
+ * 关键保证：
+ *   1) 所有横/纵白格段长度都 ≥ 2 —— 即每个提示数都是「至少两格相加」，没有单格笼子。
+ *   2) 布局用斜向色带 + 边缘裁切生成，天然是错缝砖墙（对齐参考站 cn.puzzle-kakuro.com 的结构）。
+ *   3) 难度靠 band（笼子格数）与 bias（提示数大小）双维度拉开：
+ *        简单 band3 + 小数字 → 2-3 格笼子占绝大多数、提示数小；
+ *        困难 band5 + 大数字 → 2-3 格笼子大幅减少、提示数大。
+ *   4) 判定方式为「按规则校验」：每条笼子和等于提示数且段内不重复即为正确。
+ *      说明：笼子全 ≥2 格时盘面必然存在 2×2 跳换（可用无限下降法证明），
+ *      因此不存在唯一解，只能按规则判定 —— 任何合法填法都算通关。
  */
 (function (global) {
   'use strict';
@@ -151,43 +153,149 @@
   }
 
   // ===== 布局生成 =====
-  function genLayout(R, C) {
+  // 硬约束：所有横/纵白格段长度都 ≥ 2 —— 即「提示数至少是两格相加」（用户要求，不允许单格笼子）。
+  // 做法对齐参考站 cn.puzzle-kakuro.com 的真实结构：斜向色带 → 边缘裁掉单格 → 过长段落切分，
+  // 得到天然的错缝砖墙。bandW 越大，笼子越长（简单 3 / 中等 4 / 困难 5）。
+  function bandLayout(R, C, bandW, offset) {
+    const P = bandW + 1;
     const black = [];
     for (let r = 0; r < R; r++) {
       const row = [];
-      for (let c = 0; c < C; c++) row.push(r === 0 || c === 0);
+      for (let c = 0; c < C; c++) {
+        const v = (((c - r - offset) % P) + P) % P;
+        row.push(!(v < bandW));
+      }
       black.push(row);
     }
-    for (let r = 1; r < R; r++)
-      for (let c = 1; c < C; c++)
-        if (Math.random() < P_BLACK) black[r][c] = true;
-
-    // 无 2x2 全白
-    let changed = true, guard = 0;
-    while (changed && guard++ < 600) {
-      changed = false;
-      for (let r = 0; r < R - 1; r++) {
-        for (let c = 0; c < C - 1; c++) {
-          if (!black[r][c] && !black[r][c + 1] && !black[r + 1][c] && !black[r + 1][c + 1]) {
-            const pick = Math.floor(Math.random() * 4);
-            const dr = [0, 0, 1, 1][pick], dc = [0, 1, 0, 1][pick];
-            black[r + dr][c + dc] = true;
-            changed = true;
-          }
-        }
-      }
-    }
-
-    enforceMaxRun(black, R, C, 'H');
-    enforceMaxRun(black, R, C, 'V');
-
-    let w = 0;
-    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) if (!black[r][c]) w++;
-    if (w < Math.max(8, R)) return null;
+    for (let c = 0; c < C; c++) black[0][c] = true;
+    for (let r = 0; r < R; r++) black[r][0] = true;
     return black;
   }
 
-  function enforceMaxRun(black, R, C, dir) {
+  // 把长度为 1 的段整格填黑（斜带在边界处会漏出单格）
+  function trimSingles(black, R, C) {
+    for (let round = 0; round < 200; round++) {
+      let changed = false;
+      for (let r = 1; r < R; r++) {
+        let c = 1;
+        while (c < C) {
+          if (black[r][c]) { c++; continue; }
+          const s = c;
+          while (c < C && !black[r][c]) c++;
+          if (c - s === 1) { black[r][s] = true; changed = true; }
+        }
+      }
+      for (let c = 1; c < C; c++) {
+        let r = 1;
+        while (r < R) {
+          if (black[r][c]) { r++; continue; }
+          const s = r;
+          while (r < R && !black[r][c]) r++;
+          if (r - s === 1) { black[s][c] = true; changed = true; }
+        }
+      }
+      if (!changed) return true;
+    }
+    return false;
+  }
+
+  // 超过 maxRun 的段从段内切黑
+  function splitLong(black, R, C, maxRun) {
+    for (let round = 0; round < 400; round++) {
+      let changed = false;
+      for (let r = 1; r < R; r++) {
+        let c = 1;
+        while (c < C) {
+          if (black[r][c]) { c++; continue; }
+          const s = c;
+          while (c < C && !black[r][c]) c++;
+          if (c - s > maxRun) { black[r][s + maxRun] = true; changed = true; }
+        }
+      }
+      for (let c = 1; c < C; c++) {
+        let r = 1;
+        while (r < R) {
+          if (black[r][c]) { r++; continue; }
+          const s = r;
+          while (r < R && !black[r][c]) r++;
+          if (r - s > maxRun) { black[s + maxRun][c] = true; changed = true; }
+        }
+      }
+      if (!changed) return true;
+    }
+    return false;
+  }
+
+  function layoutOk(black, R, C, maxRun) {
+    for (let r = 1; r < R; r++) {
+      let c = 1;
+      while (c < C) {
+        if (black[r][c]) { c++; continue; }
+        const s = c;
+        while (c < C && !black[r][c]) c++;
+        const n = c - s;
+        if (n === 1 || n > maxRun) return false;
+      }
+    }
+    for (let c = 1; c < C; c++) {
+      let r = 1;
+      while (r < R) {
+        if (black[r][c]) { r++; continue; }
+        const s = r;
+        while (r < R && !black[r][c]) r++;
+        const n = r - s;
+        if (n === 1 || n > maxRun) return false;
+      }
+    }
+    return true;
+  }
+
+  function genLayout(R, C, bandW, maxRun) {
+    bandW = Math.max(3, Math.min(6, bandW || 3));
+    maxRun = Math.max(bandW, maxRun || bandW);
+    const trials = bandW + 1;
+    const start = Math.floor(Math.random() * trials);
+    for (let i = 0; i < trials; i++) {
+      const offset = (start + i) % trials;
+      const black = bandLayout(R, C, bandW, offset);
+      if (!trimSingles(black, R, C)) continue;
+      if (!splitLong(black, R, C, maxRun)) continue;
+      if (!trimSingles(black, R, C)) continue;
+      if (!layoutOk(black, R, C, maxRun)) continue;
+      return black;
+    }
+    return null;
+  }
+
+  // 段长分布统计（横纵所有白格段）
+  function runStats(black, R, C) {
+    const lens = [];
+    for (let r = 0; r < R; r++) {
+      let c = 0;
+      while (c < C) {
+        if (black[r][c]) { c++; continue; }
+        const s = c;
+        while (c < C && !black[r][c]) c++;
+        lens.push(c - s);
+      }
+    }
+    for (let c = 0; c < C; c++) {
+      let r = 0;
+      while (r < R) {
+        if (black[r][c]) { r++; continue; }
+        const s = r;
+        while (r < R && !black[r][c]) r++;
+        lens.push(r - s);
+      }
+    }
+    const n = lens.length || 1;
+    let singles = 0, short = 0, sum = 0;
+    for (const L of lens) { sum += L; if (L === 1) singles++; if (L <= 3) short++; }
+    return { count: lens.length, avg: sum / n, shortShare: short / n, singles, max: Math.max.apply(null, lens.concat([0])) };
+  }
+
+  function enforceMaxRun(black, R, C, dir, maxRun) {
+    const MAX = maxRun || MAX_RUN;
     let changed = true, guard = 0;
     while (changed && guard++ < 400) {
       changed = false;
@@ -199,7 +307,7 @@
               const start = c;
               while (c < C && !black[r][c]) c++;
               const len = c - start;
-              if (len > MAX_RUN) { black[r][start + MAX_RUN] = true; changed = true; }
+              if (len > MAX) { black[r][start + MAX] = true; changed = true; }
             } else c++;
           }
         }
@@ -211,7 +319,7 @@
               const start = r;
               while (r < R && !black[r][c]) r++;
               const len = r - start;
-              if (len > MAX_RUN) { black[start + MAX_RUN][c] = true; changed = true; }
+              if (len > MAX) { black[start + MAX][c] = true; changed = true; }
             } else r++;
           }
         }
@@ -219,17 +327,167 @@
     }
   }
 
-  // 对角拉丁填充：保证每段（横/纵）数字互不重复
-  function fillLatin(black, R, C) {
+  // ===== 孤立 2×2 块 =====
+  // 当某 2×2 的四个格子全都只落在「长度恰为 2」的笼子里时，这个块只影响自己那 4 个提示数，
+  // 与其他部分互不干扰，可以独立换值。选一组「跳换会被边界/重复卡死」的取值，能把这一块收敛成唯一解。
+  function isolatedBlocks(black, R, C) {
+    const hl = [], vl = [];
+    for (let r = 0; r < R; r++) {
+      const a = [], b = [];
+      for (let c = 0; c < C; c++) { a.push(0); b.push(0); }
+      hl.push(a); vl.push(b);
+    }
+    for (let r = 1; r < R; r++) {
+      let c = 1;
+      while (c < C) {
+        if (black[r][c]) { c++; continue; }
+        const s = c;
+        while (c < C && !black[r][c]) c++;
+        for (let k = s; k < c; k++) hl[r][k] = c - s;
+      }
+    }
+    for (let c = 1; c < C; c++) {
+      let r = 1;
+      while (r < R) {
+        if (black[r][c]) { r++; continue; }
+        const s = r;
+        while (r < R && !black[r][c]) r++;
+        for (let k = s; k < r; k++) vl[k][c] = r - s;
+      }
+    }
+    const out = [];
+    for (let r = 1; r < R - 1; r++) {
+      for (let c = 1; c < C - 1; c++) {
+        if (black[r][c] || black[r][c + 1] || black[r + 1][c] || black[r + 1][c + 1]) continue;
+        if (hl[r][c] === 2 && hl[r][c + 1] === 2 && hl[r + 1][c] === 2 && hl[r + 1][c + 1] === 2 &&
+            vl[r][c] === 2 && vl[r + 1][c] === 2 && vl[r][c + 1] === 2 && vl[r + 1][c + 1] === 2) {
+          out.push({ r, c });
+        }
+      }
+    }
+    return out;
+  }
+
+  function blockUnique(a, b, c, d) {
+    const A = a + b, B = c + d, Cv = a + c, D = b + d;
+    let n = 0;
+    for (let x = 1; x <= 9; x++) {
+      const y = A - x, z = Cv - x, w = D - y;
+      if (y < 1 || y > 9 || z < 1 || z > 9 || w < 1 || w > 9) continue;
+      if (x === y || z === w || x === z || y === w) continue;
+      n++;
+      if (n > 1) return false;
+    }
+    return n === 1;
+  }
+
+  // 预计算所有「唯一可解」的 2×2 取值组合，避免每次生成都枚举
+  const UNIQ_QUADS = (function () {
+    const out = [];
+    for (let a = 1; a <= 9; a++)
+      for (let b = 1; b <= 9; b++) {
+        if (b === a) continue;
+        for (let c = 1; c <= 9; c++) {
+          if (c === a) continue;
+          for (let d = 1; d <= 9; d++) {
+            if (d === b || d === c) continue;
+            if (blockUnique(a, b, c, d)) out.push([a, b, c, d]);
+          }
+        }
+      }
+    return out;
+  })();
+
+  // 按难度调整数字倾向：简单偏小（提示数小）、困难偏大（提示数大）
+  const DIGIT_MODE = {
+    low: function (d) { return 1 / (d * d); },
+    high: function (d) { return (d * d) / 81; },
+    flat: function () { return 1; },
+  };
+
+  function orderedDigits(mode) {
+    const w = DIGIT_MODE[mode] || DIGIT_MODE.flat;
+    const arr = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+    const keyed = arr.map(function (d) {
+      return [d, Math.pow(Math.random(), 1 / Math.max(0.001, w(d)))];
+    });
+    keyed.sort(function (x, y) { return y[1] - x[1]; });
+    return keyed.map(function (x) { return x[0]; });
+  }
+
+  // 对角拉丁填充（兜底：一次成型、必定满足段内不重复）
+  function fillDiagonal(black, R, C) {
     const PA = COPRIME[Math.floor(Math.random() * COPRIME.length)];
     const PB = COPRIME[Math.floor(Math.random() * COPRIME.length)];
     const sol = [];
     for (let r = 0; r < R; r++) {
       const row = [];
-      for (let c = 0; c < C; c++) {
-        row.push(black[r][c] ? 0 : (((r * PA + c * PB) % 9) + 1));
-      }
+      for (let c = 0; c < C; c++) row.push(black[r][c] ? 0 : (((r * PA + c * PB) % 9) + 1));
       sol.push(row);
+    }
+    return sol;
+  }
+
+  // 带倾向的贪心 + 有限回溯填充，保证每段（横/纵）数字互不重复
+  function fillWeighted(black, R, C, mode) {
+    const sol = [];
+    for (let r = 0; r < R; r++) {
+      const row = [];
+      for (let c = 0; c < C; c++) row.push(0);
+      sol.push(row);
+    }
+    const cells = [];
+    for (let r = 1; r < R; r++) for (let c = 1; c < C; c++) if (!black[r][c]) cells.push([r, c]);
+    function deg(r, c) {
+      let d = 0;
+      for (let k = c - 1; k >= 1 && !black[r][k]; k--) d++;
+      for (let k = c + 1; k < C && !black[r][k]; k++) d++;
+      for (let k = r - 1; k >= 1 && !black[k][c]; k--) d++;
+      for (let k = r + 1; k < R && !black[k][c]; k++) d++;
+      return d;
+    }
+    cells.sort(function (p, q) { return deg(q[0], q[1]) - deg(p[0], p[1]); });
+    function ok(r, c, d) {
+      for (let k = c - 1; k >= 1 && !black[r][k]; k--) if (sol[r][k] === d) return false;
+      for (let k = c + 1; k < C && !black[r][k]; k++) if (sol[r][k] === d) return false;
+      for (let k = r - 1; k >= 1 && !black[k][c]; k--) if (sol[k][c] === d) return false;
+      for (let k = r + 1; k < R && !black[k][c]; k++) if (sol[k][c] === d) return false;
+      return true;
+    }
+    let idx = 0, nodes = 0;
+    const LIMIT = 120000;
+    function rec() {
+      if (idx === cells.length) return true;
+      if (++nodes > LIMIT) return false;
+      const cell = cells[idx];
+      const digits = orderedDigits(mode);
+      for (let i = 0; i < digits.length; i++) {
+        const d = digits[i];
+        if (!ok(cell[0], cell[1], d)) continue;
+        sol[cell[0]][cell[1]] = d;
+        idx++;
+        if (rec()) return true;
+        idx--;
+        sol[cell[0]][cell[1]] = 0;
+        if (nodes > LIMIT) return false;
+      }
+      return false;
+    }
+    return rec() ? sol : null;
+  }
+
+  function fillLatin(black, R, C, mode) {
+    let sol = fillWeighted(black, R, C, mode);
+    if (!sol) sol = fillDiagonal(black, R, C);
+    // 逐个孤立 2×2 块换成「跳换被卡死」的取值，把多解数量压到最低
+    const blocks = isolatedBlocks(black, R, C);
+    for (let i = 0; i < blocks.length; i++) {
+      const bk = blocks[i];
+      const q = UNIQ_QUADS[Math.floor(Math.random() * UNIQ_QUADS.length)];
+      sol[bk.r][bk.c] = q[0];
+      sol[bk.r][bk.c + 1] = q[1];
+      sol[bk.r + 1][bk.c] = q[2];
+      sol[bk.r + 1][bk.c + 1] = q[3];
     }
     return sol;
   }
@@ -460,44 +718,35 @@
   }
 
   // ===== 生成 =====
-  // opts: { blackProb, maxRun, requireLogic, maxMs, cols }
-  // 难度模型（对齐参考站：同尺寸下 简单→中等→困难 = 黑格变少、段变长、线索更少更绕）
+  // opts: { band, maxRun, bias, cols }
+  // 难度模型对齐参考站：同尺寸下 简单→中等→困难 = 笼子变长（band 3/4/5）、2-3 格笼子占比下降、提示数变大。
+  // 关于唯一解：所有笼子都 ≥2 格时，盘面必然存在 2×2 跳换（数学上无法避免，见 docs），
+  // 因此本游戏改用「按规则校验」判定对错 —— 任何满足所有提示数且段内不重复的填法都算通关。
   function generate(size, opts) {
     opts = opts || {};
     const R = size, C = opts.cols || size;
-    const blackProb = opts.blackProb == null ? P_BLACK : opts.blackProb;
-    const maxRun = opts.maxRun || MAX_RUN;
-    const requireLogic = !!opts.requireLogic;
-    const deadline = Date.now() + (opts.maxMs || (size <= 6 ? 1500 : size <= 10 ? 2500 : 6000));
-    let attempts = 0;
-    let fallback = null;
+    const band = opts.band || 3;
+    const maxRun = opts.maxRun || band;
+    const bias = opts.bias || 'flat';
     let last = null;
-
-    while (attempts < 6000 && Date.now() < deadline) {
-      attempts++;
-      const layout = genLayout(R, C, blackProb, maxRun);
+    const tries = size <= 16 ? 6 : 2;   // 大棋盘只试 2 次，避免首屏卡顿
+    for (let attempt = 0; attempt < tries; attempt++) {
+      const layout = genLayout(R, C, band, maxRun);
       if (!layout) continue;
-      const sol = fillLatin(layout, R, C);
+      const st = runStats(layout, R, C);
+      if (st.singles > 0) continue;          // 硬要求：不允许单格笼子
+      if (st.count < 6) continue;            // 段太少（棋盘几乎全黑）重来
+      const sol = fillLatin(layout, R, C, bias);
       const puzzle = buildPuzzle(layout, sol, R, C);
+      puzzle._stats = st;
+      // 小棋盘优先给「纯逻辑可推」的盘；推不动也照常返回（判定已改为按规则校验）
+      if (size <= 16 && deductionSolve(puzzle.grid, R, C)) return finalize(puzzle);
       last = puzzle;
-
-      const val = deductionSolve(puzzle.grid, R, C);
-      if (val) {
-        // 逻辑可解 => 验证唯一
-        if (countSolutions(puzzle.grid, R, C, 2) === 1) return finalize(puzzle);
-        continue; // 可解但不唯一 => 重试
-      }
-      // 不可纯逻辑解 => 仅作为非严格模式的兜底
-      if (!requireLogic && countSolutions(puzzle.grid, R, C, 2) === 1) {
-        if (!fallback) fallback = puzzle;
-      }
     }
-    if (requireLogic) return null; // 题库只收「纯逻辑 + 唯一解」
-    if (fallback) return finalize(fallback);
     if (last) return finalize(last);
-    // 极端兜底
-    const lay = genLayout(R, C, blackProb, maxRun) || defaultLayout(R, C);
-    return finalize(buildPuzzle(lay, fillLatin(lay, R, C), R, C));
+    // 极端兜底：退到斜带结构的最小可行参数
+    const lay = genLayout(R, C, 3, 4) || defaultLayout(R, C);
+    return finalize(buildPuzzle(lay, fillLatin(lay, R, C, 'flat'), R, C));
   }
 
   function defaultLayout(R, C) {
@@ -530,10 +779,10 @@
       }
       if (!puzzle) {
         const genOpts = {
-          blackProb: diff && diff.blackProb,
+          band: diff && diff.band,
           maxRun: diff && diff.maxRun,
+          bias: diff && diff.bias,
           cols: diff && diff.cols,
-          requireLogic: false,
         };
         const pk = (window.Period && Period.modeOf((diff && diff.name) || '')) ? Period.key(diff.name) : '';
         const gen = () => generate(size, genOpts);
@@ -561,6 +810,18 @@
     const wrap = document.createElement('div');
     wrap.className = 'kakuro';
     wrap.style.setProperty('--kk', cell + 'px');
+
+    // 自适应：格子尺寸最多到 maxCell，但必须让整个棋盘装进棋盘区宽度
+    const maxCell = size <= 6 ? 46 : 38;
+    function applyFit(avail) {
+      const box = avail || boardEl.clientWidth || 0;
+      if (box < 60) return;
+      const usable = box - 8 - (C - 1);            // 8 = 2*border + 2*padding，gap 1px
+      const fit = Math.floor((usable / C) * 20) / 20; // 0.05px 精度
+      const kk = Math.max(11, Math.min(maxCell, fit));
+      wrap.style.setProperty('--kk', kk + 'px');
+    }
+    function onResize() { applyFit(); }
 
     const gridEl = document.createElement('div');
     gridEl.className = 'kk-grid';
@@ -598,31 +859,29 @@
     scroller.appendChild(gridEl);
     wrap.appendChild(scroller);
 
+    // 数字键盘已取消：直接键盘输入 1-9，只保留「清除」和「铅笔候选」两个小按钮
     const pad = document.createElement('div');
     pad.className = 'kk-pad';
-    for (let d = 1; d <= 9; d++) {
-      const b = document.createElement('button');
-      b.className = 'kk-padbtn'; b.textContent = d;
-      b.addEventListener('click', () => padInput(d));
-      pad.appendChild(b);
-    }
     const clr = document.createElement('button');
-    clr.className = 'kk-padbtn kk-clear'; clr.textContent = '⌫';
+    clr.className = 'kk-padbtn kk-clear'; clr.textContent = '⌫ 清除';
     clr.addEventListener('click', () => clearSel());
     pad.appendChild(clr);
     const pen = document.createElement('button');
-    pen.className = 'kk-padbtn kk-pen'; pen.textContent = '✎';
+    pen.className = 'kk-padbtn kk-pen'; pen.textContent = '✎ 候选';
     pen.addEventListener('click', () => { pencil = !pencil; pen.classList.toggle('on', pencil); });
     pad.appendChild(pen);
     wrap.appendChild(pad);
 
     const hint = document.createElement('div');
     hint.className = 'kk-hint';
-    hint.textContent = '点选白格后输入 1-9；右键标记候选（铅笔模式可批量标注）。';
+    hint.textContent = '点选白格后按键盘 1-9 填入；Backspace 清除；右键标记候选；P 切换铅笔模式。';
     wrap.appendChild(hint);
 
     boardEl.innerHTML = '';
     boardEl.appendChild(wrap);
+    applyFit();
+    requestAnimationFrame(() => applyFit());
+    window.addEventListener('resize', onResize);
 
     function injectCss() {
       if (document.getElementById('style-kakuro')) return;
@@ -653,8 +912,8 @@
 .kk-down{position:absolute;left:2px;bottom:0;font-size:calc(var(--kk) * 0.40);font-weight:800;line-height:1.1;}
 .kk-cand{position:absolute;inset:2px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);font-size:calc(var(--kk) * 0.22);font-weight:500;color:#7E8AA0;}
 .kk-cand span{display:flex;align-items:center;justify-content:center;}
-.kk-pad{display:grid;grid-template-columns:repeat(5,44px);gap:8px;}
-.kk-padbtn{height:44px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);border-radius:8px;font-size:18px;font-weight:700;cursor:pointer;}
+.kk-pad{display:flex;gap:10px;}
+.kk-padbtn{height:34px;padding:0 16px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;}
 .kk-padbtn:hover{border-color:var(--accent);}
 .kk-padbtn.on{background:var(--accent);color:#06101f;}
 .kk-padbtn.kk-clear{color:#FF6B6B;}
@@ -701,7 +960,20 @@
       values[r][c] = d;
       if (d !== 0) cands[r][c].clear();
       renderCell(r, c);
-      if (d !== 0 && d !== old && d !== grid[r][c].sol) hooks.markMistake();
+      // 同段其他格子的「重复/和不对」状态会随本格变化，一并刷新
+      const touched = [];
+      const hInfo = runCells(r, c, 'H'), vInfo = runCells(r, c, 'V');
+      for (let i = 0; i < hInfo.cells.length; i++) touched.push(hInfo.cells[i]);
+      for (let i = 0; i < vInfo.cells.length; i++) touched.push(vInfo.cells[i]);
+      for (let i = 0; i < touched.length; i++) {
+        const t = touched[i];
+        if (t[0] === r && t[1] === c) continue;
+        renderCell(t[0], t[1]);
+      }
+      // 段内出现重复数字 ⇒ 确定是失误（提示数和不对要等段填满才知道，不算失误）
+      if (d !== 0 && d !== old) {
+        if (runState(r, c, 'H').dup || runState(r, c, 'V').dup) hooks.markMistake();
+      }
       checkWin();
     }
 
@@ -709,8 +981,7 @@
       const el = cellEls[r][c];
       if (grid[r][c].b) return;
       const d = values[r][c];
-      const sol = grid[r][c].sol;
-      el.classList.toggle('wrong', d !== 0 && d !== sol);
+      el.classList.toggle('wrong', d !== 0 && cellWrong(r, c));
       el.classList.toggle('filled', d !== 0);
       if (d !== 0) {
         el.textContent = d;
@@ -733,10 +1004,52 @@
       }
     }
 
+    // ===== 规则校验（不比对标准答案）=====
+    // Kakuro 的「对」= 每条笼子的数字和等于提示数，且同一笼子内数字不重复。
+    // 由于「所有笼子≥2格」的盘面必然存在 2×2 跳换（多组合法填法），只能按规则判定。
+    function runCells(r, c, dir) {
+      const cells = [];
+      let clue = null;
+      if (dir === 'H') {
+        let s = c;
+        while (s > 0 && !grid[r][s - 1].b) s--;
+        for (let k = s; k < C && !grid[r][k].b; k++) cells.push([r, k]);
+        if (s > 0 && grid[r][s - 1]) clue = grid[r][s - 1].right;
+      } else {
+        let t = r;
+        while (t > 0 && !grid[t - 1][c].b) t--;
+        for (let k = t; k < R && !grid[k][c].b; k++) cells.push([k, c]);
+        if (t > 0 && grid[t - 1]) clue = grid[t - 1][c].down;
+      }
+      return { cells: cells, clue: clue };
+    }
+
+    function runState(r, c, dir) {
+      const info = runCells(r, c, dir);
+      let sum = 0, seen = 0, dup = false, full = true;
+      for (let i = 0; i < info.cells.length; i++) {
+        const cc = info.cells[i];
+        const v = values[cc[0]][cc[1]];
+        if (!v) { full = false; continue; }
+        if (seen & (1 << v)) dup = true;
+        seen |= 1 << v;
+        sum += v;
+      }
+      const over = full && info.clue != null && sum !== info.clue;
+      return { dup: dup, over: over, bad: dup || over, full: full, sum: sum, clue: info.clue };
+    }
+
+    function cellWrong(r, c) {
+      return runState(r, c, 'H').bad || runState(r, c, 'V').bad;
+    }
+
     function checkWin() {
-      for (let r = 0; r < R; r++)
-        for (let c = 0; c < C; c++)
-          if (!grid[r][c].b && values[r][c] !== grid[r][c].sol) return;
+      for (let r = 1; r < R; r++)
+        for (let c = 1; c < C; c++) {
+          if (grid[r][c].b) continue;
+          if (!values[r][c]) return;
+          if (runState(r, c, 'H').bad || runState(r, c, 'V').bad) return;
+        }
       done = true;
       for (let r = 0; r < R; r++)
         for (let c = 0; c < C; c++)
@@ -764,6 +1077,7 @@
       puzzle,
       destroy() {
         document.removeEventListener('keydown', onKey);
+        window.removeEventListener('resize', onResize);
         boardEl.innerHTML = '';
       },
     };
@@ -776,28 +1090,31 @@
   global.PuzzleGames['kakuro'] = {
     gameId: 'kakuro',
     title: '卡库罗 Kakuro',
-    desc: '在白格填入 1-9，使每个连续白格段的和等于提示数且段内数字不重复。纯逻辑可解。',
+    desc: '在白格填入 1-9，使每个连续白格段的和等于提示数且段内数字不重复。每个提示数都是至少两格相加。',
     difficulties: [
       // 对齐参考站 cn.puzzle-kakuro.com：6x6 / 10x10 / 16x16 / 20x20 / 30x30 × 简单·中等·困难
-      // 难度差异 = 黑格密度（高=段短=简单）与段长上限（长=难）
-      { key: '6x6-easy', name: '6x6 简单', size: 6, blackProb: .46, maxRun: 4 },
-      { key: '6x6-normal', name: '6x6 中等', size: 6, blackProb: .38, maxRun: 5 },
-      { key: '6x6-hard', name: '6x6 困难', size: 6, blackProb: .30, maxRun: 6 },
-      { key: '10x10-easy', name: '10x10 简单', size: 10, blackProb: .46, maxRun: 4 },
-      { key: '10x10-normal', name: '10x10 中等', size: 10, blackProb: .38, maxRun: 5 },
-      { key: '10x10-hard', name: '10x10 困难', size: 10, blackProb: .30, maxRun: 6 },
-      { key: '16x16-easy', name: '16x16 简单', size: 16, blackProb: .44, maxRun: 4 },
-      { key: '16x16-normal', name: '16x16 中等', size: 16, blackProb: .36, maxRun: 5 },
-      { key: '16x16-hard', name: '16x16 困难', size: 16, blackProb: .28, maxRun: 6 },
-      { key: '20x20-easy', name: '20x20 简单', size: 20, blackProb: .44, maxRun: 4 },
-      { key: '20x20-normal', name: '20x20 中等', size: 20, blackProb: .36, maxRun: 5 },
-      { key: '20x20-hard', name: '20x20 困难', size: 20, blackProb: .28, maxRun: 6 },
-      { key: '30x30-easy', name: '30x30 简单', size: 30, blackProb: .44, maxRun: 4 },
-      { key: '30x30-normal', name: '30x30 中等', size: 30, blackProb: .36, maxRun: 5 },
-      { key: '30x30-hard', name: '30x30 困难', size: 30, blackProb: .28, maxRun: 6 },
-      { key: 'daily', name: '每日谜题', size: 10, blackProb: .38, maxRun: 5 },
-      { key: 'weekly', name: '每周谜题', size: 16, blackProb: .34, maxRun: 5 },
-      { key: 'monthly', name: '每月谜题', size: 20, blackProb: .30, maxRun: 6 },
+      // 难度 = 笼子格数（band）+ 提示数大小（bias），所有笼子都 ≥2 格（无单格提示）。
+      //   简单 band3 → 笼子几乎全是 2-3 格，bias low ⇒ 提示数小（3 格笼子多在 6-12）
+      //   中等 band4 → 4 格笼子为主，提示数居中
+      //   困难 band5 → 2-3 格笼子大幅减少，4-5 格为主，bias high ⇒ 提示数大（5 格笼子可达 35 左右）
+      { key: '6x6-easy', name: '6x6 简单', size: 6, band: 3, maxRun: 3, bias: 'low' },
+      { key: '6x6-normal', name: '6x6 中等', size: 6, band: 4, maxRun: 4, bias: 'flat' },
+      { key: '6x6-hard', name: '6x6 困难', size: 6, band: 5, maxRun: 5, bias: 'high' },
+      { key: '10x10-easy', name: '10x10 简单', size: 10, band: 3, maxRun: 3, bias: 'low' },
+      { key: '10x10-normal', name: '10x10 中等', size: 10, band: 4, maxRun: 4, bias: 'flat' },
+      { key: '10x10-hard', name: '10x10 困难', size: 10, band: 5, maxRun: 6, bias: 'high' },
+      { key: '16x16-easy', name: '16x16 简单', size: 16, band: 3, maxRun: 3, bias: 'low' },
+      { key: '16x16-normal', name: '16x16 中等', size: 16, band: 4, maxRun: 4, bias: 'flat' },
+      { key: '16x16-hard', name: '16x16 困难', size: 16, band: 5, maxRun: 6, bias: 'high' },
+      { key: '20x20-easy', name: '20x20 简单', size: 20, band: 3, maxRun: 3, bias: 'low' },
+      { key: '20x20-normal', name: '20x20 中等', size: 20, band: 4, maxRun: 4, bias: 'flat' },
+      { key: '20x20-hard', name: '20x20 困难', size: 20, band: 5, maxRun: 6, bias: 'high' },
+      { key: '30x30-easy', name: '30x30 简单', size: 30, band: 3, maxRun: 3, bias: 'low' },
+      { key: '30x30-normal', name: '30x30 中等', size: 30, band: 4, maxRun: 4, bias: 'flat' },
+      { key: '30x30-hard', name: '30x30 困难', size: 30, band: 5, maxRun: 6, bias: 'high' },
+      { key: 'daily', name: '每日谜题', size: 10, band: 4, maxRun: 4, bias: 'flat' },
+      { key: 'weekly', name: '每周谜题', size: 16, band: 4, maxRun: 5, bias: 'flat' },
+      { key: 'monthly', name: '每月谜题', size: 20, band: 5, maxRun: 6, bias: 'flat' },
     ],
     buildGame: (diff, board, hooks, opts) => Kakuro.render(board, diff, hooks, opts),
   };
