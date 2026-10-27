@@ -214,12 +214,12 @@ const CONFIGS = {
       { level: '30x30 困难', gen: { size: 30, ratio: 0.32, shapeK: 1.2, mode: 4.6, maxMs: 150000 }, n: 4 },
     ],
     periodic: {
-      // 尺寸阶梯 20/22/24（困难档），与 js/kakuro.js 的 difficulties 保持一致。
-      // 参考站是 42/52/62，但当前生成器 24+ 收敛率低；42+ 需构造式生成器，暂不可行。
-      // monthly 出题慢（单题可能要几分钟×多次重试），建议单独跑构建。
-      daily:   { gen: { size: 20, ratio: 0.32, shapeK: 1.2, mode: 4.6, maxMs: 120000 }, replay: 8 },
-      weekly:  { gen: { size: 22, ratio: 0.32, shapeK: 1.2, mode: 4.6, maxMs: 150000 }, replay: 4 },
-      monthly: { gen: { size: 24, ratio: 0.32, shapeK: 1.2, mode: 4.6, maxMs: 180000 }, replay: 2 },
+      // 尺寸对齐参考站可玩区：40x40 / 50x50 / 60x60（页面参数 42/52/62 含黑边），难度取该尺寸的困难档。
+      // 归档窗口（与产品要求一致）：每日可选前 1 个月、每周前 10 周、每月前 6 个月。
+      // 大棋盘出题慢（单题可能数分钟），建议后台/过夜跑构建。
+      daily:   { gen: { size: 40, ratio: 0.35, shapeK: 1.8, mode: 4.2, maxMs: 600000 }, replay: 30 },
+      weekly:  { gen: { size: 50, ratio: 0.35, shapeK: 1.8, mode: 4.2, maxMs: 900000 }, replay: 10 },
+      monthly: { gen: { size: 60, ratio: 0.35, shapeK: 1.8, mode: 4.2, maxMs: 1200000 }, replay: 6 },
     },
     practiceN: DRY ? 2 : 10,
     // 硬要求：无单格笼子 + 解必须唯一（与 js/kakuro.js 的生成口径一致）

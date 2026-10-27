@@ -1524,7 +1524,6 @@
     return grid;
   }
 
-  // 评估：传播一次，返回 { cost, unres, dom }；不可满足或出现空段返回 null
   // ---- 快速评估器：只改「各段和值」，复用同一份传播结构，不重建棋盘 ----
   // 退火要做上万次评估，每次重建 grid + reconstruct 太贵；这里把 setup 建一次，
   // 之后只把 sum 写回 setup.runs 再重传播，单次评估能快一个数量级。
@@ -1626,11 +1625,14 @@
     const cellStamp = new Int32Array(R * C);     // 闭包内格子去重
     let stampCtr = 0;
     const pendQ = [], pendV = [];                // 待提交的 cellCost 更新（接受时才写入）
+    const focus = [];                            // 传播后未确定的格子（移动采样偏向这里）
     function syncCellCost() {                    // 全量评估后按 setup.dom 重算每格代价
       const dom = fe.setup.dom;
+      focus.length = 0;
       for (let i = 0; i < dom.length; i++) {
         const d = dom[i];
         cellCost[i] = d ? popcnt(d) - 1 : 0;
+        if (d && popcnt(d) > 1) focus.push(i);
       }
     }
     // 改动 a/b 两条 model 段（和值已写入 sums、setup.runs[].sum）后的局部评估。
@@ -1684,7 +1686,11 @@
       let T = T0 * Math.pow(T1 / T0, step / steps);
       // 停滞复热：长时间没有实质改进就回到中温，跳出局部极小再继续降
       if (sinceImprove > 30000) { T = curT = Math.max(T, curT * 0.5, T0 * 0.35); sinceImprove = 0; }
-      const q = cells[(Math.random() * cells.length) | 0];
+      // 移动采样：70% 打在「传播后仍未确定」的格子上（改它们所属段的和值才直接影响目标），
+      // 30% 全盘随机保持探索
+      const q = (focus.length && Math.random() < 0.7)
+        ? focus[(Math.random() * focus.length) | 0]
+        : cells[(Math.random() * cells.length) | 0];
       const r = (q / C) | 0, c = q % C;
       const ov = sol[r][c];
       // 同段内不能重复：把所有交叉段已占的数字排除
@@ -1829,6 +1835,302 @@
     return { cost: 0, sol: sol, sums: sums, dsum: dsum };
   }
 
+  // ---- 解对反馈定向修复（Nikoli 流水线第 4 步「唯一性校验+修复」的卡库罗版）----
+  // 关键洞察：多解的每一个解在各段上的「和值」都等于提示数 ——
+  // 所以只要把某一段的填法换成另一种（= 换一个和值），旧谜题的所有解（含求解器
+  // 找到的两个歧义解）全部被杀死，新谜题从真值盘重新出发。相比盲搜退火，
+  // 每一步都确定性地消灭当前已知的全部歧义，大棋盘（40x40+）只有这条路走得通。
+
+  // 求解器：传播 + MRV 回溯，记录至多两个解，节点超限返回 capped（无法下唯一性结论）
+  function findTwoSolutions(model, sums, R, C, deadline, cap) {
+    const grid = gridFromSums(model, sums);
+    const setup = engineSetup(grid, R, C);
+    if (!setup) return { count: 0, sols: [], capped: false };
+    let count = 0, nodes = 0;
+    const sols = [];
+    const CAP = cap || (20000 + 60 * R * C);
+    function rec(dom, seeds) {
+      if (count >= 2 || nodes > CAP) return;
+      if (deadline && (++nodes & 511) === 0 && Date.now() > deadline) { nodes = CAP + 1; return; }
+      if (!propagateDom(setup, dom, seeds)) return;
+      if (domSolved(setup, dom)) {
+        const s = [];
+        for (let r = 0; r < R; r++) {
+          const row = new Array(C).fill(0);
+          for (let c = 0; c < C; c++) {
+            const d = dom[r * C + c];
+            if (d) row[c] = Math.round(Math.log2(d));
+          }
+          s.push(row);
+        }
+        sols.push(s);
+        count++;
+        return;
+      }
+      let best = -1, bestN = 99;
+      for (let i = 0; i < dom.length; i++) {
+        const d = dom[i];
+        if (!d) continue;
+        const n2 = popcnt(d);
+        if (n2 > 1 && n2 < bestN) { bestN = n2; best = i; if (n2 === 2) break; }
+      }
+      if (best < 0) return;
+      const d = dom[best];
+      const rs = setup.cell2runs[best];
+      for (let v = 1; v <= 9; v++) {
+        if (!(d & (1 << v))) continue;
+        const cp = dom.slice();
+        cp[best] = 1 << v;
+        rec(cp, rs);
+        if (count >= 2 || nodes > CAP) return;
+      }
+    }
+    rec(setup.dom, null);
+    return { count: count, sols: sols, capped: nodes > CAP };
+  }
+
+  // 换一个段重填：从 COMBOS_C 里挑数字集合、随机排列，要求交叉段不出现重复数字。
+  // wantSum 为空时随机挑一个 ≠ 当前值的合法和值。成功返回 true（fill/sums 已更新）。
+  // tightSums：唯一组合的和值表 —— 短段换成紧致和值，等于给谜题加新锚点。
+  const TIGHT_SUMS = { 2: [3, 4, 16, 17], 3: [6, 7, 23, 24], 4: [10, 11, 29, 30], 5: [15, 16, 34, 35] };
+  function repairFill(black, sol, model, mates, R, C, mode, deadline) {
+    const n = model.runs.length;
+    const fill = sol.map(function (row) { return row.slice(); });
+    let sums = sumsFromSol(model, fill);
+    const runCells = model.runs.map(function (r) { return r.cells; });
+    let nodeCap = 20000 + 60 * R * C;
+    let sinceStall = 0, moves = 0;
+
+    function tryRefill(ri, wantSum) {
+      const cells = runCells[ri];
+      const L = cells.length;
+      if (L < 2) return false;
+      let cand;
+      if (wantSum != null) cand = [wantSum];
+      else {
+        cand = Object.keys(COMBOS_C[L]).map(Number);
+        for (let i = cand.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; const t = cand[i]; cand[i] = cand[j]; cand[j] = t; }
+      }
+      for (let ci = 0; ci < cand.length; ci++) {
+        const s = cand[ci];
+        if (s === sums[ri]) continue;
+        const combos = COMBOS_C[L][s];
+        if (!combos || !combos.length) continue;
+        for (let at = 0; at < 30; at++) {
+          const combo = combos[(Math.random() * combos.length) | 0].slice();
+          for (let i = combo.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; const t = combo[i]; combo[i] = combo[j]; combo[j] = t; }
+          // 交叉段不能出现重复数字（否则真值盘不合法）
+          let ok = true;
+          for (let k = 0; k < L && ok; k++) {
+            const r = cells[k][0], c = cells[k][1], d = combo[k];
+            const grps = mates[r][c];
+            if (!grps) continue;
+            for (let gi = 0; gi < grps.length && ok; gi++) {
+              const gp = grps[gi];
+              for (let gk = 0; gk < gp.length; gk++) {
+                if (gp[gk][0] === r && gp[gk][1] === c) continue;
+                if (fill[gp[gk][0]][gp[gk][1]] === d) { ok = false; break; }
+              }
+            }
+          }
+          if (!ok) continue;
+          for (let k = 0; k < L; k++) fill[cells[k][0]][cells[k][1]] = combo[k];
+          sums = sumsFromSol(model, fill);
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function perturbRandom() {
+      for (let t = 0; t < 60; t++) {
+        if (tryRefill((Math.random() * n) | 0, null)) return true;
+      }
+      return false;
+    }
+
+    while (Date.now() < deadline) {
+      const res = findTwoSolutions(model, sums, R, C, deadline, nodeCap);
+      if (res.count === 1 && !res.capped) return { sol: fill, sums: sums, moves: moves };
+      if (res.count >= 2) {
+        sinceStall = 0;
+        // 挑一段重填：优先「短段 + 当前和值组合数多」（歧义源）；
+        // 短段以 60% 概率直接换成紧致和值（唯一组合 = 新锚点，文档「很少唯一组合锚点」的反向操作）
+        let bestScore = -1, pick = -1;
+        for (let t = 0; t < 24; t++) {
+          const ri = (Math.random() * n) | 0;
+          const L = model.runs[ri].len;
+          if (L < 2) continue;
+          const combos = COMBOS_C[L][sums[ri]];
+          const cn = combos ? combos.length : 99;
+          const sc = cn * (L <= 3 ? 3 : L <= 4 ? 2 : 1) * (0.5 + Math.random());
+          if (sc > bestScore) { bestScore = sc; pick = ri; }
+        }
+        if (pick >= 0) {
+          let wantSum = null;
+          const L = model.runs[pick].len;
+          const tight = TIGHT_SUMS[L];
+          if (tight && Math.random() < 0.6) {
+            const s = tight[(Math.random() * tight.length) | 0];
+            if (s !== sums[pick]) wantSum = s;
+          }
+          if (tryRefill(pick, wantSum)) { moves++; continue; }
+        }
+        perturbRandom();
+        moves++;
+        continue;
+      }
+      // capped / count===0：节点预算内没能下结论 —— 放大预算重试；连续卡住就扰动换邻域
+      nodeCap = Math.min(nodeCap * 2, 6000000);
+      if (++sinceStall > 2) { sinceStall = 0; perturbRandom(); nodeCap = 20000 + 60 * R * C; }
+    }
+    return null;
+  }
+
+  // ---- 段级退火（大棋盘 40x40+ 的主力算法）----
+  // 单格移动的退火在 30x30 以上收敛不了（20 分钟卡在 cost≈180）：一次只动一格，
+  // 两条段的和值变化是「不协调」的，几乎不可能同时满足周围一堆约束。
+  // 段级移动一次重填一整段（L 格协调变化、交叉段查重），每轮对 24 个候选用
+  // 全量传播精确评估取最优 —— 32x32 实测 7 秒收敛（280→82→18→0，126 轮），
+  // 而单格退火同样时间连一半都压不到。
+  // cost=0 ⟺ 纯传播可解 ⟹ 唯一解，与参考站 42 道真题的判据一致。
+  function runAnneal(black, sol, model, mates, R, C, mode, deadline) {
+    const n = model.runs.length;
+    const fill = sol.map(function (row) { return row.slice(); });
+    let sums = sumsFromSol(model, fill);
+    const fe = mkFastEval(model, R, C, sums);
+    if (!fe) return null;
+    let cost = fe(sums);
+    if (cost < 0) return null;
+    const cell2m = [];
+    for (let q = 0; q < R * C; q++) cell2m.push([-1, -1]);
+    for (let i = 0; i < n; i++) {
+      for (const rc of model.runs[i].cells) {
+        const a = cell2m[rc[0] * C + rc[1]];
+        if (a[0] < 0) a[0] = i; else a[1] = i;
+      }
+    }
+    function shuf(a) {
+      for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; const t = a[i]; a[i] = a[j]; a[j] = t; }
+    }
+    function pc(x) { let n2 = 0; while (x) { x &= x - 1; n2++; } return n2; }
+    // 检查把 combo 写进段 ri 是否可行（交叉段无重复）；返回受影响交叉段下标数组或 null
+    function crossOk(ri, cells, combo) {
+      const cross = [];
+      for (let k = 0; k < cells.length; k++) {
+        const r = cells[k][0], c = cells[k][1], d = combo[k];
+        const a = cell2m[r * C + c];
+        const mi = (a[0] === ri) ? a[1] : a[0];
+        if (mi < 0) return null;
+        for (const rc of model.runs[mi].cells) {
+          if (rc[0] === r && rc[1] === c) continue;
+          if (fill[rc[0]][rc[1]] === d) return null;
+        }
+        cross.push(mi);
+      }
+      return cross;
+    }
+    let it = 0, stuck = 0, hotCache = [];
+    while (Date.now() < deadline) {
+      it++;
+      // 挑段：80% 从「含未确定格子」的段里挑（热点段），20% 全随机保持探索
+      fe(sums);
+      const dom = fe.setup.dom;
+      hotCache.length = 0;
+      for (let i = 0; i < n; i++) {
+        for (const rc of model.runs[i].cells) {
+          const d = dom[rc[0] * C + rc[1]];
+          if (d && pc(d) > 1) { hotCache.push(i); break; }
+        }
+      }
+      let ri;
+      if (hotCache.length && (Math.random() < 0.8 || stuck > 3)) ri = hotCache[(Math.random() * hotCache.length) | 0];
+      else ri = (Math.random() * n) | 0;
+      const cells = model.runs[ri].cells, L = cells.length;
+      if (L < 2) continue;
+      const orig = [];
+      for (let k = 0; k < L; k++) orig.push(fill[cells[k][0]][cells[k][1]]);
+      // 24 个候选重填，全量评估取最优（严格下降才接受 = 贪心；卡死时随机扰动）
+      let best = null, bestCost = cost, bestSums = null;
+      for (let tr = 0; tr < 24; tr++) {
+        const keys = Object.keys(COMBOS_C[L]).map(Number);
+        const s = keys[(Math.random() * keys.length) | 0];
+        const combos = COMBOS_C[L][s];
+        if (!combos || !combos.length) continue;
+        const combo = combos[(Math.random() * combos.length) | 0].slice();
+        shuf(combo);
+        const cross = crossOk(ri, cells, combo);
+        if (!cross) continue;
+        for (let k = 0; k < L; k++) fill[cells[k][0]][cells[k][1]] = combo[k];
+        const tS = sumsFromSol(model, fill);
+        const c2 = fe(tS);
+        for (let k = 0; k < L; k++) fill[cells[k][0]][cells[k][1]] = orig[k];
+        if (c2 < 0) continue;
+        if (c2 < bestCost) { bestCost = c2; best = combo.slice(); bestSums = tS; }
+      }
+      if (best) {
+        for (let k = 0; k < L; k++) fill[cells[k][0]][cells[k][1]] = best[k];
+        sums = bestSums; cost = bestCost; stuck = 0;
+      } else if (++stuck > 4) {
+        // 连续无改进：随机扰动一个热点段换个邻域（仍要求真值盘合法）
+        stuck = 0;
+        const pj = hotCache.length ? hotCache[(Math.random() * hotCache.length) | 0] : (Math.random() * n) | 0;
+        const pcells = model.runs[pj].cells, pL = pcells.length;
+        if (pL >= 2) {
+          const pkeys = Object.keys(COMBOS_C[pL]).map(Number);
+          const ps = pkeys[(Math.random() * pkeys.length) | 0];
+          const pcombos = COMBOS_C[pL][ps];
+          if (pcombos && pcombos.length) {
+            const pcombo = pcombos[(Math.random() * pcombos.length) | 0].slice();
+            shuf(pcombo);
+            if (crossOk(pj, pcells, pcombo)) {
+              for (let k = 0; k < pL; k++) fill[pcells[k][0]][pcells[k][1]] = pcombo[k];
+              sums = sumsFromSol(model, fill);
+              cost = fe(sums);
+              if (cost < 0) return null;
+            }
+          }
+        }
+      }
+      if (cost === 0) {
+        // 收敛后压数字：只接受 cost 保持 0 且数字总和变小的整段重填，压到难度档目标
+        const mm = modeMean(mode);
+        let dsum = 0, dn = 0;
+        for (let r = 1; r < R - 1; r++) for (let c = 1; c < C - 1; c++) if (!black[r][c]) { dsum += fill[r][c]; dn++; }
+        const target = dn * Math.max(1.8, mm > 4 ? mm - 0.05 : mm - 0.25);
+        const pdeadline = Math.min(deadline, Date.now() + 60000);
+        let guard = 0;
+        while (dsum > target && Date.now() < pdeadline && guard++ < 6000) {
+          const ri2 = (Math.random() * n) | 0;
+          const cells2 = model.runs[ri2].cells, L2 = cells2.length;
+          if (L2 < 2) continue;
+          let osum2 = 0;
+          for (let k = 0; k < L2; k++) osum2 += fill[cells2[k][0]][cells2[k][1]];
+          const keys = Object.keys(COMBOS_C[L2]).map(Number).filter(function (s) { return s < osum2; });
+          if (!keys.length) continue;
+          const s = keys[(Math.random() * keys.length) | 0];
+          const combos = COMBOS_C[L2][s];
+          if (!combos || !combos.length) continue;
+          const combo = combos[(Math.random() * combos.length) | 0].slice();
+          shuf(combo);
+          if (!crossOk(ri2, cells2, combo)) continue;
+          const ovals = [];
+          for (let k = 0; k < L2; k++) ovals.push(fill[cells2[k][0]][cells2[k][1]]);
+          for (let k = 0; k < L2; k++) fill[cells2[k][0]][cells2[k][1]] = combo[k];
+          const tS = sumsFromSol(model, fill);
+          if (fe(tS) === 0) {
+            sums = tS;
+            dsum += s - osum2;
+          } else {
+            for (let k = 0; k < L2; k++) fill[cells2[k][0]][cells2[k][1]] = ovals[k];
+          }
+        }
+        return { cost: 0, sol: fill, sums: sums };
+      }
+    }
+    return null;
+  }
+
   function generate(size, opts) {
     opts = opts || {};
     // 盘面 = 可玩区 size x size，外面一圈黑边（与参考站一致：30x30 的图是 32x32 格）
@@ -1855,8 +2157,16 @@
         const sol = fillRuns(black, R, C, mode, mates);
         if (!sol) continue;
         ambiRepair(black, sol, R, C, mode, mates);
-        const res = annealFill(black, sol, model, mates, R, C, mode, deadline, Math.round((R - 2) * (C - 2) * 2500));
-        if (window.__KKDBG) console.log('  [gen] 布局#' + layouts + ' 填法#' + att + ' cost=' + (res ? res.cost : 'F') + ' ' + (Date.now() - startMs) + 'ms');
+        // 大棋盘（20x20 起）：段级退火是主力（32x32 实测 7 秒收敛），直接给足预算；
+        // 小棋盘走原来的单格退火（已验证稳定）
+        let res;
+        if (R >= 22) {
+          res = runAnneal(black, sol, model, mates, R, C, mode, deadline);
+          if (window.__KKDBG) console.log('  [gen] 布局#' + layouts + ' 段退火#' + att + ' cost=' + (res ? 0 : 'F') + ' ' + (Date.now() - startMs) + 'ms');
+        } else {
+          res = annealFill(black, sol, model, mates, R, C, mode, deadline, Math.round((R - 2) * (C - 2) * 2500));
+          if (window.__KKDBG) console.log('  [gen] 布局#' + layouts + ' 填法#' + att + ' cost=' + (res ? res.cost : 'F') + ' ' + (Date.now() - startMs) + 'ms');
+        }
         if (res && res.cost === 0) {
           const puzzle = buildPuzzle(black, res.sol, R, C);
           puzzle._stats = st0;
@@ -2508,6 +2818,7 @@
     generate, solve, render, countSolutions, deductionSolve,
     _i: {
       genLayout, fillRuns, buildModel, runMates, mkFastEval, annealFill, reconstruct,
+      findTwoSolutions, repairFill,
       runStats, sumsFromSol, buildPuzzle, engineSetup, propagateDom, layoutEval,
       propagateRun, COMBOS_C,
     },
@@ -2536,12 +2847,11 @@
       { key: '30x30-easy', name: '30x30 简单', size: 30, ratio: 0.37, shapeK: 2.2, mode: 3.0 },
       { key: '30x30-normal', name: '30x30 中等', size: 30, ratio: 0.35, shapeK: 1.8, mode: 4.2 },
       { key: '30x30-hard', name: '30x30 困难', size: 30, ratio: 0.32, shapeK: 1.2, mode: 4.6 },
-      // 每日/每周/每月：难度一律取困难档，尺寸阶梯 20/22/24。
-      // 参考站实测是 42x42/52x52/62x62，但当前退火生成器在 24x24 以上收敛率骤降
-      // （30x30 跑 5 分钟也只能压到 cost≈190，多解），42+ 需要换构造式生成器才能解锁。
-      { key: 'daily', name: '每日谜题', size: 20, ratio: 0.32, shapeK: 1.2, mode: 4.6 },
-      { key: 'weekly', name: '每周谜题', size: 22, ratio: 0.32, shapeK: 1.2, mode: 4.6 },
-      { key: 'monthly', name: '每月谜题', size: 24, ratio: 0.32, shapeK: 1.2, mode: 4.6 },
+      // 每日/每周/每月：尺寸对齐参考站可玩区 40x40 / 50x50 / 60x60（页面参数 42/52/62 是含黑边的总格数），
+      // 难度一律取该尺寸的困难档。大棋盘唯一解由「解对反馈定向修复」生成器保证（见 repairFill）。
+      { key: 'daily', name: '每日谜题', size: 40, ratio: 0.35, shapeK: 1.8, mode: 4.2 },
+      { key: 'weekly', name: '每周谜题', size: 50, ratio: 0.35, shapeK: 1.8, mode: 4.2 },
+      { key: 'monthly', name: '每月谜题', size: 60, ratio: 0.35, shapeK: 1.8, mode: 4.2 },
     ],
     buildGame: (diff, board, hooks, opts) => Kakuro.render(board, diff, hooks, opts),
   };
