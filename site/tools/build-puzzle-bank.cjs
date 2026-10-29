@@ -209,9 +209,9 @@ const CONFIGS = {
       { level: '20x20 简单', gen: { size: 20, ratio: 0.37, shapeK: 2.2, mode: 3.0, maxMs: 60000 } },
       { level: '20x20 中等', gen: { size: 20, ratio: 0.35, shapeK: 1.8, mode: 4.2, maxMs: 60000 } },
       { level: '20x20 困难', gen: { size: 20, ratio: 0.32, shapeK: 1.2, mode: 4.6, maxMs: 60000 } },
-      { level: '30x30 简单', gen: { size: 30, ratio: 0.37, shapeK: 2.2, mode: 3.0, maxMs: 150000 }, n: 4 },
-      { level: '30x30 中等', gen: { size: 30, ratio: 0.35, shapeK: 1.8, mode: 4.2, maxMs: 150000 }, n: 4 },
-      { level: '30x30 困难', gen: { size: 30, ratio: 0.32, shapeK: 1.2, mode: 4.6, maxMs: 150000 }, n: 4 },
+      { level: '30x30 简单', gen: { size: 30, ratio: 0.37, shapeK: 2.2, mode: 3.0, maxMs: 150000 } },
+      { level: '30x30 中等', gen: { size: 30, ratio: 0.35, shapeK: 1.8, mode: 4.2, maxMs: 150000 } },
+      { level: '30x30 困难', gen: { size: 30, ratio: 0.32, shapeK: 1.2, mode: 4.6, maxMs: 150000 } },
     ],
     periodic: {
       // 尺寸对齐参考站可玩区：40x40 / 50x50 / 60x60（页面参数 42/52/62 含黑边），难度取该尺寸的困难档。
@@ -222,11 +222,34 @@ const CONFIGS = {
       monthly: { gen: { size: 60, ratio: 0.35, shapeK: 1.8, mode: 4.2, maxMs: 1200000 }, replay: 6 },
     },
     practiceN: DRY ? 2 : 10,
-    // 硬要求：无单格笼子 + 解必须唯一（与 js/kakuro.js 的生成口径一致）
+    // 白格连通性：所有白格必须同属一个正交连通分量，出现「分区（孤岛）」即判废。
+    //   —— 这是 2026-10-29 补上的闸门。此前 verify 只查了「无单格笼子 + 唯一解」，
+    //      漏掉了连通性，导致练习题库 98/138 题带孤岛（20x20/30x30 全军覆没）。
+    //      引擎 genLayout 内部也把连通性当硬约束，这里是二次校验，两道保险。
     verify: (p) => {
       const R = p.R, C = p.C, g = p.grid;
+      // ① 无单格笼子（横段/竖段长度都 ≥ 2）
       for (let r = 1; r < R; r++) { let c = 1; while (c < C) { if (g[r][c].b) { c++; continue; } const s = c; while (c < C && !g[r][c].b) c++; if (c - s < 2) return false; } }
       for (let c = 1; c < C; c++) { let r = 1; while (r < R) { if (g[r][c].b) { r++; continue; } const s = r; while (r < R && !g[r][c].b) r++; if (r - s < 2) return false; } }
+      // ② 白格必须全连通（无分区/孤岛）
+      const seen = [];
+      for (let r = 0; r < R; r++) seen.push(new Array(C).fill(false));
+      const isW = (r, c) => r >= 0 && r < R && c >= 0 && c < C && !g[r][c].b;
+      let blocks = 0, seedR = -1, seedC = -1;
+      for (let r = 0; r < R && seedR < 0; r++) for (let c = 0; c < C; c++) if (isW(r, c)) { seedR = r; seedC = c; break; }
+      if (seedR < 0) return false;                       // 一个白格都没有，废题
+      const st = [[seedR, seedC]]; seen[seedR][seedC] = true;
+      while (st.length) {
+        const [a, b] = st.pop();
+        for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const na = a + dr, nb = b + dc;
+          if (isW(na, nb) && !seen[na][nb]) { seen[na][nb] = true; st.push([na, nb]); }
+        }
+      }
+      let white = 0;
+      for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) if (isW(r, c)) white++;
+      for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) if (isW(r, c) && !seen[r][c]) return false;
+      // ③ 唯一解（引擎已保证，这里二次校验）
       return ENG.countSolutions(g, R, C, 2) === 1;
     },
   },

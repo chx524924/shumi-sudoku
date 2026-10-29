@@ -20,7 +20,7 @@
     { id: 'lightup',      name: '点灯',     icon: '💡', href: 'puzzle.html?g=lightup',   levels: ['简单', '中等', '困难'] },
     { id: 'slitherlink',  name: '数回',     icon: '⟲',  href: 'puzzle.html?g=slitherlink', levels: ['简单', '中等', '困难'] },
     { id: 'bridges',      name: '搭桥',     icon: '🌉', href: 'puzzle.html?g=bridges',   levels: ['简单', '中等', '困难'] },
-    { id: 'kakuro',       name: '卡库罗',   icon: '➕', href: 'puzzle.html?g=kakuro',    levels: ['简单', '中等', '困难'] },
+    { id: 'kakuro',       name: '数和',   icon: '➕', href: 'puzzle.html?g=kakuro',    levels: ['简单', '中等', '困难'] },
   ];
   (function () {
     if (!window.VariantsData || !VariantsData.RULES) return;

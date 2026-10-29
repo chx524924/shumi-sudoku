@@ -37,7 +37,7 @@
             </a>
             <a class="game-card" data-key="kakuro" href="puzzle.html?g=kakuro">
               <div class="thumb"><svg viewBox="0 0 245 150"><rect width="245" height="150" rx="12" fill="#0F141D"/><g transform="translate(72,33)"><rect x="0" y="0" width="105" height="84" rx="4" fill="#1B2230"/><g fill="#0F141D" stroke="#3C4A60"><rect x="0" y="0" width="35" height="28"/><rect x="0" y="56" width="35" height="28"/><rect x="70" y="0" width="35" height="28"/><rect x="35" y="28" width="35" height="28"/><rect x="70" y="56" width="35" height="28"/></g><g font-family="monospace" font-size="10" fill="#7DB4FF"><text x="4" y="18">12</text><text x="4" y="74">9</text><text x="74" y="18">15</text><text x="74" y="74">7</text></g><g font-family="monospace" font-size="12" fill="#E8ECF4" text-anchor="middle"><text x="52" y="20">3</text><text x="17" y="48">1</text><text x="52" y="48">4</text><text x="87" y="48">2</text><text x="17" y="76">2</text><text x="52" y="76">3</text><text x="87" y="76">1</text></g></g></svg></div>
-              <h3>卡库罗 Kakuro</h3>
+              <h3>数和 Kakuro</h3>
               <span class="meta">加法填空</span>
             </a>`;
   function renderInto(el, activeKey) {
