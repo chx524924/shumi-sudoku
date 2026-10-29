@@ -2259,7 +2259,7 @@
     const SETTINGS = {
       markDup: true,    // ① 标记重复数字
       markSum: true,    // ② 标记错误总和
-      hlLine: true,     // ③ 高亮整行整列
+      hlLine: true,     // ③ 高亮当前行和列（仅限所在横向段 + 纵向段）
       hlClue: true,     // ④ 标记当前提示数
       markDone: true,   // ⑤ 标记提示数完成
     };
@@ -2273,9 +2273,12 @@
 
     const values = [];
     const cands = [];
+    // candSpans[r][c]：本格候选数的 9 个 <span>（下标 0 对应数字 1），没候选数时为 null。
+    // ① 标红候选数时要精确定位到单个数字，所以渲染时把引用留下来，避免每次都查 DOM。
+    const candSpans = [];
     for (let r = 0; r < R; r++) {
-      values[r] = []; cands[r] = [];
-      for (let c = 0; c < C; c++) { values[r][c] = 0; cands[r][c] = new Set(); }
+      values[r] = []; cands[r] = []; candSpans[r] = [];
+      for (let c = 0; c < C; c++) { values[r][c] = 0; cands[r][c] = new Set(); candSpans[r][c] = null; }
     }
 
     const wrap = document.createElement('div');
@@ -2403,11 +2406,11 @@
 
     // ===== 设置面板（点「设置」展开，5 个辅助开关）=====
     const SET_DEFS = [
-      ['markDup', '标记重复数字', '同一笼内出现相同数字时，这些数字标红'],
-      ['markSum', '标记错误总和', '笼内数字之和 ≠ 提示数时，提示数标红'],
-      ['hlLine', '高亮整行整列', '选中格子时高亮同行同列（与数独一致）'],
-      ['hlClue', '标记当前提示数', '选中格子时，所属横向/纵向的提示数变色'],
-      ['markDone', '标记提示数完成', '笼内数字之和等于提示数时，提示数变绿'],
+      ['markDup', '标记重复数字', '同段内出现相同确认数字时标红；候选数与已确认数字相同时，候选数也标红'],
+      ['markSum', '标记错误总和', '段内数字之和 ≠ 提示数时，提示数标红'],
+      ['hlLine', '高亮当前行和列', '选中格子时高亮它所在的横向段与纵向段，不跨越到别的笼子'],
+      ['hlClue', '标记当前提示数', '选中格子时，所属横向/纵向段的提示数变色'],
+      ['markDone', '标记提示数完成', '段内数字之和等于提示数时，提示数变绿'],
     ];
     const setPanel = document.createElement('div');
     setPanel.className = 'card kk-settings';
@@ -2460,7 +2463,7 @@
 
     const hintLine = document.createElement('div');
     hintLine.className = 'kk-hint';
-    hintLine.textContent = '点选白格后按键盘 1-9 填入；空格切换候选模式；右键标记候选；Backspace 擦除。';
+    hintLine.textContent = '点选白格后按键盘 1-9 填入；空格/P 切换候选模式；右键标记候选；Backspace 擦除。点操作栏的「设置」可开关 5 个辅助标记。';
     wrap.appendChild(hintLine);
 
     function setPencil(on) {
@@ -2499,17 +2502,18 @@
 .kk-cell{width:var(--kk);height:var(--kk);box-sizing:border-box;position:relative;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:calc(var(--kk) * 0.46);background:#fff;color:#1c2430;border-radius:0;}
 .kk-white{cursor:pointer;transition:background .12s,box-shadow .12s;}
 .kk-white:hover{background:#eef4ff;}
-.kk-white.selected{box-shadow:inset 0 0 0 2.5px #D97706;background:#FFE9A8;}
-/* ③ 同行同列高亮：与数独 .peer 同色 */
+/* 选中格：与数统一致的「蓝色贴边框线条」——用 inset 环画在格子内侧，不占布局、不压候选数 */
+.kk-white.selected{background:rgba(62,139,255,.16);box-shadow:inset 0 0 0 2px #3E8BFF;}
+/* ③ 当前行和列：选中格所在的横向段 + 纵向段（不跨越到别的笼子） */
 .kk-white.kk-peer{background:#FFD966;}
 /* 填入的确认数字：与「标准数独」玩家数字同色（浅色盘 #1A73E8 / 加粗） */
 .kk-white.filled{color:#1A73E8;font-weight:600;}
 /* ① 同一笼内重复数字标红 */
 .kk-white.kk-dup{color:#DC2626;}
 .kk-white.done{background:#e8f7ee;color:#1a7f43;}
-/* 候选模式开：光标（选中格）显示红色虚线 */
-.kk-white.nm-on{outline:2px dashed #EF4444;outline-offset:-3px;background:#fff7f7;}
-.kk-white.nm-on.selected{background:#ffefef;box-shadow:none;}
+/* 候选模式开：光标（选中格）套一圈红色虚线，蓝色选中环保留 */
+.kk-white.nm-on{outline:2px dashed #EF4444;outline-offset:-4px;}
+.kk-white.nm-on.selected{background:rgba(239,68,68,.10);}
 /* 提示格：黑底白字（对齐参考站） */
 .kk-black{background:#20293a;color:#eef3fa;}
 /* 无提示数的纯墙：更深，不画斜线 */
@@ -2522,8 +2526,12 @@
 .kk-right.kk-clue-hl,.kk-down.kk-clue-hl{color:#FBBF24;}
 .kk-right.kk-clue-done,.kk-down.kk-clue-done{color:#34D399;}
 .kk-right.kk-clue-bad,.kk-down.kk-clue-bad{color:#F87171;}
-.kk-cand{position:absolute;inset:2px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);font-size:calc(var(--kk) * 0.22);font-weight:500;color:#7E8AA0;}
-.kk-cand span{display:flex;align-items:center;justify-content:center;}
+/* 候选数 3×3：minmax(0,1fr) 关掉「行最小内容高度」，配合 line-height:1，
+   第三行不会把格子撑破跑到格外（旧写法 repeat(3,1fr) 在小格子上会溢出） */
+.kk-cand{position:absolute;inset:1px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));font-size:calc(var(--kk) * 0.2);font-weight:600;color:#5A6880;line-height:1;overflow:hidden;pointer-events:none;}
+.kk-cand span{display:flex;align-items:center;justify-content:center;line-height:1;min-width:0;min-height:0;}
+/* ① 候选数与同段里已确认的数字重复 → 该候选数标红 */
+.kk-cand span.kk-cand-bad{color:#DC2626;font-weight:800;}
 /* 操作栏（横排，常驻棋盘上方） */
 .kakuro .card{max-width:100%;}
 .kk-tools{flex-direction:row;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 10px;padding:10px 12px;}
@@ -2550,12 +2558,15 @@
     // ===== 设置里的 5 个辅助标记 =====
     // 每次只重算「上一轮标过的元素」，避免 60×60 全盘刷 class 造成卡顿。
     const markedDigits = [];   // ① 标红过的数字格
+    const markedCands = [];    // ① 标红过的候选数 <span>
     const markedClues = [];    // ②④⑤ 改过颜色的提示数
-    const markedPeers = [];    // ③ 行列高亮过的格子
+    const markedPeers = [];    // ③ 行/列高亮过的格子
 
     function clearMarks() {
       for (let i = 0; i < markedDigits.length; i++) markedDigits[i].classList.remove('kk-dup');
       markedDigits.length = 0;
+      for (let i = 0; i < markedCands.length; i++) markedCands[i].classList.remove('kk-cand-bad');
+      markedCands.length = 0;
       for (let i = 0; i < markedClues.length; i++)
         markedClues[i].classList.remove('kk-clue-bad', 'kk-clue-done', 'kk-clue-hl');
       markedClues.length = 0;
@@ -2567,18 +2578,21 @@
       clearMarks();
       const S = SETTINGS;
 
-      // ③ 高亮整行整列（和数独的 .peer 同色 #FFD966，且不包含选中格自己）
+      // ③ 高亮当前行和列：只覆盖选中格所在的「横向段 + 纵向段」，遇黑格即止，不跨越到别的笼子
       if (S.hlLine && selected) {
-        const sr = selected.r, sc = selected.c;
-        for (let c = 0; c < C; c++) {
-          if (c === sc || grid[sr][c].b) continue;
-          cellEls[sr][c].classList.add('kk-peer');
-          markedPeers.push(cellEls[sr][c]);
-        }
-        for (let r = 0; r < R; r++) {
-          if (r === sr || grid[r][sc].b) continue;
-          cellEls[r][sc].classList.add('kk-peer');
-          markedPeers.push(cellEls[r][sc]);
+        const info = cellRun[selected.r][selected.c];
+        if (info) {
+          [info.h, info.v].forEach((ri) => {
+            if (ri < 0) return;
+            const cells = runList[ri].cells;
+            for (let p = 0; p < cells.length; p++) {
+              const cc = cells[p];
+              if (cc.r === selected.r && cc.c === selected.c) continue;
+              const el = cellEls[cc.r][cc.c];
+              el.classList.add('kk-peer');
+              markedPeers.push(el);
+            }
+          });
         }
       }
 
@@ -2607,18 +2621,30 @@
           cnt[v] = (cnt[v] || 0) + 1;
         }
 
-        // ① 同一笼内出现重复数字 → 这些数字标红
-        if (S.markDup && filled > 1) {
-          let dup = false;
-          for (const v in cnt) if (cnt[v] > 1) { dup = true; break; }
-          if (dup) {
-            for (let p = 0; p < run.cells.length; p++) {
-              const cc = run.cells[p];
-              const v = values[cc.r][cc.c];
-              if (v && cnt[v] > 1) {
+        // ① 同一段内出现重复数字 → 这些数字标红；候选数与本段已确认数字相同 → 该候选数也标红
+        if (S.markDup && filled > 0) {
+          const dupVals = new Set();       // 本段出现过 ≥2 次的数字（真正的「重复」）
+          const confVals = new Set();      // 本段出现过的所有已确认数字
+          for (const v in cnt) {
+            confVals.add(+v);
+            if (cnt[v] > 1) dupVals.add(+v);
+          }
+          for (let p = 0; p < run.cells.length; p++) {
+            const cc = run.cells[p];
+            const v = values[cc.r][cc.c];
+            if (v) {
+              if (dupVals.has(v)) {
                 cellEls[cc.r][cc.c].classList.add('kk-dup');
                 markedDigits.push(cellEls[cc.r][cc.c]);
               }
+              continue;
+            }
+            const spans = candSpans[cc.r][cc.c];
+            if (!spans) continue;
+            for (let d = 1; d <= 9; d++) {
+              if (!confVals.has(d)) continue;
+              const sp = spans[d - 1];
+              if (sp) { sp.classList.add('kk-cand-bad'); markedCands.push(sp); }
             }
           }
         }
@@ -2664,6 +2690,7 @@
       if (cands[r][c].has(d)) cands[r][c].delete(d);
       else cands[r][c].add(d);
       renderCell(r, c);
+      refreshMarks();   // 候选数变化要重算 ① 的重复标红
     }
 
     function clearSel() {
@@ -2695,20 +2722,25 @@
         el.textContent = d;
         el.classList.remove('has-cand');
         el.innerHTML = String(d);
+        candSpans[r][c] = null;
       } else if (cands[r][c].size) {
         el.classList.add('has-cand');
         el.innerHTML = '';
         const mg = document.createElement('div');
         mg.className = 'kk-cand';
+        const spans = new Array(9).fill(null);
         for (let k = 1; k <= 9; k++) {
           const s = document.createElement('span');
           s.textContent = cands[r][c].has(k) ? k : '';
           mg.appendChild(s);
+          spans[k - 1] = s;
         }
         el.appendChild(mg);
+        candSpans[r][c] = spans;
       } else {
         el.classList.remove('has-cand');
         el.innerHTML = '';
+        candSpans[r][c] = null;
       }
     }
 
