@@ -2239,6 +2239,34 @@
     if (window.PuzzleBank) PuzzleBank.register('kakuro', (diff && diff.name) || String(size), puzzle);
     const { R, C, grid } = puzzle;
 
+    // ===== 期号与「本期已完成」锁定 =====
+    // 每日/每周/每月：同一期做完就锁定（刷新、重开都只读），等下一期换题后自动解锁重新来。
+    // 自由练习档（periodKey 为空）不受影响，随时可重开。
+    const periodKey = (window.Period && Period.modeOf((diff && diff.name) || '')) ? Period.key(diff.name) : '';
+    const SOLVED_KEY = 'kk-solved-v1';
+    const solveId = periodKey ? ('kakuro|' + ((diff && diff.name) || '') + '|' + periodKey) : '';
+    function loadSolved() {
+      if (!solveId) return false;
+      try {
+        const m = JSON.parse(localStorage.getItem(SOLVED_KEY) || '{}');
+        return !!(m && m[solveId]);
+      } catch (e) { return false; }
+    }
+    function markSolved() {
+      if (!solveId) return;
+      try {
+        const m = JSON.parse(localStorage.getItem(SOLVED_KEY) || '{}');
+        m[solveId] = Date.now();
+        // 只保留最近 400 条记录，防止 localStorage 无限膨胀
+        const ks = Object.keys(m);
+        if (ks.length > 400) {
+          ks.sort((a, b) => m[a] - m[b]);
+          for (let i = 0; i < ks.length - 400; i++) delete m[ks[i]];
+        }
+        localStorage.setItem(SOLVED_KEY, JSON.stringify(m));
+      } catch (e) { /* 隐私模式存不进去就跳过，只影响「刷新后保持已完成」 */ }
+    }
+
     // ===== 段的索引（设置里 ① / ② / ④ / ⑤ 都要靠它定位「笼子」与「提示数」）=====
     const rebuilt = reconstruct(grid, R, C);
     const runList = rebuilt.runs;        // [{type:'H'|'V', cells:[{r,c}], sum, len}]
@@ -2502,8 +2530,8 @@
 .kk-cell{width:var(--kk);height:var(--kk);box-sizing:border-box;position:relative;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:calc(var(--kk) * 0.46);background:#fff;color:#1c2430;border-radius:0;}
 .kk-white{cursor:pointer;transition:background .12s,box-shadow .12s;}
 .kk-white:hover{background:#eef4ff;}
-/* 选中格：与数统一致的「蓝色贴边框线条」——用 inset 环画在格子内侧，不占布局、不压候选数 */
-.kk-white.selected{background:rgba(62,139,255,.16);box-shadow:inset 0 0 0 2px #3E8BFF;}
+/* 选中格：数独同款的「细蓝线」贴边框（1.5px 内环），不挤占内容空间 */
+.kk-white.selected{background:rgba(62,139,255,.14);box-shadow:inset 0 0 0 1.5px #3E8BFF;}
 /* ③ 当前行和列：选中格所在的横向段 + 纵向段（不跨越到别的笼子） */
 .kk-white.kk-peer{background:#FFD966;}
 /* 填入的确认数字：与「标准数独」玩家数字同色（浅色盘 #1A73E8 / 加粗） */
@@ -2511,9 +2539,9 @@
 /* ① 同一笼内重复数字标红 */
 .kk-white.kk-dup{color:#DC2626;}
 .kk-white.done{background:#e8f7ee;color:#1a7f43;}
-/* 候选模式开：光标（选中格）套一圈红色虚线，蓝色选中环保留 */
-.kk-white.nm-on{outline:2px dashed #EF4444;outline-offset:-4px;}
-.kk-white.nm-on.selected{background:rgba(239,68,68,.10);}
+/* 候选模式开：把蓝色细环换成红色细虚线环（单层，不再叠加双框） */
+.kk-white.nm-on{outline:none;}
+.kk-white.nm-on.selected{background:rgba(239,68,68,.08);box-shadow:inset 0 0 0 1.5px #EF4444;}
 /* 提示格：黑底白字（对齐参考站） */
 .kk-black{background:#20293a;color:#eef3fa;}
 /* 无提示数的纯墙：更深，不画斜线 */
@@ -2685,7 +2713,7 @@
     }
 
     function toggleCand(r, c, d) {
-      if (values[r][c] !== 0) return;
+      if (done || values[r][c] !== 0) return;
       pushHistory(r, c);
       if (cands[r][c].has(d)) cands[r][c].delete(d);
       else cands[r][c].add(d);
@@ -2699,7 +2727,7 @@
     }
 
     function setValue(r, c, d) {
-      if (grid[r][c].b) return;
+      if (done || grid[r][c].b) return;
       // ① 再按一次同一个数字 = 擦除（和数独的手感一致，不必再去点「擦除」）
       if (d !== 0 && values[r][c] === d) d = 0;
       if (values[r][c] === d && !cands[r][c].size) return;
@@ -2799,6 +2827,7 @@
       for (let r = 0; r < R; r++)
         for (let c = 0; c < C; c++)
           cellEls[r][c].classList.add('done');
+      markSolved();       // 期号谜题：记住「本期已完成」，刷新/重开后保持锁定
       hooks.solved(0);
     }
 
@@ -2831,6 +2860,17 @@
     }
 
     setPencil(false);
+    // 期号谜题「本期已完成」：直接以完成态展示并锁定（不触发 solved 上报，避免重复记成绩）
+    if (loadSolved()) {
+      done = true;
+      for (let r = 1; r < R; r++)
+        for (let c = 1; c < C; c++)
+          if (!grid[r][c].b) { values[r][c] = grid[r][c].sol; renderCell(r, c); }
+      for (let r = 0; r < R; r++)
+        for (let c = 0; c < C; c++)
+          cellEls[r][c].classList.add('done');
+      setStatus('本期谜题已完成，等下一期更新后自动解锁可再做');
+    }
     refreshMarks();     // 开局先按设置刷一遍（此时所有数组已初始化）
     document.addEventListener('keydown', onKey);
 
