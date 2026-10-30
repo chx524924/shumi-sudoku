@@ -23,6 +23,7 @@
     let selected = -1;
     let settings = { same: true, peer: true, auto: false };
     let errorCells = new Set();
+    const UNDO_LIMIT = 10;   // 撤销栈上限：最多可连续撤销 10 步
     let history = [], finished = false, hintsLeft = 3, checksLeft = 3, mistakes = 0, elapsed = 0, timerId = null;
     let cellEls = [], gameStarted = false, notesMode = false;
     let currentRankTab = 'day';
@@ -268,7 +269,8 @@
       const lab = tg.querySelector('.tg-label'); if (lab) lab.textContent = notesMode ? '笔记模式：开' : '笔记模式：关';
       updateHighlights(); // 刷新红色虚线框
     }
-    function snapshot() { history.push({ board: board.slice(), notes: notes.map(s => new Set(s)), given: given.slice(), hintFlag: hintFlag.slice() }); if (history.length > 100) history.shift(); }
+    // 撤销栈上限 10 步（超过则丢弃最早的一步）
+    function snapshot() { history.push({ board: board.slice(), notes: notes.map(s => new Set(s)), given: given.slice(), hintFlag: hintFlag.slice() }); if (history.length > UNDO_LIMIT) history.shift(); }
     function ensureTimerRunning() { if (!timerId) startTimer(); }
     /* 输入数字：
        - 笔记模式 ON（空格切换）：在空格内增删「候选数」；已填确认数的格子忽略

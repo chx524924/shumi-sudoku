@@ -656,6 +656,7 @@
     let dragTarget = null;      // 模式2/3拖动时统一设置的目标状态
     let dragMode1Action = null; // 模式1拖动时的动作 black/x/clear
     let hoverR = -1, hoverC = -1;
+    const UNDO_LIMIT = 10;   // 撤销栈上限：最多可连续撤销 10 步
     const history = [];         // 撤销栈：每次手势（按下→松开）前的棋盘快照
     let pendingSnap = null;     // 当前手势开始时的快照
 
@@ -900,7 +901,7 @@
         if (!done) {
           let changed = false;
           for (let r = 0; r < R && !changed; r++) for (let c = 0; c < C; c++) if (pendingSnap[r][c] !== state[r][c]) { changed = true; break; }
-          if (changed) { history.push(pendingSnap); if (history.length > 200) history.shift(); }
+          if (changed) { history.push(pendingSnap); if (history.length > UNDO_LIMIT) history.shift(); }
         }
         pendingSnap = null;
       }
@@ -984,7 +985,7 @@
   global.PuzzleGames['nonogram'] = {
     gameId: 'nonogram',
     title: '数织 Nonogram',
-    desc: '游戏棋盘中的每个格子都需要涂成黑色或标记为X。棋盘每一行或每一列的提示数和该行或该列上每一组相邻的黑色方格的长度以相同顺序一一对应。游戏目标是要找出所有的黑色方格。左击一个方格以涂黑，右击以打叉。按住并拖动来标记多个方格。',
+    desc: '游戏棋盘中的每个格子都需要涂成黑色或标记为X。棋盘每一行或每一列的提示数和该行或该列上每一组相邻的黑色方格的长度以相同顺序一一对应。游戏目标是要找出所有的黑色方格。左击一个方格以涂黑，右击以打叉。按住并拖动来标记多个方格。快捷键：Ctrl+Z 撤销（最多 10 步）。',
     difficulties: [
       { key: '5x5', name: '5x5', R: 5, C: 5 },
       { key: '10x10', name: '10x10', R: 10, C: 10 },

@@ -58,6 +58,7 @@
   let selected = -1;
   let settings = { same: true, peer: true, auto: false };
   let errorCells = new Set();
+  const UNDO_LIMIT = 10;   // 撤销栈上限：最多可连续撤销 10 步
   let history = [];
   let finished = false;
   let hintsLeft = 3;
@@ -564,7 +565,7 @@
       given: given.slice(),
       hintFlag: hintFlag.slice(),
     });
-    if (history.length > 100) history.shift();
+    if (history.length > UNDO_LIMIT) history.shift();
   }
 
   function ensureTimerRunning() {
@@ -869,6 +870,8 @@
 
   /* 键盘操作 */
   document.addEventListener('keydown', e => {
+    // Ctrl/Cmd + Z：撤销（与「撤销」按钮等价，最多 10 步）
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); undo(); return; }
     if (overlay.classList.contains('show')) return;
     if (!gameStarted) return; // 大厅状态下不响应键盘
     if (finished) return;

@@ -36,6 +36,7 @@
     let selected = -1;
     let settings = { same: true, peer: true, auto: false };
     let errorCells = new Set();
+    const UNDO_LIMIT = 10;   // 撤销栈上限：最多可连续撤销 10 步
     let history = [], finished = false, hintsLeft = 3, mistakes = 0, elapsed = 0, timerId = null;
     let cellEls = [], gameStarted = false, notesMode = false;
     let currentRankTab = 'day';
@@ -296,7 +297,7 @@
       tg.setAttribute('aria-pressed', notesMode ? 'true' : 'false');
       const lab = tg.querySelector('.tg-label'); if (lab) lab.textContent = notesMode ? '笔记模式：开' : '笔记模式：关';
     }
-    function snapshot() { history.push({ board: board.slice(), notes: notes.map(s => new Set(s)), given: given.slice(), hintFlag: hintFlag.slice() }); if (history.length > 200) history.shift(); }
+    function snapshot() { history.push({ board: board.slice(), notes: notes.map(s => new Set(s)), given: given.slice(), hintFlag: hintFlag.slice() }); if (history.length > UNDO_LIMIT) history.shift(); }
     function ensureTimerRunning() { if (!timerId) startTimer(); }
     function inputNumber(n) {
       if (selected < 0 || finished || given[selected]) return;
@@ -476,6 +477,8 @@
       bsw?.addEventListener('click', () => { Auth.logout(); Auth.open().then(updateProfileUI).catch(() => {}); });
       document.addEventListener('keydown', function kd(e) {
         if (e.key === 'Escape') { const sp2 = $('settings-pop'); if (sp2?.classList.contains('show')) closeSettings(); }
+        // Ctrl/Cmd + Z：撤销（与「撤销」按钮等价，最多 10 步）
+        if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); undo(); return; }
         const o = $('overlay'); if (o && o.classList.contains('show')) return;
         if (!gameStarted || finished) return;
         if (e.key >= '1' && e.key <= '9') { inputNumber(+e.key); e.preventDefault(); return; }

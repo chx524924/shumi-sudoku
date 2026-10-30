@@ -333,6 +333,7 @@
     let selected = -1;
     let settings = { same: true, peer: true, auto: false };
     let errorCells = new Set();
+    const UNDO_LIMIT = 10;   // 撤销栈上限：最多可连续撤销 10 步
     let history = [], finished = false, hintsLeft = 3, mistakes = 0, elapsed = 0, timerId = null;
     let notesMode = false, gameStarted = false, currentRankTab = 'day';
     let cellEls = [], numEls = [], noteEls = [];
@@ -509,7 +510,7 @@
       const lab = tg.querySelector('.tg-label'); if (lab) lab.textContent = notesMode ? '笔记模式：开' : '笔记模式：关';
       updateHighlights();
     }
-    function snapshot() { history.push({ board: board.slice(), notes: notes.map(s => new Set(s)), given: given.slice(), hintFlag: hintFlag.slice() }); if (history.length > 100) history.shift(); }
+    function snapshot() { history.push({ board: board.slice(), notes: notes.map(s => new Set(s)), given: given.slice(), hintFlag: hintFlag.slice() }); if (history.length > UNDO_LIMIT) history.shift(); }
     function ensureTimerRunning() { if (!timerId) startTimer(); }
 
     function inputNumber(n) {

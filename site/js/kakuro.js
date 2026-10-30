@@ -2372,10 +2372,11 @@
     wrap.appendChild(scroller);
 
     // ===== 撤销栈（操作栏「撤销」用）=====
+    const UNDO_LIMIT = 10;   // 撤销栈上限：最多可连续撤销 10 步
     const history = [];
     function pushHistory(r, c) {
       history.push({ r, c, v: values[r][c], cand: Array.from(cands[r][c]) });
-      if (history.length > 300) history.shift();
+      if (history.length > UNDO_LIMIT) history.shift();
     }
 
     // ===== 操作栏（对齐数独的「操作」卡，横排常驻在棋盘上方）=====
@@ -2422,7 +2423,7 @@
     const candToggle = document.createElement('button');
     candToggle.className = 'mode-toggle off kk-candtoggle';
     candToggle.setAttribute('aria-pressed', 'false');
-    candToggle.innerHTML = '<span class="tg-dot"></span><span class="tg-label">候选模式：关</span>';
+    candToggle.innerHTML = '<span class="tg-dot"></span><span class="tg-label">笔记模式：关</span>';
     candToggle.addEventListener('click', () => setPencil(!pencil));
     tools.appendChild(candToggle);
     const modeHint = document.createElement('span');
@@ -2491,7 +2492,7 @@
 
     const hintLine = document.createElement('div');
     hintLine.className = 'kk-hint';
-    hintLine.textContent = '点选白格后按键盘 1-9 填入；空格/P 切换候选模式；右键标记候选；Backspace 擦除。点操作栏的「设置」可开关 5 个辅助标记。';
+    hintLine.textContent = '点选白格后按键盘 1-9 填入；空格/P 切换笔记模式；右键标记笔记；Backspace 擦除；Ctrl+Z 撤销（最多 10 步）。点操作栏的「设置」可开关 5 个辅助标记。';
     wrap.appendChild(hintLine);
 
     function setPencil(on) {
@@ -2500,10 +2501,10 @@
       candToggle.classList.toggle('off', !pencil);
       candToggle.setAttribute('aria-pressed', pencil ? 'true' : 'false');
       const lab = candToggle.querySelector('.tg-label');
-      if (lab) lab.textContent = pencil ? '候选模式：开' : '候选模式：关';
+      if (lab) lab.textContent = pencil ? '笔记模式：开' : '笔记模式：关';
       syncCursor();
     }
-    // 光标（选中格）在候选模式下显示红色虚线
+    // 光标（选中格）在笔记模式下显示红色虚线
     function syncCursor() {
       if (!selected) return;
       cellEls[selected.r][selected.c].classList.toggle('nm-on', pencil && !grid[selected.r][selected.c].b);
@@ -2540,8 +2541,8 @@
 /* ① 同一笼内重复数字标红 */
 .kk-white.kk-dup{color:#DC2626;}
 .kk-white.done{background:#e8f7ee;color:#1a7f43;}
-/* 候选模式开：把蓝色细环换成红色细虚线环（单层，不再叠加双框） */
-/* 候选模式开：单层红色细虚线框（替换蓝色实心环），底色仍是黄色 */
+/* 笔记模式开：把蓝色细环换成红色细虚线环（单层，不再叠加双框） */
+/* 笔记模式开：单层红色细虚线框（替换蓝色实心环），底色仍是黄色 */
 .kk-white.nm-on{outline:none;}
 .kk-white.nm-on.selected{background:#FFE9A8;box-shadow:none;outline:2px dashed #EF4444;outline-offset:-2px;}
 /* 提示格：黑底白字（对齐参考站） */
@@ -2704,7 +2705,7 @@
       }
       selected = { r, c };
       cellEls[r][c].classList.add('selected');
-      syncCursor();      // 候选模式下光标显示红色虚线
+      syncCursor();      // 笔记模式下光标显示红色虚线
       refreshMarks();    // ③ 行列高亮 / ④ 当前提示数
     }
 
@@ -2837,7 +2838,9 @@
       if (done) return;
       const tag = e.target && e.target.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      // 空格：切换候选模式（与数独一致），不需要先选中格子
+      // Ctrl/Cmd + Z：撤销（与「撤销」按钮等价，最多 10 步）
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); undo(); return; }
+      // 空格：切换笔记模式（与数独一致），不需要先选中格子
       if (e.code === 'Space' || e.key === ' ' || e.key === 'Spacebar') {
         setPencil(!pencil); e.preventDefault(); return;
       }
@@ -2902,7 +2905,7 @@
   global.PuzzleGames['kakuro'] = {
     gameId: 'kakuro',
     title: '数和 Kakuro',
-    desc: '在白格填入 1-9，使每个连续白格段的和等于提示数且段内数字不重复。每个提示数都是至少两格相加。',
+    desc: '在白格填入 1-9，使每个连续白格段的和等于提示数且段内数字不重复。每个提示数都是至少两格相加。快捷键：空格切换笔记模式；Ctrl+Z 撤销（最多 10 步）。',
     difficulties: [
       // 难度只用两个杠杆：① 数字整体大小（mode = 目标数字均值）② 内部黑格密度（ratio，越大白格越少、段越短）
       // 实测参考站：简单解的数字均值 2.9 / 提示均值 7.7，中等 4.4 / 12.0，困难 4.5 / 12.9-14.3。
