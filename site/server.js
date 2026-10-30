@@ -463,6 +463,20 @@ async function handleApi(req, res, url) {
     return sendJSON(res, 200, { ok: true, period, board });
   }
 
+  // 难度清单（琅琊榜用）：?game=kakuro → 该游戏全部档位名（含尺寸与每日/每周/每月）
+  // 数据源 data/levels.json，由 tools/gen-level-manifest.cjs 从各引擎真实注册表导出
+  if (route === '/api/levels' && req.method === 'GET') {
+    const game = url.searchParams.get('game') || '';
+    try {
+      const raw = fs.readFileSync(path.join(ROOT, 'data', 'levels.json'), 'utf8');
+      const j = JSON.parse(raw);
+      const levels = (j.games && j.games[game]) || [];
+      return sendJSON(res, 200, { ok: true, game, levels });
+    } catch (e) {
+      return sendJSON(res, 200, { ok: true, game, levels: [] });
+    }
+  }
+
   // 平均成绩榜（琅琊榜 AO3/AO5/AO10）：?game=&level=&n=3|5|10&clientId=
   if (route === '/api/ao' && req.method === 'GET') {
     const n = ['3', '5', '10'].includes(url.searchParams.get('n')) ? Number(url.searchParams.get('n')) : 3;

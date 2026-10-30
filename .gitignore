@@ -6,7 +6,11 @@ node_modules/
 *.log
 
 # 运行时数据（排行榜状态，不入库；部署后由服务器在 DATA_DIR 自动生成）
-site/data/
+# 注意：只排除目录内容、不排除目录本身，否则下面的例外无法生效
+# （Git 规则：父目录被整体排除时，子文件无法用 ! 重新纳入）
+site/data/*
+# 例外：各游戏难度档位清单（由 tools/gen-level-manifest.cjs 生成，琅琊榜要用，必须入库）
+!site/data/levels.json
 
 # 系统 / 编辑器
 .DS_Store
