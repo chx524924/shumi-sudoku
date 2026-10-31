@@ -314,7 +314,7 @@
   // keepPuzzle=true：「重来一遍」——沿用同一道题，只清空填写 / 计时 / 撤销 / 提示次数
   function newGame(lv, keepPuzzle) {
     if (lv) level = lv;
-    currentLevelEl.textContent = level;
+    if (currentLevelEl) currentLevelEl.textContent = level;
     // 同步棋盘下方「题目日期」下拉框（非日/周/月难度自动隐藏）
     if (window.Period) Period.sync(level);
 

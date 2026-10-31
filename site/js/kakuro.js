@@ -2382,14 +2382,17 @@
     // ===== 操作栏（对齐数独的「操作」卡，横排常驻在棋盘上方）=====
     // 大棋盘（30×30）高达 937px，操作栏放在棋盘下方会被挤出可视区，所以放在棋盘正上方。
     const tools = document.createElement('div');
-    tools.className = 'card kk-tools';
+    tools.className = 'card kk-tools ops-bar';
+    const toolsRow1 = document.createElement('div');
+    toolsRow1.className = 'ops-row';
+    tools.appendChild(toolsRow1);
     const toolsTitle = document.createElement('span');
     toolsTitle.className = 'c-title';
     toolsTitle.textContent = '操作';
-    tools.appendChild(toolsTitle);
+    toolsRow1.appendChild(toolsTitle);
     const toolsGrid = document.createElement('div');
     toolsGrid.className = 'kk-actions';
-    tools.appendChild(toolsGrid);
+    toolsRow1.appendChild(toolsGrid);
 
     const ICON = {
       undo: '<svg viewBox="0 0 24 24" fill="none"><path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -2417,19 +2420,19 @@
     checkBtn.addEventListener('click', doCheck);
 
     // 输入模式：候选开关（与数独同款 mode-toggle，空格快捷键）
-    const barSep = document.createElement('span');
-    barSep.className = 'kk-bar-sep';
-    tools.appendChild(barSep);
+    const toolsRow2 = document.createElement('div');
+    toolsRow2.className = 'ops-row';
+    tools.appendChild(toolsRow2);
     const candToggle = document.createElement('button');
     candToggle.className = 'mode-toggle off kk-candtoggle';
     candToggle.setAttribute('aria-pressed', 'false');
     candToggle.innerHTML = '<span class="tg-dot"></span><span class="tg-label">笔记模式：关</span>';
     candToggle.addEventListener('click', () => setPencil(!pencil));
-    tools.appendChild(candToggle);
+    toolsRow2.appendChild(candToggle);
     const modeHint = document.createElement('span');
     modeHint.className = 'mode-hint';
     modeHint.innerHTML = '按 <kbd>空格</kbd> 切换';
-    tools.appendChild(modeHint);
+    toolsRow2.appendChild(modeHint);
 
     wrap.insertBefore(tools, scroller);
 
@@ -2565,7 +2568,7 @@
 .kk-cand span.kk-cand-bad{color:#DC2626;font-weight:800;}
 /* 操作栏（横排，常驻棋盘上方） */
 .kakuro .card{max-width:100%;}
-.kk-tools{flex-direction:row;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 10px;padding:10px 12px;}
+.kk-tools{justify-content:center;gap:9px;padding:10px 12px;}
 .kk-tools .c-title{font-size:11.5px;letter-spacing:1px;margin-right:2px;}
 .kk-actions{display:flex;gap:8px;flex-wrap:wrap;}
 .kk-tools .action-btn{height:38px;padding:0 12px 0 9px;border-radius:9px;width:auto;min-width:92px;}

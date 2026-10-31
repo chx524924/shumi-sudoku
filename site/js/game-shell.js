@@ -137,6 +137,66 @@
     }
     if (backBtn && backBtn.parentNode) backBtn.remove();
 
+    // —— 棋盘上方统一操作栏：把「操作」卡与「输入模式」卡合并成两行（所有游戏一致）——
+    (function buildOpsBar() {
+      var boardCol = ab.querySelector('.board-col');
+      if (!boardCol) return;
+      var actionsGrid = ab.querySelector('.actions-grid');
+      var notesBtn = ab.querySelector('#tg-notes');
+      if (!actionsGrid && !notesBtn) return;
+
+      var bar = document.createElement('div');
+      bar.className = 'card ops-bar';
+      bar.id = 'ops-bar';
+
+      // 第一行：操作 + 按钮（顺序统一：撤销 / 擦除 / 提示 / 检查 / 分享 / 设置）
+      var row1 = document.createElement('div');
+      row1.className = 'ops-row';
+      var title = document.createElement('span');
+      title.className = 'c-title';
+      title.textContent = '操作';
+      row1.appendChild(title);
+
+      ['btn-undo', 'btn-erase', 'btn-hint', 'btn-check'].forEach(function (id) {
+        var b = ab.querySelector('#' + id);
+        if (b) row1.appendChild(b);
+      });
+      if (actionsGrid) {
+        Array.prototype.slice.call(actionsGrid.children).forEach(function (b) {
+          if (!b.id || ['btn-undo', 'btn-erase', 'btn-hint', 'btn-check'].indexOf(b.id) === -1) row1.appendChild(b);
+        });
+      }
+      // 设置：把统计栏的齿轮搬进操作栏，改成带文字的按钮
+      var gear = ab.querySelector('#btn-settings');
+      if (gear) {
+        gear.className = 'action-btn';
+        gear.innerHTML =
+          '<svg width="18" height="18" viewBox="0 0 24 24" fill="none">' +
+          '<circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="2"/>' +
+          '<path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' +
+          '</svg><span>设置</span>';
+        row1.appendChild(gear);
+      }
+      bar.appendChild(row1);
+
+      // 第二行：笔记模式开关 + 空格提示
+      var row2 = document.createElement('div');
+      row2.className = 'ops-row';
+      if (notesBtn) row2.appendChild(notesBtn);
+      var modeHint = ab.querySelector('.mode-hint');
+      if (modeHint) row2.appendChild(modeHint);
+      if (row2.children.length) bar.appendChild(row2);
+
+      boardCol.insertBefore(bar, boardCol.firstChild);
+
+      // 搬空的旧卡片（操作 / 输入模式）直接移除
+      Array.prototype.forEach.call(ab.querySelectorAll('.control-col .card'), function (c) {
+        if (!c.querySelector('.action-btn, .mode-toggle, .rank-list, .rank-tabs, .new-game')) {
+          if (c.parentNode) c.parentNode.removeChild(c);
+        }
+      });
+    })();
+
     // 移除原顶部导航栏（首页无导航，保持一致）
     const topNav = document.querySelector('.game-top') || document.querySelector('nav.nav');
     if (topNav) topNav.remove();
