@@ -633,7 +633,7 @@ kbd{
 }
 .zone-bd{display:flex;gap:24px;align-items:flex-start}
 .zone-c{flex:1;min-width:0;display:flex;flex-direction:column;gap:28px}
-.zone-d{width:320px;flex-shrink:0;display:flex;flex-direction:column;gap:16px}
+.zone-d{width:160px;flex-shrink:0;display:flex;flex-direction:column;gap:16px;position:sticky;top:16px;align-self:flex-start}
 .slot-building{border:1px dashed var(--line);border-radius:14px;padding:18px;text-align:center;color:var(--text-3);font-size:14px;background:var(--surface)}
 .ad-box{min-height:250px;border:1px dashed var(--line);border-radius:14px;display:flex;align-items:center;justify-content:center;color:var(--text-3);font-size:12px}
 
@@ -653,10 +653,15 @@ kbd{
 .brain-shape{fill:#D7DEF0;stroke:#3E8BFF;stroke-width:2}
 .brain-num{fill:#0B1220;font-family:var(--mono);font-size:30px;font-weight:700}
 
-/* 解谜琅琊榜 · 首页入口 */
-.ly-home-entry{display:block;text-decoration:none;transition:border-color .2s}
-.ly-home-entry:hover{border-color:#3E8BFF}
+/* 解谜琅琊榜 · 按钮式入口（首页左栏 + 游戏页 A区，统一样式） */
+.ly-home-entry{display:block;text-decoration:none}
+.ly-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;box-sizing:border-box;border:2px solid var(--accent);border-radius:12px;background:var(--surface);padding:13px 10px;font-size:17px;font-weight:800;color:var(--text);letter-spacing:1px;text-align:center;transition:background .2s,border-color .2s}
+.ly-btn .sp-icon{font-size:18px}
+.ly-home-entry:hover .ly-btn{background:rgba(62,139,255,.12);border-color:#5a9bff}
 .ly-home-desc{font-size:12.5px;color:var(--text-2);line-height:1.7;margin-top:8px}
+.game-ab .gb-brand.ly-entry{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;box-sizing:border-box;border:2px solid var(--accent);border-radius:12px;background:var(--surface);padding:12px 10px;font-size:16px;font-weight:800;color:var(--text);letter-spacing:1px;transition:background .2s,border-color .2s}
+.game-ab .gb-brand.ly-entry:hover{background:rgba(62,139,255,.12);border-color:#5a9bff}
+.game-ab .gb-brand.ly-entry .logo-text{font-size:16px}
 
 /* A 区收窄（180px）：用户卡改为上下堆叠，大脑居中展示 */
 .zone-a .uc-guest,.zone-a .uc-logged{flex-direction:column;align-items:stretch;text-align:center}

@@ -73,8 +73,8 @@
           '<div class="dp-pills" id="dp-pills"></div>' +
           '<div class="dp-challenge" id="dp-challenge"></div>' +
         '</div>' +
-        '<a class="gb-brand ly-entry" href="rank.html?g=' + encodeURIComponent(key) + '" style="justify-content:flex-start;font-size:13px" title="查看本游戏琅琊榜">' +
-          '<span style="font-size:15px">🏆</span><span class="logo-text" style="font-size:13px">解谜琅琊榜</span>' +
+        '<a class="gb-brand ly-entry" href="rank.html?g=' + encodeURIComponent(key) + '" title="查看本游戏琅琊榜">' +
+          '<span class="ly-icon">🏆</span><span class="logo-text">解谜琅琊榜</span>' +
         '</a>' +
       '</section>' +
       '<section class="zone-c" id="zone-c">' +
@@ -166,6 +166,35 @@
     // 渲染账号卡（极简版）与底部游戏网格
     if (window.Level) Level.renderInto(ab.querySelector('#user-card'));
     if (window.GameGrid) GameGrid.renderInto(bottom, key);
+
+    // —— 「荣誉」字段：跟随「已通关」次数自动升级（铜牌→闪耀金星）——
+    (function honorField() {
+      var total = document.getElementById('score-total');
+      var honor = document.getElementById('honor');
+      if (!total || !honor) return;
+      var TIERS = [
+        [501, '闪耀金星', '#FFE066'],
+        [201, '金星', '#FFD700'],
+        [101, '银星', '#C0C0C0'],
+        [51,  '铜星', '#CD9B5A'],
+        [21,  '金牌', '#FFD700'],
+        [11,  '银牌', '#C0C0C0'],
+        [0,   '铜牌', '#CD7F32'],
+      ];
+      function sync() {
+        var n = parseInt(total.textContent, 10) || 0;
+        for (var i = 0; i < TIERS.length; i++) {
+          if (n >= TIERS[i][0]) {
+            honor.textContent = TIERS[i][1];
+            honor.style.color = TIERS[i][2];
+            honor.style.textShadow = TIERS[i][0] === 501 ? '0 0 8px rgba(255,215,0,.85)' : 'none';
+            break;
+          }
+        }
+      }
+      sync();
+      new MutationObserver(sync).observe(total, { childList: true, characterData: true, subtree: true });
+    })();
 
     // —— 每日/每周/每月：棋盘下方日期选择（所有游戏页统一）——
     (function setupPeriodPicker() {

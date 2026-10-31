@@ -507,7 +507,7 @@
       }
     }
     mistakes = errorCells.size;
-    errorsEl.textContent = mistakes; // 仅展示错误数，无失败上限
+    if (errorsEl) errorsEl.textContent = mistakes; // 仅展示错误数，无失败上限
 
     let filled = 0;
     for (let i = 0; i < 81; i++) if (board[i] !== 0) filled++;
