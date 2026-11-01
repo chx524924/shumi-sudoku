@@ -430,7 +430,7 @@
           const ln = document.createElementNS(svgNS, 'line');
           ln.setAttribute('x1', x1); ln.setAttribute('y1', y1);
           ln.setAttribute('x2', x2); ln.setAttribute('y2', y2);
-          ln.setAttribute('class', 'br-bridge');
+          ln.setAttribute('class', 'br-bridge' + (badSet && badSet.has(e) ? ' br-bad' : ''));
           svg.appendChild(ln);
         };
         if (cnt === 1) {
@@ -458,6 +458,8 @@
     function toggleEdge(e) {
       const old = cur[e];
       const neu = (old + 1) % 3; // 0→1→2→0
+      pushHist();
+      lastEdge = e;
       if (neu > old && neu > sol[e]) hooks.markMistake(); // 架了超出解的桥 → 失误
       cur[e] = neu;
       drawBridges();
@@ -470,6 +472,43 @@
       islandEls.forEach((el) => el.classList.add('done'));
       hooks.solved(0);
     }
+
+    // ===== 操作栏统一接口：撤销 / 擦除 / 提示 / 检查 =====
+    const history = [];
+    let lastEdge = -1;
+    let badSet = null;
+    function pushHist() { history.push(cur.slice()); if (history.length > 10) history.shift(); }
+    function flashWrong() {
+      const bad = new Set();
+      for (let e = 0; e < edges.length; e++) if (cur[e] !== sol[e]) bad.add(e);
+      if (!bad.size) return 0;
+      badSet = bad;
+      drawBridges();
+      setTimeout(function () { badSet = null; drawBridges(); }, 1600);
+      return bad.size;
+    }
+    window.GameActions = {
+      undo: function () {
+        if (done || !history.length) return;
+        const s = history.pop();
+        for (let e = 0; e < cur.length; e++) cur[e] = s[e];
+        drawBridges();
+      },
+      erase: function () {
+        if (done || lastEdge < 0 || cur[lastEdge] === 0) return false;
+        pushHist(); cur[lastEdge] = 0; drawBridges(); return true;
+      },
+      hint: function () {
+        if (done) return false;
+        for (let e = 0; e < edges.length; e++) {
+          if (cur[e] !== sol[e]) {
+            pushHist(); cur[e] = sol[e]; drawBridges(); checkWin(); return true;
+          }
+        }
+        return false;
+      },
+      check: function () { return flashWrong(); },
+    };
 
     drawBridges();
 
@@ -487,6 +526,7 @@
   background:#ffffff;box-sizing:border-box;}
 .br-svg{position:absolute;left:0;top:0;pointer-events:none;}
 .br-bridge{stroke:#1c2430;stroke-width:5;stroke-linecap:round;}
+.br-bridge.br-bad{stroke:#EF4444;}
 .br-island{position:absolute;display:flex;align-items:center;justify-content:center;
   border-radius:50%;border:3.5px solid #1c2430;background:#ffffff;
   color:#111;font-weight:800;font-family:inherit;cursor:pointer;

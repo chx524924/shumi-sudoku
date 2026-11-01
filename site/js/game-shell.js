@@ -81,8 +81,10 @@
         '<div class="ad-strip" id="ad-top">栏位建设中</div>' +
       '</section>' +
       '<section class="zone-d" id="zone-d">' +
-        '<div class="rank-d" id="rank-d"></div>' +
+        /* D 区顺序：广告位 → 最快榜单 → 进度/快捷键等辅助卡 */
         '<div class="ad-box" id="ad-d">栏位建设中</div>' +
+        '<div class="rank-d" id="rank-d"></div>' +
+        '<div class="side-extra" id="side-extra"></div>' +
       '</section>';
 
     // —— 搬运现有节点进框架（appendChild 会脱离原父节点）——
@@ -91,16 +93,29 @@
     zoneC.appendChild(playState);
     zoneC.appendChild(lobby);
 
-    // 今日榜单：移到 D区（广告栏上方）。
-    // 数独家族的"今日榜单"是 .lobby-rank（在 #lobby 内），它才是要挪走的那个；
-    // #play-state 内的 #rank-panel 是"最快榜单"（对局天梯），留在 C区与棋盘同区。
-    // 逻辑谜题页没有 .lobby-rank，则回退到 .rank-panel / .rank-card（即其"今日榜单"）。
-    // 注意：搬节点前 #play-state/#lobby 已被重新挂到 ab（脱离 document），故先在 ab 内查，
-    // 再回退到 document（逻辑谜题页的 .rank-panel 是 body 直接子节点，尚未搬入 ab）。
+    // 「最快榜单」统一搬进 D 区（右侧广告栏下面），所有数独 / 数谜 / 逻辑谜题一致。
+    // 优先对局内按难度过滤的 #rank-panel（数独家族）/ .rank-panel（逻辑谜题），
+    // 没有才退到大厅榜单 .lobby-rank。
     const rankD = ab.querySelector('#rank-d');
-    let rankPanel = ab.querySelector('.lobby-rank') || ab.querySelector('.rank-panel') || ab.querySelector('.rank-card');
-    if (!rankPanel) rankPanel = document.querySelector('.lobby-rank') || document.querySelector('.rank-panel') || document.querySelector('.rank-card');
-    if (rankPanel && rankD) rankD.appendChild(rankPanel);
+    let rankPanel =
+      ab.querySelector('#rank-panel') || ab.querySelector('.rank-panel') ||
+      ab.querySelector('.lobby-rank') || ab.querySelector('.rank-card');
+    if (!rankPanel) {
+      rankPanel = document.querySelector('#rank-panel') || document.querySelector('.rank-panel') ||
+                  document.querySelector('.lobby-rank') || document.querySelector('.rank-card');
+    }
+    if (rankPanel && rankD) {
+      rankD.appendChild(rankPanel);
+      // 逻辑谜题页的榜单标题叫「今日榜单」，统一成「最快榜单」
+      const rpTitle = rankPanel.querySelector('.sp-title, .c-title');
+      if (rpTitle && /今日榜单/.test(rpTitle.textContent)) {
+        rpTitle.innerHTML = '<span class="sp-icon">🏆</span> 最快榜单';
+      }
+    }
+    // 大厅里那份重复的榜单卡直接隐藏，避免 D 区出现两份榜单
+    Array.prototype.forEach.call(ab.querySelectorAll('#lobby .lobby-rank'), function (el) {
+      if (el !== rankPanel) el.style.display = 'none';
+    });
 
     const dpPills = ab.querySelector('#dp-pills');
     const dpChallenge = ab.querySelector('#dp-challenge');
@@ -116,152 +131,238 @@
     // 开始按钮取消：点击难度即开局，按钮直接移除
     if (startBtn && startBtn.parentNode) startBtn.remove();
 
-    // 分享按钮：优先放进右侧「操作」卡（作为第 5 个操作按钮），没有操作卡再挂品牌右侧
-    const brand = ab.querySelector('.gb-brand');
-    if (shareBtn) {
-      const actionsGrid = (playState && playState.querySelector('.actions-grid')) || ab.querySelector('.actions-grid') || document.querySelector('.actions-grid');
-      if (actionsGrid) {
-        shareBtn.className = 'action-btn';
-        shareBtn.removeAttribute('style');
-        shareBtn.innerHTML =
-          '<svg width="18" height="18" viewBox="0 0 24 24" fill="none">' +
-          '<circle cx="6" cy="12" r="2.6" stroke="currentColor" stroke-width="2"/>' +
-          '<circle cx="17.5" cy="5.5" r="2.6" stroke="currentColor" stroke-width="2"/>' +
-          '<circle cx="17.5" cy="18.5" r="2.6" stroke="currentColor" stroke-width="2"/>' +
-          '<path d="M8.3 10.8l7-4.1M8.3 13.2l7 4.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' +
-          '</svg><span class="share-label">分享</span>';
-        actionsGrid.appendChild(shareBtn);
-      } else {
-        brand.insertAdjacentElement('afterend', shareBtn);
-      }
-    }
-    if (backBtn && backBtn.parentNode) backBtn.remove();
-
-    // —— 棋盘上方统一操作栏（所有数独/数谜游戏一致）——
-    // 第一行：撤销 / 擦除 / 提示 / 检查 / 分享 / 设置（不再有「操作」标签）
-    // 第二行：计时器 + 新谜题 + 重来一遍 + 笔记模式 + 空格提示
+    // —— 棋盘上方统一操作栏（数独 / 数谜 / 逻辑谜题全部一致）——
+    // 第一行：撤销 / 擦除 / 提示 / 检查 / 分享 / 设置
+    // 第二行：新谜题 / 重来一遍 / 返回大厅 / 笔记模式（不再放计时器，用时看右上「本局用时」）
     (function buildOpsBar() {
+      if (key === 'kakuro') return; // 数和页自建同款操作栏
       var boardCol = ab.querySelector('.board-col');
-      if (!boardCol) return;
-      var actionsGrid = ab.querySelector('.actions-grid');
-      var notesBtn = ab.querySelector('#tg-notes');
-      if (!actionsGrid && !notesBtn) return;
+      var host = boardCol || playState;
+      if (!host || host.querySelector('.ops-bar')) return;
 
       var bar = document.createElement('div');
       bar.className = 'card ops-bar';
       bar.id = 'ops-bar';
 
-      // 第一行
+      // ===== 第一行：6 个操作按钮（哪个游戏缺就现场补，保证一个不漏） =====
+      var ROW1 = [
+        ['btn-undo',     '撤销', '<path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"/>'],
+        ['btn-erase',    '擦除', '<path d="M4 15l7-7 8 8-4 4H8l-4-4Z"/><path d="M9 10l5 5"/>'],
+        ['btn-hint',     '提示', '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10c1 1 1 2 1 3h6c0-1 0-2 1-3a6 6 0 0 0-4-10Z"/>'],
+        ['btn-check',    '检查', '<path d="M5 13l4 4L19 7"/>'],
+        ['btn-share',    '分享', '<circle cx="6" cy="12" r="2.6"/><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/><path d="M8.3 10.8l7-4.1M8.3 13.2l7 4.1"/>'],
+        ['btn-settings', '设置', '<circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6"/>']
+      ];
       var row1 = document.createElement('div');
       row1.className = 'ops-row ops-row-1';
-      ['btn-undo', 'btn-erase', 'btn-hint', 'btn-check'].forEach(function (id) {
-        var b = ab.querySelector('#' + id);
-        if (b) row1.appendChild(b);
+      ROW1.forEach(function (item) {
+        var id = item[0];
+        var b = ab.querySelector('#' + id) || document.getElementById(id);
+        if (!b) {
+          b = document.createElement('button');
+          b.type = 'button';
+          b.id = id;
+          b.addEventListener('click', fallbackAct(id));
+        }
+        b.className = 'action-btn ops-act';
+        b.removeAttribute('style');
+        // 数独家族原本就是「图标 + 文字」（提示/检查还带次数徽标）→ 原样保留，只搬位置
+        if (id === 'btn-settings' || !b.querySelector('svg')) {
+          b.innerHTML = svg18(item[2]) + '<span>' + item[1] + '</span>';
+        }
+        row1.appendChild(b);
       });
-      if (actionsGrid) {
-        Array.prototype.slice.call(actionsGrid.children).forEach(function (b) {
-          if (!b.id || ['btn-undo', 'btn-erase', 'btn-hint', 'btn-check'].indexOf(b.id) === -1) row1.appendChild(b);
-        });
-      }
-      // 设置：把统计栏的齿轮搬进操作栏，改成带文字的按钮
-      var gear = ab.querySelector('#btn-settings');
-      if (gear) {
-        gear.className = 'action-btn';
-        gear.innerHTML =
-          '<svg width="18" height="18" viewBox="0 0 24 24" fill="none">' +
-          '<circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="2"/>' +
-          '<path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' +
-          '</svg><span>设置</span>';
-        row1.appendChild(gear);
-      }
       bar.appendChild(row1);
 
-      // 第二行：计时器（从统计栏搬来，去掉「计时」小标签）
+      // ===== 第二行：新谜题 / 重来一遍 / 返回大厅 / 笔记模式 =====
       var row2 = document.createElement('div');
       row2.className = 'ops-row ops-row-2';
 
-      var timerEl = ab.querySelector('#timer');
-      if (timerEl) {
-        var statChip = timerEl.closest ? timerEl.closest('.stat') : null;
-        var holder = document.createElement('span');
-        holder.className = 'ops-timer';
-        holder.innerHTML = '⏱ ';
-        holder.appendChild(timerEl);
-        row2.appendChild(holder);
-        if (statChip && statChip.parentNode) statChip.parentNode.removeChild(statChip);
-      }
-
-      // 新谜题（原「新游戏 / 退出本局」）：换一道同难度新题
+      // 新谜题：换一道同难度新题（原「新游戏 / 退出本局」）
       var newBtn = ab.querySelector('#btn-new') || ab.querySelector('#quit-btn');
-      if (newBtn) {
-        newBtn.className = 'action-btn ops-btn-new';
-        newBtn.id = 'btn-new';
-        newBtn.title = '换一道新题（同难度）';
-        newBtn.innerHTML = '<span>新谜题</span>';
-        row2.appendChild(newBtn);
-      }
+      if (!newBtn) { newBtn = document.createElement('button'); newBtn.type = 'button'; }
+      newBtn.id = 'btn-new';
+      newBtn.className = 'action-btn ops-btn-new';
+      newBtn.title = '换一道新题（同难度）';
+      newBtn.innerHTML = '<span>新谜题</span>';
+      newBtn.onclick = function () {
+        if (window.__PC__ && typeof window.__PC__.startGame === 'function') return window.__PC__.startGame();
+        var p = document.querySelector('#dp-pills .pill.active, #lobby-pills .lobby-pill.active');
+        if (p) p.click();
+      };
+      row2.appendChild(newBtn);
 
+      // 重来一遍：同一道题重开（清空填写、计时归零）
+      var restart = document.createElement('button');
+      restart.type = 'button';
+      restart.id = 'btn-restart-same';
+      restart.className = 'action-btn ops-btn-restart';
+      restart.textContent = '重来一遍';
+      restart.title = '同一道题重新开始：清空填写、计时归零';
+      restart.addEventListener('click', function () {
+        if (typeof window.__SHUMI_RESTART__ === 'function') window.__SHUMI_RESTART__();
+        else if (window.__PC__ && typeof window.__PC__.startGame === 'function') window.__PC__.startGame(true);
+      });
+      row2.appendChild(restart);
+
+      // 返回大厅：回到本游戏大厅（难度 / 每日每周每月入口）
+      var backHome = document.createElement('button');
+      backHome.type = 'button';
+      backHome.id = 'btn-ops-back';
+      backHome.className = 'action-btn ops-btn-back';
+      backHome.innerHTML = '<span>&larr; 返回大厅</span>';
+      backHome.addEventListener('click', function () {
+        if (typeof window.__SHUMI_LOBBY__ === 'function') return window.__SHUMI_LOBBY__();
+        if (window.__PC__ && typeof window.__PC__.backToLobby === 'function') return window.__PC__.backToLobby();
+        location.href = 'index.html#games';
+      });
+      row2.appendChild(backHome);
+
+      // 笔记模式：只有带候选数的谜题才出现
+      var notesBtn = ab.querySelector('#tg-notes');
       if (notesBtn) row2.appendChild(notesBtn);
       var modeHint = ab.querySelector('.mode-hint');
       if (modeHint) row2.appendChild(modeHint);
+
       if (row2.children.length) bar.appendChild(row2);
+      host.insertBefore(bar, host.firstChild);
 
-      boardCol.insertBefore(bar, boardCol.firstChild);
-
-      // 搬空的旧卡片（操作 / 输入模式）直接移除
-      Array.prototype.forEach.call(ab.querySelectorAll('.control-col .card'), function (c) {
-        if (!c.querySelector('.action-btn, .mode-toggle, .rank-list, .rank-tabs, .new-game')) {
-          if (c.parentNode) c.parentNode.removeChild(c);
+      // ===== 计时器统一隐藏：只保留右上角「本局用时」 =====
+      var timerEl = ab.querySelector('#timer');
+      if (timerEl) {
+        var chip = timerEl.closest ? timerEl.closest('.stat') : null;
+        if (chip) chip.style.display = 'none';
+        else {
+          var gb = timerEl.closest ? timerEl.closest('.gamebar') : null;
+          if (gb) gb.style.display = 'none';
+          else timerEl.style.display = 'none';
         }
-      });
+      }
+
+      // ===== 清掉旧控制列：快捷键卡搬去 D 区，其余（空的旧卡片）删除，把宽度让给棋盘 =====
+      var controlCol = ab.querySelector('.control-col');
+      var sideExtra = ab.querySelector('#side-extra');
+      if (controlCol) {
+        var sc = controlCol.querySelector('.shortcuts-card');
+        if (sc && sideExtra) sideExtra.appendChild(sc);
+        controlCol.remove();
+      }
     })();
 
-    // —— 逻辑谜题页（数织/数回/搭桥/点灯等，无 .board-col）：也补一条同样的操作栏 ——
-    (function buildPuzzleBar() {
-      if (key === 'kakuro') return; // 数和页自建操作栏
-      var wrap = playState;
-      if (!wrap || wrap.querySelector('.ops-bar')) return;
-      var bar = document.createElement('div');
-      bar.className = 'card ops-bar';
-      bar.id = 'ops-bar';
-
-      var row1 = document.createElement('div');
-      row1.className = 'ops-row ops-row-1';
-      ['btn-undo', 'btn-erase', 'btn-hint', 'btn-check'].forEach(function (id) {
-        var b = document.getElementById(id);
-        if (b) row1.appendChild(b);
-      });
-
-      var row2 = document.createElement('div');
-      row2.className = 'ops-row ops-row-2';
-      var t = wrap.querySelector('#timer');
-      if (t) {
-        var holder = document.createElement('span');
-        holder.className = 'ops-timer';
-        holder.innerHTML = '⏱ ';
-        holder.appendChild(t);
-        row2.appendChild(holder);
+    // 逻辑谜题：Ctrl+Z 撤销（数独家族各有自己的快捷键，这里只管走 GameActions 的引擎）
+    document.addEventListener('keydown', function (e) {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey) return;
+      if (e.key !== 'z' && e.key !== 'Z') return;
+      if (window.GameActions && typeof window.GameActions.undo === 'function') {
+        e.preventDefault();
+        window.GameActions.undo();
       }
-      var q = wrap.querySelector('#quit-btn');
-      if (q) {
-        q.className = 'action-btn ops-btn-new';
-        q.textContent = '新谜题';
-        q.title = '换一道新题（同难度）';
-        q.onclick = function () { if (window.__PC__) window.__PC__.startGame(); };
-        row2.appendChild(q);
+    });
+
+    function svg18(inner) {
+      return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+        'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + inner + '</svg>';
+    }
+
+    function toast(msg) {
+      var t = document.getElementById('pa-toast');
+      if (!t) {
+        t = document.createElement('div');
+        t.id = 'pa-toast';
+        t.className = 'pa-toast';
+        document.body.appendChild(t);
       }
-      var notes = wrap.querySelector('#tg-notes');
-      if (notes) row2.appendChild(notes);   // 没有候选数的谜题不显示笔记模式
-      var mh = wrap.querySelector('.mode-hint');
-      if (mh) row2.appendChild(mh);
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(toast._t);
+      toast._t = setTimeout(function () { t.classList.remove('show'); }, 1800);
+    }
 
-      if (row1.children.length) bar.appendChild(row1);
-      bar.appendChild(row2);
-      wrap.insertBefore(bar, wrap.firstChild);
+    function doShare() {
+      var url = location.origin + location.pathname;
+      var title = gameName + ' · 数谜 ShuMi';
+      if (navigator.share) { navigator.share({ title: title, url: url }).catch(function () {}); return; }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(
+          function () { toast('链接已复制，去粘贴给朋友吧'); },
+          function () { toast('复制失败，请手动复制地址栏'); }
+        );
+      } else toast('复制失败，请手动复制地址栏');
+    }
 
-      var gb = wrap.querySelector('.gamebar');
-      if (gb) gb.style.display = 'none';
-    })();
+    // 逻辑谜题页缺的按钮走这里：交给各引擎暴露的 GameActions
+    function fallbackAct(id) {
+      return function () {
+        var A = window.GameActions || {};
+        if (id === 'btn-undo') { if (A.undo) return A.undo(); return toast('已经无步可撤'); }
+        if (id === 'btn-erase') { if (A.erase) return A.erase(); return toast('先点一格再擦除'); }
+        if (id === 'btn-hint') { if (A.hint) return A.hint(); return toast('本游戏暂无提示'); }
+        if (id === 'btn-check') { if (A.check) return A.check(); return toast('本游戏暂无检查'); }
+        if (id === 'btn-share') return doShare();
+        if (id === 'btn-settings') return openPuzzleSettings();
+      };
+    }
+
+    function setBoardZoom(z) {
+      var board = document.getElementById('board');
+      if (board) board.style.zoom = (z && z !== 1) ? String(z) : '';
+      try { localStorage.setItem('shumi_board_zoom', String(z || 1)); } catch (e) {}
+    }
+
+    function openPuzzleSettings() {
+      var pop = document.getElementById('pa-settings');
+      if (!pop) {
+        pop = document.createElement('div');
+        pop.id = 'pa-settings';
+        pop.className = 'pa-settings';
+        pop.innerHTML =
+          '<div class="pas-backdrop"></div>' +
+          '<div class="pas-panel">' +
+            '<div class="pas-head"><span>设置</span><button class="pas-close" type="button">&times;</button></div>' +
+            '<div class="pas-row"><span>棋盘缩放</span><div class="pas-seg" id="pas-zoom">' +
+              '<button type="button" data-z="0.85">小</button>' +
+              '<button type="button" data-z="1" class="active">标准</button>' +
+              '<button type="button" data-z="1.15">大</button>' +
+            '</div></div>' +
+            '<div class="pas-row"><span>自动检查<small>每步自动标红填错的地方</small></span>' +
+              '<button class="pas-sw" id="pas-auto" type="button" aria-pressed="false"><span class="pas-dot"></span></button>' +
+            '</div>' +
+            '<div class="pas-tip">设置只影响本机浏览器</div>' +
+          '</div>';
+        document.body.appendChild(pop);
+        pop.querySelector('.pas-close').onclick = function () { pop.classList.remove('show'); };
+        pop.querySelector('.pas-backdrop').onclick = function () { pop.classList.remove('show'); };
+
+        var zBtns = pop.querySelectorAll('#pas-zoom button');
+        Array.prototype.forEach.call(zBtns, function (b) {
+          b.onclick = function () {
+            Array.prototype.forEach.call(zBtns, function (x) { x.classList.remove('active'); });
+            b.classList.add('active');
+            setBoardZoom(parseFloat(b.dataset.z));
+          };
+        });
+
+        var auto = pop.querySelector('#pas-auto');
+        auto.onclick = function () {
+          var on = auto.getAttribute('aria-pressed') !== 'true';
+          auto.setAttribute('aria-pressed', on ? 'true' : 'false');
+          window.PA_AUTOCHECK = on;
+          try { localStorage.setItem('shumi_autocheck', on ? '1' : '0'); } catch (e) {}
+        };
+
+        var savedZoom = 1, savedAuto = '0';
+        try {
+          savedZoom = parseFloat(localStorage.getItem('shumi_board_zoom')) || 1;
+          savedAuto = localStorage.getItem('shumi_autocheck') || '0';
+        } catch (e) {}
+        setBoardZoom(savedZoom);
+        Array.prototype.forEach.call(zBtns, function (x) {
+          x.classList.toggle('active', parseFloat(x.dataset.z) === savedZoom);
+        });
+        if (savedAuto === '1') { auto.setAttribute('aria-pressed', 'true'); window.PA_AUTOCHECK = true; }
+      }
+      pop.classList.toggle('show');
+    }
 
     // 移除原顶部导航栏（首页无导航，保持一致）
     const topNav = document.querySelector('.game-top') || document.querySelector('nav.nav');
@@ -360,41 +461,7 @@
       }, true);
     })();
 
-    // 「重来一遍」：同一道题重新开始（各控制器暴露 window.__SHUMI_RESTART__）
-    // 有「新游戏」按钮就贴它下面同款样式；没有（数织等逻辑谜题）就放到对局区顶部
-    (function injectRestart() {
-      const btn = document.createElement('button');
-      btn.id = 'btn-restart-same';
-      btn.type = 'button';
-      btn.textContent = '重来一遍';
-      btn.title = '同一道题重新开始：清空填写、计时归零';
-      btn.addEventListener('click', function () {
-        if (typeof window.__SHUMI_RESTART__ === 'function') window.__SHUMI_RESTART__();
-        else if (window.__PC__ && typeof window.__PC__.startGame === 'function') window.__PC__.startGame(true);
-      });
-      const bn = document.getElementById('btn-new');
-      const inBar = !!(bn && bn.closest && bn.closest('#ops-bar'));
-      if (bn && bn.parentNode) {
-        btn.className = inBar ? 'action-btn ops-btn-restart' : bn.className;
-        btn.style.marginTop = inBar ? '0' : '8px';
-        bn.parentNode.insertBefore(btn, bn.nextSibling);
-      } else {
-        btn.className = 'btn btn-ghost';
-        btn.style.cssText = 'display:inline-block;margin:0 0 10px;padding:8px 14px;font-size:13px';
-        playState.insertBefore(btn, playState.firstChild);
-      }
-      // 统一搬进操作栏第二行（紧跟「新谜题」），用橙色和其他按钮区分
-      const bar = document.getElementById('ops-bar');
-      const row2 = bar ? bar.querySelector('.ops-row-2') : null;
-      if (row2) {
-        btn.className = 'action-btn ops-btn-restart';
-        btn.style.margin = '0';
-        btn.style.marginTop = '0';
-        const newPuzzle = row2.querySelector('#btn-new');
-        if (newPuzzle && newPuzzle.parentNode === row2) row2.insertBefore(btn, newPuzzle.nextSibling);
-        else row2.appendChild(btn);
-      }
-    })();
+
   });
 
   function esc(s) {

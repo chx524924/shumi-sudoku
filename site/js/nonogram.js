@@ -771,7 +771,6 @@
 
     document.addEventListener('mouseup', onMouseUp);
     document.addEventListener('touchend', onMouseUp);
-    document.addEventListener('keydown', onKeyDown);
 
     function setMode(m) {
       mode = m;
@@ -788,6 +787,7 @@
       if (done || r < 0 || c < 0 || r >= R || c >= C) return;
       const prev = state[r][c];
       if (prev === val) return;
+      if (typeof markCur === 'function') markCur(r, c);   // 记录「当前格」，供「擦除」用
       state[r][c] = val;
       paint(r, c);
       if (val === 1 && !solution[r][c] && prev !== 1) hooks.markMistake();
@@ -957,6 +957,48 @@
       cells.forEach(row => row.forEach(d => d.classList.add('done')));
       hooks.solved(0);
     }
+
+    // ===== 操作栏统一接口：撤销 / 擦除 / 提示 / 检查 =====
+    let lastCell = null;
+    function markCur(r, c) {
+      if (lastCell) cells[lastCell.r][lastCell.c].classList.remove('pa-cur');
+      lastCell = { r, c };
+      cells[r][c].classList.add('pa-cur');
+    }
+    function pushHist() { history.push(snapshot()); if (history.length > UNDO_LIMIT) history.shift(); }
+    function flashWrong() {
+      const bad = [];
+      for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+        if ((state[r][c] === 1) !== !!solution[r][c]) bad.push(cells[r][c]);
+      }
+      if (!bad.length) return 0;
+      bad.forEach(d => d.classList.add('pa-wrong'));
+      setTimeout(() => bad.forEach(d => d.classList.remove('pa-wrong')), 1600);
+      return bad.length;
+    }
+    window.GameActions = {
+      undo: function () { if (!done && history.length) undo(); },
+      erase: function () {
+        if (done || !lastCell) return false;
+        const r = lastCell.r, c = lastCell.c;
+        if (!state[r][c]) return false;
+        pushHist();
+        setCell(r, c, 0);
+        return true;
+      },
+      hint: function () {
+        if (done) return false;
+        for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+          if ((state[r][c] === 1) !== !!solution[r][c]) {
+            pushHist();
+            setCell(r, c, solution[r][c] ? 1 : 0);
+            return true;
+          }
+        }
+        return false;
+      },
+      check: function () { return flashWrong(); },
+    };
 
     return {
       puzzle,                 // 本局题目（供「重来一遍」沿用同一题）

@@ -2395,6 +2395,7 @@
       erase: '<svg viewBox="0 0 24 24" fill="none"><path d="M4 15l7-7 8 8-4 4H8l-4-4Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 10l5 5" stroke="currentColor" stroke-width="2"/></svg>',
       hint: '<svg viewBox="0 0 24 24" fill="none"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10c1 1 1 2 1 3h6c0-1 0-2 1-3a6 6 0 0 0-4-10Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
       check: '<svg viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+      share: '<svg viewBox="0 0 24 24" fill="none"><circle cx="6" cy="12" r="2.6" stroke="currentColor" stroke-width="2"/><circle cx="17.5" cy="5.5" r="2.6" stroke="currentColor" stroke-width="2"/><circle cx="17.5" cy="18.5" r="2.6" stroke="currentColor" stroke-width="2"/><path d="M8.3 10.8l7-4.1M8.3 13.2l7 4.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
       gear: '<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="2"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
     };
     function mkTool(name, icon, extra) {
@@ -2409,6 +2410,17 @@
     const eraseBtn = mkTool('擦除', 'erase');
     const hintBtn = mkTool('提示', 'hint', '(3)');
     const checkBtn = mkTool('检查', 'check');
+    const shareBtn = mkTool('分享', 'share');
+    shareBtn.addEventListener('click', () => {
+      const url = location.origin + location.pathname;
+      const label = shareBtn.querySelector('span');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(() => {
+          if (label) label.textContent = '已复制';
+          setTimeout(() => { if (label) label.textContent = '分享'; }, 1500);
+        }).catch(() => {});
+      }
+    });
     const setBtn = mkTool('设置', 'gear');
     undoBtn.addEventListener('click', undo);
     eraseBtn.addEventListener('click', clearSel);
@@ -2420,27 +2432,9 @@
     toolsRow2.className = 'ops-row ops-row-2';
     tools.appendChild(toolsRow2);
 
-    // 计时器：顶部 gamebar 的 #timer 由 puzzle-core 维护，这里只做同步显示（原计时器留在原地并隐藏，
-    // 避免搬进棋盘区后每次换题被清空导致计时器消失）
+    // 计时器已取消（统一看右上「本局用时」）；顶部旧工具栏整体隐藏
     const oldBar = document.querySelector('.gamebar');
-    const timerEl = document.getElementById('timer');
-    if (timerEl) {
-      const holder = document.createElement('span');
-      holder.className = 'ops-timer';
-      holder.innerHTML = '⏱ ';
-      const dup = document.createElement('b');
-      dup.id = 'kk-timer-dup';
-      dup.textContent = timerEl.textContent;
-      holder.appendChild(dup);
-      toolsRow2.appendChild(holder);
-      if (!window.__KK_TIMER_SYNC__) {
-        window.__KK_TIMER_SYNC__ = setInterval(function () {
-          const s = document.getElementById('timer');
-          const d = document.getElementById('kk-timer-dup');
-          if (s && d) d.textContent = s.textContent;
-        }, 500);
-      }
-    }
+    if (oldBar) oldBar.style.display = 'none';
 
     // 「退出本局」改为「新谜题」：换一道同难度新题（新建按钮，原退出按钮隐藏）
     const quitBtn = document.getElementById('quit-btn');
@@ -2468,6 +2462,15 @@
     restartBtn.textContent = '重来一遍';
     restartBtn.style.margin = '0';
     toolsRow2.appendChild(restartBtn);
+
+    // 返回大厅：回到数和大厅（难度 / 每日每周每月入口）
+    const backHome = document.createElement('button');
+    backHome.type = 'button';
+    backHome.id = 'btn-ops-back';
+    backHome.className = 'action-btn ops-btn-back';
+    backHome.innerHTML = '&larr; 返回大厅';
+    backHome.onclick = () => { if (window.__PC__) window.__PC__.backToLobby(); };
+    toolsRow2.appendChild(backHome);
 
     // 输入模式：候选开关（与数独同款 mode-toggle，空格快捷键）
     const candToggle = document.createElement('button');

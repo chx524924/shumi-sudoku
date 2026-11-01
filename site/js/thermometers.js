@@ -817,6 +817,8 @@
       if (done) return;
       const { t, p } = cellInfo[r][c];
       const th = thermos[t], len = th.length;
+      pushHist();
+      lastT = t;
       if (mode === 1) {
         if (initial && fill[t] === p + 1) { fill[t] = 0; repaint(); check(); return; } // 再按当前液面格 = 清空整支
         if (p + 1 > cap[t]) return;                    // 该格已打叉，不可注水
@@ -854,6 +856,57 @@
       cells[r][c].addEventListener('mouseenter', () => hoverClues(ci));
       cells[r][c].addEventListener('mouseleave', () => hoverClues(null));
     }
+
+    // ===== 操作栏统一接口：撤销 / 擦除 / 提示 / 检查 =====
+    const history = [];
+    let lastT = -1;
+    function pushHist() {
+      history.push({ fill: fill.slice(), cap: cap.slice() });
+      if (history.length > 10) history.shift();
+    }
+    function wantFill(t) {
+      const th = thermos[t];
+      let n = 0;
+      while (n < th.length && solution[th[n][0]][th[n][1]]) n++;
+      return n;
+    }
+    function flashWrong() {
+      const bad = [];
+      for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+        const ci = cellInfo[r][c];
+        if ((ci.p < fill[ci.t]) !== !!solution[r][c]) bad.push(cells[r][c]);
+      }
+      if (!bad.length) return 0;
+      bad.forEach(d => d.classList.add('pa-wrong'));
+      setTimeout(() => bad.forEach(d => d.classList.remove('pa-wrong')), 1600);
+      return bad.length;
+    }
+    window.GameActions = {
+      undo: function () {
+        if (done || !history.length) return;
+        const s = history.pop();
+        for (let t = 0; t < Tn; t++) { fill[t] = s.fill[t]; cap[t] = s.cap[t]; }
+        repaint();
+      },
+      erase: function () {
+        if (done || lastT < 0) return false;
+        if (fill[lastT] === 0 && cap[lastT] === thermos[lastT].length) return false;
+        pushHist(); fill[lastT] = 0; cap[lastT] = thermos[lastT].length; repaint(); return true;
+      },
+      hint: function () {
+        if (done) return false;
+        for (let t = 0; t < Tn; t++) {
+          if (fill[t] !== wantFill(t)) {
+            pushHist();
+            fill[t] = wantFill(t);
+            cap[t] = thermos[t].length;
+            repaint(); check(); return true;
+          }
+        }
+        return false;
+      },
+      check: function () { return flashWrong(); },
+    };
 
     repaint();
 

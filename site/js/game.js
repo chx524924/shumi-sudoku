@@ -302,6 +302,7 @@
     if (pm && window.Playlog) Playlog.render(pm, 'sudoku');
     const lm = window.Level && Level.ensureMount('lobby'); if (lm) Level.renderInto(lm, 'sudoku');
   }
+  window.__SHUMI_LOBBY__ = showLobby;
 
   function showPlayState() {
     lobbyEl.style.display = 'none';

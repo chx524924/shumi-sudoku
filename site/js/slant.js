@@ -476,6 +476,7 @@
        拖刷经过时幂等应用：只设置方向，不清除、不反复 toggle。 */
     function applySlant(r, c, dir, initial) {
       if (done) return;
+      if (initial) { pushHist(); lastCell = { r, c }; }
       if (initial) {
         state[r][c] = (state[r][c] === dir) ? -1 : dir;
       } else {
@@ -496,6 +497,49 @@
       cells.forEach(row => row.forEach(({ el }) => el.classList.add('done')));
       hooks.solved(0);
     }
+
+    // ===== 操作栏统一接口：撤销 / 擦除 / 提示 / 检查 =====
+    const history = [];
+    let lastCell = null;
+    function pushHist() {
+      history.push(state.map(row => row.slice()));
+      if (history.length > 10) history.shift();
+    }
+    function repaintAll() { for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) paint(r, c); }
+    function flashWrong() {
+      const bad = [];
+      for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+        if (state[r][c] !== solution[r][c]) bad.push(cells[r][c].el);
+      }
+      if (!bad.length) return 0;
+      bad.forEach(d => d.classList.add('pa-wrong'));
+      setTimeout(() => bad.forEach(d => d.classList.remove('pa-wrong')), 1600);
+      return bad.length;
+    }
+    window.GameActions = {
+      undo: function () {
+        if (done || !history.length) return;
+        const s = history.pop();
+        for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) state[r][c] = s[r][c];
+        repaintAll();
+      },
+      erase: function () {
+        if (done || !lastCell) return false;
+        const rr = lastCell.r, cc = lastCell.c;
+        if (state[rr][cc] === -1) return false;
+        pushHist(); state[rr][cc] = -1; paint(rr, cc); return true;
+      },
+      hint: function () {
+        if (done) return false;
+        for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+          if (state[r][c] !== solution[r][c]) {
+            pushHist(); state[r][c] = solution[r][c]; paint(r, c); check(); return true;
+          }
+        }
+        return false;
+      },
+      check: function () { return flashWrong(); },
+    };
 
     return { destroy() { document.removeEventListener('mouseup', endDrag); boardEl.innerHTML = ''; } };
   }

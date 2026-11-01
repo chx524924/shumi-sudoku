@@ -600,7 +600,9 @@
 
     function toggle(e, mode) {
       if (done) return;
-      if (st[e] === mode) { st[e] = 0; paint(e); return; }
+      pushHist();
+      lastEdge = e;
+      if (st[e] === mode) { st[e] = 0; paint(e); check(); return; }
       st[e] = mode;
       paint(e);
       check();
@@ -616,6 +618,49 @@
       done = true;
       hooks.solved(0);
     }
+
+    // ===== 操作栏统一接口：撤销 / 擦除 / 提示 / 检查 =====
+    const history = [];
+    let lastEdge = -1;
+    function pushHist() { history.push(st.slice()); if (history.length > 10) history.shift(); }
+    function repaintAll() { for (let i = 0; i < totalEdges; i++) paint(i); }
+    function edgeWant(e) {
+      return e < hCount
+        ? puzzle.hEdges[Math.floor(e / C)][e % C]
+        : puzzle.vEdges[Math.floor((e - hCount) / (C + 1))][(e - hCount) % (C + 1)];
+    }
+    function flashWrong() {
+      const bad = [];
+      for (let e = 0; e < totalEdges; e++) {
+        if ((st[e] === 1 ? 1 : 0) !== edgeWant(e)) bad.push(edgeEls[e]);
+      }
+      if (!bad.length) return 0;
+      bad.forEach(d => d.classList.add('pa-wrong'));
+      setTimeout(() => bad.forEach(d => d.classList.remove('pa-wrong')), 1600);
+      return bad.length;
+    }
+    window.GameActions = {
+      undo: function () {
+        if (done || !history.length) return;
+        const s = history.pop();
+        for (let i = 0; i < totalEdges; i++) st[i] = s[i];
+        repaintAll();
+      },
+      erase: function () {
+        if (done || lastEdge < 0 || st[lastEdge] === 0) return false;
+        pushHist(); st[lastEdge] = 0; paint(lastEdge); return true;
+      },
+      hint: function () {
+        if (done) return false;
+        for (let e = 0; e < totalEdges; e++) {
+          if ((st[e] === 1 ? 1 : 0) !== edgeWant(e)) {
+            pushHist(); st[e] = edgeWant(e) ? 1 : 0; paint(e); check(); return true;
+          }
+        }
+        return false;
+      },
+      check: function () { return flashWrong(); },
+    };
 
     return { destroy() { boardEl.innerHTML = ''; } };
   }

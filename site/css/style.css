@@ -251,7 +251,7 @@ img,svg{display:block}
 /* 游戏进行中状态 */
 .game-play-state{display:block}
 
-.game-header{display:flex;align-items:center;justify-content:flex-end;padding:28px 120px}
+.game-header{display:flex;align-items:center;justify-content:flex-end;padding:6px 24px 4px}
 .game-header .left{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
 .title-row{display:flex;align-items:center;gap:12px}
 .title-row h1{font-size:28px;font-weight:700}
@@ -626,18 +626,16 @@ kbd{
 .zone-a{width:180px;flex-shrink:0;display:flex;flex-direction:column;gap:18px}
 .zone-b{flex:1;min-width:0;display:flex;flex-direction:column;gap:20px}
 /* ===== 棋盘上方统一操作栏（数独 / 数谜通用）：第一行操作按钮，第二行计时/新谜题/重来一遍/笔记模式 ===== */
-.ops-bar{display:flex;flex-direction:column;gap:9px;padding:10px 14px;margin:0 0 12px;width:100%;box-sizing:border-box}
+.ops-bar{display:flex;flex-direction:column;gap:7px;padding:8px 14px;margin:0 auto 10px;width:100%;max-width:780px;box-sizing:border-box}
 .ops-bar .ops-row{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px}
 .ops-bar .action-btn{width:auto;min-width:92px;height:38px;padding:0 12px 0 9px;border-radius:9px;justify-content:center}
 .ops-bar .mode-toggle{width:auto;min-width:132px;padding:8px 12px;font-size:12.5px;border-radius:9px}
 .ops-bar .mode-hint{font-size:12px}
 .ops-bar .ops-timer{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:15px;font-weight:700;color:var(--text);padding:0 6px}
 .ops-bar .ops-timer b{font-weight:700}
-/* 新谜题（换新题）与重来一遍（同题重开）用颜色明显区分 */
-.ops-btn-new{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
-.ops-btn-new:hover{background:#5A9BFF;border-color:#5A9BFF}
-.ops-btn-restart{background:#F0A02A;border-color:#F0A02A;color:#1A1200;font-weight:700}
-.ops-btn-restart:hover{background:#FFB347;border-color:#FFB347}
+/* 第二行三个按钮统一蓝色（新谜题 / 重来一遍 / 返回大厅 同色同风格） */
+.ops-btn-new,.ops-btn-restart,.ops-btn-back{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.ops-btn-new:hover,.ops-btn-restart:hover,.ops-btn-back:hover{background:#5A9BFF;border-color:#5A9BFF}
 
 /* B 区顶部广告窄条：常见尺寸 970×90 / 728×90（高 90px），移动端 320×50（高 50–64px）
    全站冻结：滚动时固定在视口顶部（solid 底色，避免内容透出） */
@@ -709,7 +707,12 @@ kbd{
 .game-ab .zone-d{width:160px;flex-shrink:0;display:flex;flex-direction:column;gap:14px;position:sticky;top:12px;align-self:flex-start}
 /* 三栏外壳内的棋盘区：去掉原页面的大边距，给「操作」栏留足宽度（否则按钮会被挤成竖排文字） */
 .game-ab .game-main{padding:0;gap:20px;align-items:flex-start}
-.game-ab .board-col{min-width:0}
+.game-ab .board-col{min-width:0;align-items:center}
+/* 控制列已取消，左右内边距收窄，宽度全给棋盘 */
+.game-ab .game-main{padding:20px 24px 48px}
+/* 棋盘在中间列里居中，不再贴着左边缘、右边留一大块黑 */
+.game-ab .board-wrap{margin:0 auto}
+.game-ab .board-mount{display:flex;justify-content:center;width:100%}
 .game-ab .control-col{width:280px;flex:0 0 280px;min-width:280px}
 .game-ab .control-col .card{padding:12px}
 .game-ab .actions-grid{gap:8px}
@@ -796,6 +799,57 @@ body.game-page{background-image:linear-gradient(to right,transparent calc(100% -
 .game-ab .zone-d .rk{font-size:11px}
 .game-ab .zone-d .rank-pos{width:20px;height:20px;font-size:10.5px}
 
+/* D 区整体：广告 → 最快榜单 → 快捷键，超高时自己滚动，不把页面撑长 */
+.game-ab .zone-d{max-height:calc(100vh - 28px);overflow:auto;scrollbar-width:thin}
+.game-ab .zone-d .rank-d .rank-list{max-height:260px}
+.game-ab .zone-d .side-extra{display:flex;flex-direction:column;gap:10px}
+.game-ab .zone-d .side-extra:empty{display:none}
+.game-ab .zone-d .shortcuts-card{
+  background:var(--surface);border:1px solid var(--line);border-radius:12px;
+  padding:10px 12px;display:flex;flex-direction:column;gap:8px;
+}
+.game-ab .zone-d .shortcuts-card .c-title{font-size:11px}
+.game-ab .zone-d .shortcuts-list{display:flex;flex-direction:column;gap:5px;font-size:10.5px;color:var(--text-3);line-height:1.5}
+.game-ab .zone-d .shortcuts-list kbd{font-size:9.5px;padding:1px 4px}
+
+/* 逻辑谜题：检查标红 / 当前选中 的统一反馈 */
+.pa-wrong{box-shadow:inset 0 0 0 3px #EF4444 !important;background-color:rgba(239,68,68,.12) !important}
+.pa-cur{box-shadow:inset 0 0 0 3px #3E8BFF !important}
+
+/* 轻提示 */
+.pa-toast{
+  position:fixed;left:50%;bottom:44px;transform:translate(-50%,12px);
+  background:rgba(16,22,32,.96);border:1px solid var(--line);color:var(--text);
+  padding:10px 18px;border-radius:10px;font-size:13px;z-index:9999;
+  opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;
+  box-shadow:0 12px 32px -8px rgba(0,0,0,.6);
+}
+.pa-toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* 逻辑谜题设置面板 */
+.pa-settings{position:fixed;inset:0;z-index:9000;display:none}
+.pa-settings.show{display:block}
+.pas-backdrop{position:absolute;inset:0;background:rgba(4,7,12,.62);backdrop-filter:blur(2px)}
+.pas-panel{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:340px;background:var(--surface);border:1px solid var(--line);border-radius:16px;
+  padding:18px;display:flex;flex-direction:column;gap:14px;
+  box-shadow:0 24px 64px -12px rgba(0,0,0,.7);
+}
+.pas-head{display:flex;align-items:center;justify-content:space-between;font-size:15px;font-weight:700}
+.pas-close{background:none;border:none;color:var(--text-3);font-size:18px;cursor:pointer;line-height:1}
+.pas-close:hover{color:var(--text)}
+.pas-row{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;color:var(--text-2)}
+.pas-row small{display:block;font-size:11px;color:var(--text-3);margin-top:2px}
+.pas-seg{display:flex;gap:4px;background:var(--surface-2);border-radius:10px;padding:3px}
+.pas-seg button{border:none;background:none;color:var(--text-3);font-size:12px;font-family:inherit;padding:6px 12px;border-radius:8px;cursor:pointer}
+.pas-seg button.active{background:var(--accent);color:#fff;font-weight:600}
+.pas-sw{width:44px;height:24px;border-radius:14px;border:1px solid var(--line);background:var(--surface-3);position:relative;cursor:pointer;flex-shrink:0}
+.pas-sw .pas-dot{position:absolute;left:2px;top:2px;width:18px;height:18px;border-radius:50%;background:var(--text-3);transition:all .18s}
+.pas-sw[aria-pressed="true"]{background:var(--accent);border-color:var(--accent)}
+.pas-sw[aria-pressed="true"] .pas-dot{left:22px;background:#fff}
+.pas-tip{font-size:11px;color:var(--text-3);text-align:center}
+
 /* 隐藏 C区 内的用户信息 / 欢迎行 / 退出本局栏 / 大厅自带榜单（A区已呈现账号与难度） */
 .game-mode .stats-card{display:none}
 .game-mode .account-line{display:none}
@@ -854,7 +908,7 @@ body.game-page{background-image:linear-gradient(to right,transparent calc(100% -
 .game-mode .progress-card{display:none!important}
 
 /* 外提示数独：四周标签区显示外提示线索（上/下/左/右一圈），其余数独仍隐藏序号 */
-body.variant-outside .game-mode .board-wrap{max-width:calc(540px + 104px);--b:min(540px,calc(100vw - 104px - 32px))}
+body.variant-outside .game-mode .board-wrap{max-width:calc(700px + 104px);--b:min(700px,calc(100vw - 104px - 32px))}
 body.variant-outside .game-mode .board-wrap:has(.sudoku-board){grid-template-columns:52px var(--b) 52px;grid-template-rows:30px var(--b) 30px}
 body.variant-outside .game-mode .board-corner,
 body.variant-outside .game-mode .col-labels,
@@ -960,6 +1014,10 @@ body.variant-killer .notes{padding:15px 6px 6px 16px;font-size:10px}
 .hex-notes text { fill: #94A3B8; font-weight: 600; pointer-events: none; }
 .hex-legend { display: flex; justify-content: space-between; max-width: 540px; margin: 8px auto 0; font-size: 12px; color: var(--text-3, #8A93A6); }
 
-/* 三栏外壳内棋盘尺寸：按「视口 - 左右栏 - 操作栏」计算，避免棋盘把操作栏挤出屏幕 */
-.game-ab.game-mode .board-wrap{--b:clamp(240px, calc(100vw - 760px), 520px)}
-body.variant-outside .game-ab.game-mode .board-wrap{--b:clamp(200px, calc(100vw - 864px), 520px)}
+/* 三栏外壳内棋盘尺寸：左右栏定宽后，把中间剩余宽度全给棋盘（不再有 280px 控制列） */
+.game-ab.game-mode .board-wrap{--b:clamp(260px, min(calc(100vw - 500px), calc(100vh - 380px)), 700px)}
+/* 棋盘宽度跟随 --b，格子字号同比缩放，避免大棋盘配小字 */
+.game-mode .sudoku-board{width:100%}
+.game-mode .sudoku-board .cell{font-size:calc(var(--b,540px) * 0.0556)}
+.game-mode .sudoku-board .notes{font-size:calc(var(--b,540px) * 0.0204)}
+body.variant-outside .game-ab.game-mode .board-wrap{--b:clamp(220px, min(calc(100vw - 604px), calc(100vh - 390px)), 660px)}

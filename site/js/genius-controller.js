@@ -114,7 +114,7 @@
       }).join('');
     }
 
-    function showLobby() { stopTimer(); const lb = $('lobby'), pl = $('play-state'), ov = $('overlay'); if (lb) lb.style.display = ''; if (pl) pl.style.display = 'none'; if (ov) ov.classList.remove('show'); gameStarted = false; syncLevelActive(); renderLobbyStats(); renderRank(currentRankTab, $('lobby-rank-list')); const pm = $('playlog-mount'); if (pm && window.Playlog) Playlog.render(pm, GAME_ID); const lm = window.Level && Level.ensureMount('lobby'); if (lm) Level.renderInto(lm, GAME_ID); }
+    function showLobby() { stopTimer(); const lb = $('lobby'), pl = $('play-state'), ov = $('overlay'); if (lb) lb.style.display = ''; if (pl) pl.style.display = 'none'; if (ov) ov.classList.remove('show'); gameStarted = false; syncLevelActive(); renderLobbyStats(); renderRank(currentRankTab, $('lobby-rank-list')); const pm = $('playlog-mount'); if (pm && window.Playlog) Playlog.render(pm, GAME_ID); const lm = window.Level && Level.ensureMount('lobby'); if (lm) Level.renderInto(lm, GAME_ID); } window.__SHUMI_LOBBY__ = showLobby;
     function showPlayState() { const lb = $('lobby'), pl = $('play-state'); if (lb) lb.style.display = 'none'; if (pl) pl.style.display = 'block'; gameStarted = true; }
 
     // 同一题重来：清空填写 / 计时 / 撤销 / 错误，提示次数复位（不重新生题，秒开）

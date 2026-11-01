@@ -458,6 +458,8 @@
 
     function toggle(r, c, mode) {
       if (done) return;
+      pushHist();
+      lastCell = { r, c };
       if (state[r][c] === mode) { state[r][c] = 0; paint(); return; }
       const prev = state[r][c];
       state[r][c] = mode;
@@ -475,6 +477,50 @@
       cells.forEach(row => row.forEach(d => d.classList.add('done')));
       hooks.solved(0);
     }
+
+    // ===== 操作栏统一接口：撤销 / 擦除 / 提示 / 检查 =====
+    const history = [];
+    let lastCell = null;
+    function pushHist() {
+      history.push(state.map(row => row.slice()));
+      if (history.length > 10) history.shift();
+    }
+    function flashWrong() {
+      const bad = [];
+      for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+        if (black[r][c]) continue;
+        if ((state[r][c] === 1) !== !!solution[r][c]) bad.push(cells[r][c]);
+      }
+      if (!bad.length) return 0;
+      bad.forEach(d => d.classList.add('pa-wrong'));
+      setTimeout(() => bad.forEach(d => d.classList.remove('pa-wrong')), 1600);
+      return bad.length;
+    }
+    window.GameActions = {
+      undo: function () {
+        if (done || !history.length) return;
+        const s = history.pop();
+        for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) state[r][c] = s[r][c];
+        paint();
+      },
+      erase: function () {
+        if (done || !lastCell) return false;
+        const rr = lastCell.r, cc = lastCell.c;
+        if (black[rr][cc] || state[rr][cc] === 0) return false;
+        pushHist(); state[rr][cc] = 0; paint(); return true;
+      },
+      hint: function () {
+        if (done) return false;
+        for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+          if (black[r][c]) continue;
+          if ((state[r][c] === 1) !== !!solution[r][c]) {
+            pushHist(); state[r][c] = solution[r][c] ? 1 : 0; paint(); check(); return true;
+          }
+        }
+        return false;
+      },
+      check: function () { return flashWrong(); },
+    };
 
     paint();
     return { puzzle, destroy() { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); } };

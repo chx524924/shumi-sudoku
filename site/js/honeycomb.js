@@ -410,7 +410,7 @@
       }).join('');
     }
 
-    function showLobby() { stopTimer(); const lb = $('lobby'), pl = $('play-state'); if (lb) lb.style.display = ''; if (pl) pl.style.display = 'none'; gameStarted = false; syncLevelActive(); renderLobbyStats(); renderRank(currentRankTab, $('lobby-rank-list')); const pm = $('playlog-mount'); if (pm && window.Playlog) Playlog.render(pm, 'honeycomb'); const lm = window.Level && Level.ensureMount('lobby'); if (lm) Level.renderInto(lm, 'honeycomb'); }
+    function showLobby() { stopTimer(); const lb = $('lobby'), pl = $('play-state'); if (lb) lb.style.display = ''; if (pl) pl.style.display = 'none'; gameStarted = false; syncLevelActive(); renderLobbyStats(); renderRank(currentRankTab, $('lobby-rank-list')); const pm = $('playlog-mount'); if (pm && window.Playlog) Playlog.render(pm, 'honeycomb'); const lm = window.Level && Level.ensureMount('lobby'); if (lm) Level.renderInto(lm, 'honeycomb'); } window.__SHUMI_LOBBY__ = showLobby;
     function showPlayState() { const lb = $('lobby'), pl = $('play-state'); if (lb) lb.style.display = 'none'; if (pl) pl.style.display = 'block'; gameStarted = true; }
 
     // —— 建棋盘（SVG 蜂窝） ——
