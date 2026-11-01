@@ -249,6 +249,78 @@
       }
     })();
 
+    // —— 把「本局用时 / 已通关 / 荣誉」搬到操作栏右侧，排成同一行（所有游戏统一）——
+    // 原来统计栏独占一行在右上角、操作栏另起一行，两行错位显得空；现在合成一条横栏。
+    (function arrangePlayHead() {
+      var zoneC = ab.querySelector('#zone-c');
+      if (!zoneC) return;
+
+      function syncStats(head) {
+        var stats = ab.querySelector('.stats');
+        if (stats) {
+          if (stats.parentNode !== head) head.appendChild(stats);
+          stats.classList.add('ops-stats');
+          // 统计栏里已经不用的「计时」项确保隐藏
+          Array.prototype.forEach.call(stats.querySelectorAll('.stat'), function (s) {
+            var l = s.querySelector('.l');
+            if (l && l.textContent.trim() === '计时') s.style.display = 'none';
+          });
+          return;
+        }
+        // 没有统计栏的游戏（数和 / 逻辑谜题）：补一个「本局用时」，让横栏左右平衡
+        var box = head.querySelector('.ops-stats');
+        if (!box) {
+          box = document.createElement('div');
+          box.className = 'stats ops-stats';
+          box.innerHTML = '<div class="stat score"><span class="l">本局用时</span>' +
+                          '<span class="v mono" id="ph-time">00:00</span></div>';
+          head.appendChild(box);
+        }
+        var out = head.querySelector('#ph-time');
+        var src = document.getElementById('timer');
+        if (out && src) {
+          var v = (src.textContent || '').trim();
+          if (v && out.textContent !== v) out.textContent = v;
+        }
+      }
+
+      function ensure() {
+        var head = zoneC.querySelector('.play-head');
+        var bars = Array.prototype.slice.call(zoneC.querySelectorAll('.ops-bar'));
+        // 只认「还没被收进顶栏」的操作栏（数和 / 逻辑谜题换题会重建一份新的）
+        var outside = bars.filter(function (x) { return !x.closest('.play-head'); });
+        if (!head) {
+          if (!outside.length) return;
+          head = document.createElement('div');
+          head.className = 'play-head';
+          zoneC.insertBefore(head, playState);
+        }
+        if (outside.length) {
+          // 新栏替换旧栏，避免换题后留下两条操作栏
+          Array.prototype.forEach.call(head.querySelectorAll('.ops-bar'), function (old) {
+            if (old !== outside[0]) old.remove();
+          });
+          head.insertBefore(outside[0], head.firstChild);
+        }
+        if (!head.querySelector('.ops-bar')) return;
+        syncStats(head);
+        // 统计栏搬空后，原来的 .game-header 壳子直接删掉，省下一整行高度
+        var gh = ab.querySelector('.game-header');
+        if (gh && !gh.querySelector('.stats')) gh.remove();
+      }
+
+      ensure();
+      // 数和 / 逻辑谜题的工具栏是渲染后才生成的 → 监听补齐（新谜题、换难度也会重建）
+      try {
+        new MutationObserver(function () { ensure(); })
+          .observe(playState, { childList: true, subtree: true });
+      } catch (e) {}
+      setInterval(function () {
+        var head = ab.querySelector('.play-head');
+        if (head) syncStats(head);
+      }, 800);
+    })();
+
     // 逻辑谜题：Ctrl+Z 撤销（数独家族各有自己的快捷键，这里只管走 GameActions 的引擎）
     document.addEventListener('keydown', function (e) {
       if (!(e.ctrlKey || e.metaKey) || e.shiftKey) return;

@@ -625,6 +625,32 @@ kbd{
 .home-ab{display:flex;gap:28px;padding:32px 0 60px 0;align-items:flex-start}
 .zone-a{width:180px;flex-shrink:0;display:flex;flex-direction:column;gap:18px}
 .zone-b{flex:1;min-width:0;display:flex;flex-direction:column;gap:20px}
+/* ===== 对局顶栏：操作栏 + 统计（本局用时/已通关/荣誉）排成同一行 ===== */
+.play-head{display:flex;align-items:stretch;justify-content:center;gap:12px;width:min(100%,1060px);margin:0 auto 12px;box-sizing:border-box}
+.play-head .ops-bar{flex:1 1 auto;width:auto;max-width:780px;margin:0}
+.play-head .stats{flex:0 0 auto;gap:10px;align-items:stretch}
+.play-head .stat{justify-content:center;min-width:84px;box-sizing:border-box;padding:10px 14px}
+/* 窄屏（≤1400）：按钮收紧内边距，保证第一行 6 个按钮不折行 */
+@media(max-width:1400px){
+  .play-head .ops-bar{padding:8px 10px}
+  .play-head .ops-bar .ops-row{gap:6px}
+  .play-head .ops-bar .action-btn{min-width:72px;padding:0 8px;font-size:12.5px;gap:4px}
+  .play-head .ops-bar .action-btn svg{width:16px;height:16px}
+  .play-head .ops-bar .mode-toggle{min-width:112px;padding:7px 10px;font-size:12px}
+  .play-head .stat{min-width:74px;padding:8px 10px}
+  .play-head .stat .v{font-size:16px}
+}
+/* 手机（≤760）：顶栏改为可折行，按钮更紧凑，统计块单独占一行 */
+@media(max-width:760px){
+  .play-head{flex-wrap:wrap;gap:8px}
+  .play-head .ops-bar{flex:1 1 100%;max-width:none;padding:8px}
+  .play-head .ops-bar .action-btn{min-width:60px;height:34px;padding:0 7px;font-size:12px}
+  .play-head .ops-bar .ops-btn-new,.play-head .ops-bar .ops-btn-restart,.play-head .ops-bar .ops-btn-back{min-width:80px}
+  .play-head .ops-bar .mode-toggle{min-width:96px;padding:6px 9px;font-size:11.5px}
+  .play-head .ops-bar .mode-hint{display:none}
+  .play-head .stats{flex:1 1 100%;justify-content:center}
+}
+
 /* ===== 棋盘上方统一操作栏（数独 / 数谜通用）：第一行操作按钮，第二行计时/新谜题/重来一遍/笔记模式 ===== */
 .ops-bar{display:flex;flex-direction:column;gap:7px;padding:8px 14px;margin:0 auto 10px;width:100%;max-width:780px;box-sizing:border-box}
 .ops-bar .ops-row{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px}
