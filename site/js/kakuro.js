@@ -2384,12 +2384,8 @@
     const tools = document.createElement('div');
     tools.className = 'card kk-tools ops-bar';
     const toolsRow1 = document.createElement('div');
-    toolsRow1.className = 'ops-row';
+    toolsRow1.className = 'ops-row ops-row-1';
     tools.appendChild(toolsRow1);
-    const toolsTitle = document.createElement('span');
-    toolsTitle.className = 'c-title';
-    toolsTitle.textContent = '操作';
-    toolsRow1.appendChild(toolsTitle);
     const toolsGrid = document.createElement('div');
     toolsGrid.className = 'kk-actions';
     toolsRow1.appendChild(toolsGrid);
@@ -2419,10 +2415,61 @@
     hintBtn.addEventListener('click', doHint);
     checkBtn.addEventListener('click', doCheck);
 
-    // 输入模式：候选开关（与数独同款 mode-toggle，空格快捷键）
+    // 第二行：计时器 + 新谜题 + 重来一遍 + 笔记模式（有候选数才需要）
     const toolsRow2 = document.createElement('div');
-    toolsRow2.className = 'ops-row';
+    toolsRow2.className = 'ops-row ops-row-2';
     tools.appendChild(toolsRow2);
+
+    // 计时器：顶部 gamebar 的 #timer 由 puzzle-core 维护，这里只做同步显示（原计时器留在原地并隐藏，
+    // 避免搬进棋盘区后每次换题被清空导致计时器消失）
+    const oldBar = document.querySelector('.gamebar');
+    const timerEl = document.getElementById('timer');
+    if (timerEl) {
+      const holder = document.createElement('span');
+      holder.className = 'ops-timer';
+      holder.innerHTML = '⏱ ';
+      const dup = document.createElement('b');
+      dup.id = 'kk-timer-dup';
+      dup.textContent = timerEl.textContent;
+      holder.appendChild(dup);
+      toolsRow2.appendChild(holder);
+      if (!window.__KK_TIMER_SYNC__) {
+        window.__KK_TIMER_SYNC__ = setInterval(function () {
+          const s = document.getElementById('timer');
+          const d = document.getElementById('kk-timer-dup');
+          if (s && d) d.textContent = s.textContent;
+        }, 500);
+      }
+    }
+
+    // 「退出本局」改为「新谜题」：换一道同难度新题（新建按钮，原退出按钮隐藏）
+    const quitBtn = document.getElementById('quit-btn');
+    if (quitBtn) quitBtn.style.display = 'none';
+    const newBtn = document.createElement('button');
+    newBtn.type = 'button';
+    newBtn.className = 'action-btn ops-btn-new';
+    newBtn.textContent = '新谜题';
+    newBtn.title = '换一道新题（同难度）';
+    newBtn.onclick = () => { if (window.__PC__) window.__PC__.startGame(); };
+    toolsRow2.appendChild(newBtn);
+
+    // 重来一遍：同一道题重新开始（game-shell 注入的按钮搬进操作栏；重复开局时可能已被清掉，则新建）
+    let restartBtn = document.getElementById('btn-restart-same');
+    if (!restartBtn) {
+      restartBtn = document.createElement('button');
+      restartBtn.id = 'btn-restart-same';
+      restartBtn.type = 'button';
+      restartBtn.onclick = () => {
+        if (typeof window.__SHUMI_RESTART__ === 'function') window.__SHUMI_RESTART__();
+        else if (window.__PC__) window.__PC__.startGame(true);
+      };
+    }
+    restartBtn.className = 'action-btn ops-btn-restart';
+    restartBtn.textContent = '重来一遍';
+    restartBtn.style.margin = '0';
+    toolsRow2.appendChild(restartBtn);
+
+    // 输入模式：候选开关（与数独同款 mode-toggle，空格快捷键）
     const candToggle = document.createElement('button');
     candToggle.className = 'mode-toggle off kk-candtoggle';
     candToggle.setAttribute('aria-pressed', 'false');
@@ -2435,6 +2482,8 @@
     toolsRow2.appendChild(modeHint);
 
     wrap.insertBefore(tools, scroller);
+    // 计时器与「退出本局」已搬进操作栏，顶部旧工具栏不再需要
+    if (oldBar && oldBar.parentNode) oldBar.style.display = 'none';
 
     // ===== 设置面板（点「设置」展开，5 个辅助开关）=====
     const SET_DEFS = [

@@ -137,7 +137,9 @@
     }
     if (backBtn && backBtn.parentNode) backBtn.remove();
 
-    // —— 棋盘上方统一操作栏：把「操作」卡与「输入模式」卡合并成两行（所有游戏一致）——
+    // —— 棋盘上方统一操作栏（所有数独/数谜游戏一致）——
+    // 第一行：撤销 / 擦除 / 提示 / 检查 / 分享 / 设置（不再有「操作」标签）
+    // 第二行：计时器 + 新谜题 + 重来一遍 + 笔记模式 + 空格提示
     (function buildOpsBar() {
       var boardCol = ab.querySelector('.board-col');
       if (!boardCol) return;
@@ -149,14 +151,9 @@
       bar.className = 'card ops-bar';
       bar.id = 'ops-bar';
 
-      // 第一行：操作 + 按钮（顺序统一：撤销 / 擦除 / 提示 / 检查 / 分享 / 设置）
+      // 第一行
       var row1 = document.createElement('div');
-      row1.className = 'ops-row';
-      var title = document.createElement('span');
-      title.className = 'c-title';
-      title.textContent = '操作';
-      row1.appendChild(title);
-
+      row1.className = 'ops-row ops-row-1';
       ['btn-undo', 'btn-erase', 'btn-hint', 'btn-check'].forEach(function (id) {
         var b = ab.querySelector('#' + id);
         if (b) row1.appendChild(b);
@@ -179,9 +176,31 @@
       }
       bar.appendChild(row1);
 
-      // 第二行：笔记模式开关 + 空格提示
+      // 第二行：计时器（从统计栏搬来，去掉「计时」小标签）
       var row2 = document.createElement('div');
-      row2.className = 'ops-row';
+      row2.className = 'ops-row ops-row-2';
+
+      var timerEl = ab.querySelector('#timer');
+      if (timerEl) {
+        var statChip = timerEl.closest ? timerEl.closest('.stat') : null;
+        var holder = document.createElement('span');
+        holder.className = 'ops-timer';
+        holder.innerHTML = '⏱ ';
+        holder.appendChild(timerEl);
+        row2.appendChild(holder);
+        if (statChip && statChip.parentNode) statChip.parentNode.removeChild(statChip);
+      }
+
+      // 新谜题（原「新游戏 / 退出本局」）：换一道同难度新题
+      var newBtn = ab.querySelector('#btn-new') || ab.querySelector('#quit-btn');
+      if (newBtn) {
+        newBtn.className = 'action-btn ops-btn-new';
+        newBtn.id = 'btn-new';
+        newBtn.title = '换一道新题（同难度）';
+        newBtn.innerHTML = '<span>新谜题</span>';
+        row2.appendChild(newBtn);
+      }
+
       if (notesBtn) row2.appendChild(notesBtn);
       var modeHint = ab.querySelector('.mode-hint');
       if (modeHint) row2.appendChild(modeHint);
@@ -195,6 +214,53 @@
           if (c.parentNode) c.parentNode.removeChild(c);
         }
       });
+    })();
+
+    // —— 逻辑谜题页（数织/数回/搭桥/点灯等，无 .board-col）：也补一条同样的操作栏 ——
+    (function buildPuzzleBar() {
+      if (key === 'kakuro') return; // 数和页自建操作栏
+      var wrap = playState;
+      if (!wrap || wrap.querySelector('.ops-bar')) return;
+      var bar = document.createElement('div');
+      bar.className = 'card ops-bar';
+      bar.id = 'ops-bar';
+
+      var row1 = document.createElement('div');
+      row1.className = 'ops-row ops-row-1';
+      ['btn-undo', 'btn-erase', 'btn-hint', 'btn-check'].forEach(function (id) {
+        var b = document.getElementById(id);
+        if (b) row1.appendChild(b);
+      });
+
+      var row2 = document.createElement('div');
+      row2.className = 'ops-row ops-row-2';
+      var t = wrap.querySelector('#timer');
+      if (t) {
+        var holder = document.createElement('span');
+        holder.className = 'ops-timer';
+        holder.innerHTML = '⏱ ';
+        holder.appendChild(t);
+        row2.appendChild(holder);
+      }
+      var q = wrap.querySelector('#quit-btn');
+      if (q) {
+        q.className = 'action-btn ops-btn-new';
+        q.textContent = '新谜题';
+        q.title = '换一道新题（同难度）';
+        q.onclick = function () { if (window.__PC__) window.__PC__.startGame(); };
+        row2.appendChild(q);
+      }
+      var notes = wrap.querySelector('#tg-notes');
+      if (notes) row2.appendChild(notes);   // 没有候选数的谜题不显示笔记模式
+      var mh = wrap.querySelector('.mode-hint');
+      if (mh) row2.appendChild(mh);
+
+      if (row1.children.length) bar.appendChild(row1);
+      bar.appendChild(row2);
+      wrap.insertBefore(bar, wrap.firstChild);
+
+      var gb = wrap.querySelector('.gamebar');
+      if (gb) gb.style.display = 'none';
     })();
 
     // 移除原顶部导航栏（首页无导航，保持一致）
@@ -219,9 +285,11 @@
     bottom.id = 'games-bottom';
 
     // 组装：清空 body，放入框架 + 底部
+    body.classList.add('game-page');
     body.innerHTML = '';
     body.appendChild(ab);
-    body.appendChild(bottom);
+    // 底部游戏网格放进同一个 flex 容器：右侧栏（sticky）能一直冻结到页面最底部
+    ab.appendChild(bottom);
 
     // 渲染账号卡（极简版）与底部游戏网格
     if (window.Level) Level.renderInto(ab.querySelector('#user-card'));
@@ -305,14 +373,26 @@
         else if (window.__PC__ && typeof window.__PC__.startGame === 'function') window.__PC__.startGame(true);
       });
       const bn = document.getElementById('btn-new');
+      const inBar = !!(bn && bn.closest && bn.closest('#ops-bar'));
       if (bn && bn.parentNode) {
-        btn.className = bn.className;
-        btn.style.marginTop = '8px';
+        btn.className = inBar ? 'action-btn ops-btn-restart' : bn.className;
+        btn.style.marginTop = inBar ? '0' : '8px';
         bn.parentNode.insertBefore(btn, bn.nextSibling);
       } else {
         btn.className = 'btn btn-ghost';
         btn.style.cssText = 'display:inline-block;margin:0 0 10px;padding:8px 14px;font-size:13px';
         playState.insertBefore(btn, playState.firstChild);
+      }
+      // 统一搬进操作栏第二行（紧跟「新谜题」），用橙色和其他按钮区分
+      const bar = document.getElementById('ops-bar');
+      const row2 = bar ? bar.querySelector('.ops-row-2') : null;
+      if (row2) {
+        btn.className = 'action-btn ops-btn-restart';
+        btn.style.margin = '0';
+        btn.style.marginTop = '0';
+        const newPuzzle = row2.querySelector('#btn-new');
+        if (newPuzzle && newPuzzle.parentNode === row2) row2.insertBefore(btn, newPuzzle.nextSibling);
+        else row2.appendChild(btn);
       }
     })();
   });
