@@ -543,7 +543,7 @@
       updateCell(i); renderPad(); updateHighlights(); updateStats();
     }
     function undo() { if (!history.length || finished) return; const s = history.pop(); board = s.board; notes = s.notes; given = s.given; hintFlag = s.hintFlag; for (let i = 0; i < N; i++) updateCell(i); renderPad(); updateHighlights(); updateStats(); }
-    function checkAll() { if (finished) return; for (let i = 0; i < N; i++) if (!given[i] && board[i] !== 0 && board[i] !== solution[i] && !hintFlag[i]) numEls[i]?.classList.add('err'); updateStats(); }
+    function checkAll() { if (finished) return; if (window.CheckLimit && !window.CheckLimit.use()) return; for (let i = 0; i < N; i++) if (!given[i] && board[i] !== 0 && board[i] !== solution[i] && !hintFlag[i]) numEls[i]?.classList.add('err'); updateStats(); }
     function startTimer() { clearInterval(timerId); timerId = setInterval(() => { elapsed++; const m = String(Math.floor(elapsed / 60)).padStart(2, '0'), s = String(elapsed % 60).padStart(2, '0'); const te = $('timer'); if (te) te.textContent = `${m}:${s}`; if (!finished) updateStats(); }, 1000); }
     function stopTimer() { clearInterval(timerId); timerId = null; }
 
@@ -604,6 +604,7 @@
       board = puzzle.slice(); given = puzzle.map(v => v !== 0); hintFlag = puzzle.map(() => false);
       notes = puzzle.map(() => new Set());
       selected = -1; finished = false; mistakes = 0; hintsLeft = 3; elapsed = 0; history = []; errorCells.clear();
+      if (window.CheckLimit) window.CheckLimit.reset();   // 新局：检查次数回到 2
       const ov = $('overlay'); if (ov) ov.classList.remove('show');
       const hb = $('btn-hint'); if (hb) { hb.disabled = false; const hl = hb.querySelector('.hint-left'); if (hl) hl.textContent = '(3)'; }
       buildBoard(); renderAll();

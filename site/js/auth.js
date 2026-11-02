@@ -11,6 +11,7 @@
   const LS_CLIENT = 'shumi_client_id';
   const LS_NAME = 'shumi_player_name';
   const LS_LOGIN = 'shumi_logged_in';
+  const LS_UID = 'shumi_uid';   // 服务端用户库的主键（登录后才有）
 
   function clientId() {
     let id = localStorage.getItem(LS_CLIENT);
@@ -21,6 +22,7 @@
     return id;
   }
   function getName() { return localStorage.getItem(LS_NAME) || ''; }
+  function uid() { return localStorage.getItem(LS_UID) || ''; }
   function isLoggedIn() { return localStorage.getItem(LS_LOGIN) === '1' && !!getName(); }
 
   async function apiPost(path, body) {
@@ -30,21 +32,23 @@
     } catch { return null; }
   }
 
-  function setIdentity(name) {
+  function setIdentity(name, userId) {
     localStorage.setItem(LS_NAME, name);
     localStorage.setItem(LS_LOGIN, '1');
+    if (userId) localStorage.setItem(LS_UID, userId);
     notifyAuthChange();
   }
   function logout() {
     localStorage.removeItem(LS_NAME);
     localStorage.removeItem(LS_LOGIN);
+    localStorage.removeItem(LS_UID);
     notifyAuthChange();
   }
   // 登录/退出后广播，页面各处（左上角玩家卡、身份标签等）即时刷新
   function notifyAuthChange() {
     try {
       window.dispatchEvent(new CustomEvent('shumi:auth', {
-        detail: { name: getName(), loggedIn: isLoggedIn() },
+        detail: { name: getName(), loggedIn: isLoggedIn(), uid: uid() },
       }));
     } catch (e) {}
   }
@@ -149,7 +153,7 @@
   function close(ok) {
     if (els) els.pop.classList.remove('show');
     const p = pending; pending = null;
-    if (ok) { if (p) p.resolve({ name: getName(), clientId: clientId() }); }
+    if (ok) { if (p) p.resolve({ name: getName(), clientId: clientId(), uid: uid() }); }
     else { if (p) p.reject(new Error('cancelled')); }
   }
   async function submit() {
@@ -159,15 +163,15 @@
     if (!name) { showErr('请填写用户名'); return; }
     if (!pass) { showErr('请填写密码'); return; }
     if (mode === 'register' && pass !== pass2) { showErr('两次密码不一致'); return; }
-    const res = await apiPost('/api/login', { name, password: pass });
+    const res = await apiPost('/api/login', { name, password: pass, clientId: clientId() });
     if (!res) { showErr('网络错误，请稍后再试'); return; }
     if (!res.ok) { showErr(res.error || '失败'); return; }
-    setIdentity(name);
+    setIdentity(res.name || name, res.uid);
     close(true);
   }
 
   function requireSession() {
-    if (isLoggedIn()) return Promise.resolve({ name: getName(), clientId: clientId() });
+    if (isLoggedIn()) return Promise.resolve({ name: getName(), clientId: clientId(), uid: uid() });
     return open();
   }
 
@@ -201,5 +205,5 @@
     return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
-  global.Auth = { clientId, getName, isLoggedIn, requireSession, open, logout, renderBadge };
+  global.Auth = { clientId, getName, uid, isLoggedIn, requireSession, open, logout, renderBadge };
 })(window);

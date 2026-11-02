@@ -487,6 +487,8 @@
       setTimeout(function () { badSet = null; drawBridges(); }, 1600);
       return bad.size;
     }
+    // 新局开始：重置「检查」次数
+    if (window.CheckLimit) window.CheckLimit.reset();
     window.GameActions = {
       undo: function () {
         if (done || !history.length) return;
@@ -507,7 +509,11 @@
         }
         return false;
       },
-      check: function () { return flashWrong(); },
+      check: function () {
+        // 「检查」每局限 2 次（与数独家族口径一致）
+        if (window.CheckLimit && !window.CheckLimit.use()) return 0;
+        return flashWrong();
+      },
     };
 
     drawBridges();

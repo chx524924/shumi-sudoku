@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>我的档案 — 数谜 ShuMi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Sans+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/rank.css">
+<link rel="stylesheet" href="css/profile.css">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0e1116">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="icon.svg">
+</head>
+<body>
+
+<main class="game-ab">
+
+  <!-- 左：品牌 + 玩家卡 + 游戏导航 -->
+  <section class="zone-a">
+    <a class="gb-brand" href="index.html#games">
+      <span class="logo-mark">数</span><span class="logo-text">数谜</span>
+      <span class="gb-back">返回游戏库</span>
+    </a>
+    <div class="user-card" id="user-card"><!-- JS 渲染 --></div>
+    <div class="ly-panel ly-game-panel">
+      <div class="ly-panel-head">选择游戏</div>
+      <div class="ly-gamelist" id="pf-games"><!-- JS 渲染 --></div>
+    </div>
+  </section>
+
+  <!-- 中：总得分 + 单个游戏明细表 -->
+  <section class="zone-c">
+    <div class="ad-strip">栏位建设中</div>
+
+    <h1 class="ly-title" id="pf-title">我的档案</h1>
+
+    <div class="pf-summary" id="pf-summary"><!-- JS 渲染 --></div>
+
+    <div class="ly-panel pf-table-panel">
+      <div class="ly-panel-head" id="pf-table-head">
+        得分明细
+        <span class="ly-head-sub">分数按名次换算，1.00–10.00</span>
+      </div>
+      <div class="pf-scroll" id="pf-table-wrap"><!-- JS 渲染 --></div>
+      <div class="pf-legend">
+        <span><i class="pf-dot hi"></i>7 分以上</span>
+        <span><i class="pf-dot mid"></i>4–7 分</span>
+        <span><i class="pf-dot lo"></i>4 分以下</span>
+        <span class="pf-legend-note">「合计」= 最佳 + AO3 + AO5 + AO12；格内小字为「我的排名 / 达成这一项的总玩家」</span>
+      </div>
+    </div>
+
+    <div class="ly-panel">
+      <div class="ly-panel-head">总得分榜 <span class="ly-head-sub">全部游戏合计分数累加 · 前 20 名</span></div>
+      <div class="ly-rows" id="pf-totals"></div>
+    </div>
+
+    <div class="ly-panel" id="pf-member">
+      <div class="ly-panel-head">会员权益 <span class="ly-head-sub">爱发电赞助 · 兑换码即时到账</span></div>
+      <div class="pf-tiers" id="pf-tiers"></div>
+      <div class="pf-redeem">
+        <input id="pf-code" class="pf-input" placeholder="输入兑换码（爱发电付款后自动发放）" maxlength="24" autocomplete="off">
+        <button id="pf-redeem-btn" class="pf-btn" type="button">兑换</button>
+      </div>
+      <div class="pf-redeem-msg" id="pf-redeem-msg"></div>
+    </div>
+  </section>
+
+  <!-- 右：广告栏 -->
+  <section class="zone-d">
+    <div class="ad-box">栏位建设中</div>
+  </section>
+
+</main>
+
+<script src="js/auth.js"></script>
+<script src="js/level.js"></script>
+<script src="js/profile.js"></script>
+  <script>
+  if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){});});}
+  </script>
+</body>
+</html>

@@ -62,7 +62,7 @@
   let history = [];
   let finished = false;
   let hintsLeft = 3;
-  let checksLeft = 3;
+  let checksLeft = 2;
   let mistakes = 0;
   let elapsed = 0, timerId = null;
   let cellEls = [];
@@ -356,7 +356,7 @@
     finished = false;
     mistakes = 0;
     hintsLeft = 3;
-    checksLeft = 3;
+    checksLeft = 2;
     elapsed = 0;
     history = [];
     errorCells.clear();
@@ -373,7 +373,7 @@
     if (checkBtn) {
       checkBtn.disabled = false;
       const checkLabel = checkBtn.querySelector('.check-left');
-      if (checkLabel) checkLabel.textContent = '(3)';
+      if (checkLabel) checkLabel.textContent = '(2)';
     }
 
     buildBoard();
@@ -768,13 +768,13 @@
   document.getElementById('btn-hint')?.addEventListener('click', hint);
   document.getElementById('btn-undo')?.addEventListener('click', undo);
   document.getElementById('btn-erase')?.addEventListener('click', erase);
-  // 「检查」限 3 次：按钮右侧补 (3) 计数徽标
+  // 「检查」限 2 次：按钮右侧补 (2) 计数徽标
   (function initCheckCounter() {
     const cb = document.getElementById('btn-check');
     if (cb && !cb.querySelector('.check-left')) {
       const cl = document.createElement('small');
       cl.className = 'check-left';
-      cl.textContent = '(3)';
+      cl.textContent = '(2)';
       cb.appendChild(cl);
     }
   })();

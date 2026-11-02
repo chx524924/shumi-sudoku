@@ -331,6 +331,25 @@
       }
     });
 
+    // 全站快捷键：C = 检查（走按钮同一条点击链路，输入框内不触发）
+    document.addEventListener('keydown', function (e) {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key !== 'c' && e.key !== 'C') return;
+      var t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      var b = document.getElementById('btn-check');
+      if (!b) {
+        // 数和等自建工具栏没有 id，按按钮文字兜底
+        var all = document.querySelectorAll('.action-btn');
+        for (var i = 0; i < all.length; i++) {
+          if ((all[i].textContent || '').indexOf('检查') >= 0) { b = all[i]; break; }
+        }
+      }
+      if (!b || b.disabled) return;
+      e.preventDefault();
+      b.click();
+    });
+
     function svg18(inner) {
       return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
         'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + inner + '</svg>';

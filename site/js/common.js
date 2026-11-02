@@ -24,7 +24,7 @@
     let settings = { same: true, peer: true, auto: false };
     let errorCells = new Set();
     const UNDO_LIMIT = 10;   // 撤销栈上限：最多可连续撤销 10 步
-    let history = [], finished = false, hintsLeft = 3, checksLeft = 3, mistakes = 0, elapsed = 0, timerId = null;
+    let history = [], finished = false, hintsLeft = 3, checksLeft = 2, mistakes = 0, elapsed = 0, timerId = null;
     let cellEls = [], gameStarted = false, notesMode = false;
     let currentRankTab = 'day';
     let gameExtra = {}; // 该局标记/提示/笼和
@@ -446,12 +446,12 @@
       }
       board = puzzle.slice(); given = puzzle.map(v => v !== 0); hintFlag = puzzle.map(() => false);
       notes = puzzle.map(() => new Set());
-      selected = -1; finished = false; mistakes = 0; hintsLeft = 3; checksLeft = 3; elapsed = 0; history = []; errorCells.clear();
+      selected = -1; finished = false; mistakes = 0; hintsLeft = 3; checksLeft = 2; elapsed = 0; history = []; errorCells.clear();
       // 新局重置「提示 / 检查」次数徽标
       const hb0 = $('btn-hint');
       if (hb0) { hb0.disabled = false; const hl0 = hb0.querySelector('.hint-left'); if (hl0) hl0.textContent = '(3)'; }
       const cb0 = $('btn-check');
-      if (cb0) { cb0.disabled = false; const cl0 = cb0.querySelector('.check-left'); if (cl0) cl0.textContent = '(3)'; }
+      if (cb0) { cb0.disabled = false; const cl0 = cb0.querySelector('.check-left'); if (cl0) cl0.textContent = '(2)'; }
       // 杀手数独：建立 格->笼 映射（点击高亮整笼）
       cageOf = null;
       if (playRule.type === 'killer' && gameExtra.cageSums) {
@@ -520,11 +520,11 @@
       if (bh) bh.addEventListener('click', hint);
       if (bu) bu.addEventListener('click', undo);
       if (be) be.addEventListener('click', erase);
-      // 「检查」与「提示」一样限 3 次：按钮右侧补 (3) 计数徽标
+      // 「检查」限 2 次（提示仍为 3 次）：按钮右侧补 (2) 计数徽标
       if (bck && !bck.querySelector('.check-left')) {
         const cl = document.createElement('small');
         cl.className = 'check-left';
-        cl.textContent = '(3)';
+        cl.textContent = '(2)';
         bck.appendChild(cl);
       }
       if (bck) bck.addEventListener('click', checkAll);

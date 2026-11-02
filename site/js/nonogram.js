@@ -347,6 +347,136 @@
     return 'hard';
   }
 
+  /* ===== 高质量图案生成：控制「每组提示数（run 数）」分布 =====
+   * 依据：优秀 25x25 谜题里，每条线（行/列）的提示组数集中在 3-4 组，2 组次之，
+   * 1 组与 7 组各约 1 条，8 组极少；提示数字以长块为主（1 很少）。
+   * 这既是人类做起来舒服的形态（块长、不用数一堆 1），也逼玩家用
+   * 「块左右摆放取交集」这类高级规则。尺寸变化时按比例缩放。
+   */
+  var RUN_HIST_25 = { 1: 1.5, 2: 6, 3: 15, 4: 16, 5: 6, 6: 3, 7: 1.5, 8: 0.5 };
+
+  function runCapOf(size) { return Math.max(1, Math.min(8, Math.round(size / 3.2))); }
+
+  // 目标组数分布（归一化到 lines 条线）
+  function targetRunHist(size, lines) {
+    var cap = runCapOf(size), f = size / 25, w = {}, sum = 0, k;
+    for (k = 1; k <= cap; k++) {
+      var v = (RUN_HIST_25[k] || 0) * f;
+      if (v > 0) { w[k] = v; sum += v; }
+    }
+    var out = {}, acc = 0, keys = Object.keys(w).map(Number).sort(function (a, b) { return a - b; });
+    keys.forEach(function (kk, i) {
+      var n = (i === keys.length - 1) ? lines - acc : Math.round(w[kk] / sum * lines);
+      out[kk] = n; acc += n;
+    });
+    return out;
+  }
+
+  // 生成一条线：k 组，块长偏长，组间 1~2 空格，两侧留随机边距
+  function buildRunsLine(len, k, density) {
+    k = Math.max(1, Math.min(k, Math.floor((len + 1) / 2)));
+    var target = Math.round(len * density * (0.9 + 0.2 * Math.random()));
+    var hardMin = k + (k - 1), minNeed = k * 2 + (k - 1);
+    if (k > 1 && target < minNeed) target = Math.min(len, minNeed + ((Math.random() * 2) | 0));
+    target = Math.max(hardMin, Math.min(len - (k - 1), target));
+    var parts = new Array(k).fill(1), extra = target - k;
+    while (extra > 0) { parts[(Math.random() * k) | 0]++; extra--; }
+    var gaps = [], i;
+    for (i = 0; i < k - 1; i++) gaps.push(Math.random() < 0.72 ? 1 : 2);
+    var total = parts.reduce(function (a, b) { return a + b; }, 0) + gaps.reduce(function (a, b) { return a + b; }, 0);
+    var guard = 0;
+    while (total > len && guard++ < 500) {
+      var mi = 0, j;
+      for (j = 1; j < k; j++) if (parts[j] > parts[mi]) mi = j;
+      if (parts[mi] > 1) { parts[mi]--; total--; } else break;
+    }
+    if (total > len) return null;
+    var pos = (Math.random() * (len - total + 1)) | 0;
+    var line = new Array(len).fill(0);
+    for (var t = 0; t < k; t++) {
+      for (var q = 0; q < parts[t]; q++) line[pos++] = 1;
+      if (t < k - 1) pos += gaps[t];
+    }
+    return line;
+  }
+
+  function runsInLine(line) {
+    var n = 0;
+    for (var i = 0; i < line.length; i++) if (line[i] && !line[i - 1]) n++;
+    return n;
+  }
+
+  // 结构化填充：逐行生成 + 列分布爬山，让行/列的组数分布都贴近目标
+  function structuredFill(R, C, density) {
+    density = density || 0.62;
+    var lines = R + C;
+    var hist = targetRunHist(Math.max(R, C), lines);
+    var keys = Object.keys(hist).map(Number);
+    var pickK = function () {
+      var total = 0, i;
+      for (i = 0; i < keys.length; i++) total += hist[keys[i]];
+      var x = Math.random() * total;
+      for (i = 0; i < keys.length; i++) { x -= hist[keys[i]]; if (x <= 0) return keys[i]; }
+      return keys[keys.length - 1];
+    };
+    var grid = [], r, guard;
+    for (r = 0; r < R; r++) {
+      var line = null; guard = 0;
+      while (!line && guard++ < 40) line = buildRunsLine(C, pickK(), density);
+      grid.push(line || buildRunsLine(C, 1, density) || new Array(C).fill(0));
+    }
+    var score = function () {
+      var hr = {}, hc = {}, i, c, kk;
+      for (i = 0; i < R; i++) { var k1 = Math.min(9, runsInLine(grid[i])); hr[k1] = (hr[k1] || 0) + 1; }
+      for (c = 0; c < C; c++) {
+        var n = 0;
+        for (i = 0; i < R; i++) if (grid[i][c] && !(i > 0 && grid[i - 1][c])) n++;
+        var k2 = Math.min(9, n); hc[k2] = (hc[k2] || 0) + 1;
+      }
+      var s = 0;
+      for (kk = 1; kk <= 8; kk++) {
+        var want = hist[kk] || 0;
+        s += Math.abs((hr[kk] || 0) - want * R / lines) + Math.abs((hc[kk] || 0) - want * C / lines);
+      }
+      s += 3 * ((hr[9] || 0) + (hc[9] || 0));
+      return s;
+    };
+    var cur = score();
+    var iters = Math.max(R, C) >= 40 ? 4000 : 12000;
+    for (var it = 0; it < iters && cur > 0; it++) {
+      var rr = (Math.random() * R) | 0, old = grid[rr];
+      var nl = buildRunsLine(C, pickK(), density);
+      if (!nl) continue;
+      grid[rr] = nl;
+      var s2 = score();
+      if (s2 <= cur) cur = s2; else grid[rr] = old;
+    }
+    return grid;
+  }
+
+  // 质量闸门：空行 / 组数上限 / 「1」占比 / 组数分布贴合度
+  function clueQuality(rowClues, colClues, size) {
+    var cap = runCapOf(size), nums = 0, ones = 0, maxK = 0, empty = 0;
+    var h = {}, all = rowClues.concat(colClues), i, j;
+    for (i = 0; i < all.length; i++) {
+      var line = all[i], k = line.length;
+      if (k === 1 && line[0] === 0) empty++;
+      h[k] = (h[k] || 0) + 1;
+      if (k > maxK) maxK = k;
+      for (j = 0; j < k; j++) { nums++; if (line[j] === 1) ones++; }
+    }
+    var lines = all.length;
+    if (empty > 0) return { ok: false, reason: 'empty' };
+    if (maxK > cap) return { ok: false, reason: 'maxK ' + maxK + '>' + cap };
+    var onesPct = nums ? ones / nums : 1;
+    var limit = size <= 6 ? 0.55 : size <= 10 ? 0.42 : 0.30;
+    if (onesPct > limit) return { ok: false, reason: 'ones ' + onesPct.toFixed(2) };
+    var want = targetRunHist(size, lines), dist = 0;
+    for (var kk = 1; kk <= 9; kk++) dist += Math.abs((h[kk] || 0) - (want[kk] || 0));
+    if (dist / lines > 0.5) return { ok: false, reason: 'shape ' + (dist / lines).toFixed(2) };
+    return { ok: true, maxK: maxK, onesPct: onesPct, hist: h };
+  }
+
   function randomFill(R, C, fill) {
     const g = [];
     for (let r = 0; r < R; r++) {
@@ -440,7 +570,7 @@
     let lastSol = null, lastClues = null;
     for (let restart = 0; restart < restarts; restart++) {
       if (timeCapMs && Date.now() - t0 > timeCapMs) break;
-      let sol = randomFill(R, C, fill);
+      let sol = structuredFill(R, C, fill);
       for (let it = 0; it < maxIter; it++) {
         if (timeCapMs && Date.now() - t0 > timeCapMs) break;
         const { rowClues, colClues } = clueOf(sol, R, C);
@@ -489,89 +619,35 @@
     else { R = opts.R; C = opts.C; }
     const tier = tierOf(R, C, opts);
     const size = Math.max(R, C);
-    // 中低填充率让线索更碎、推理链更长（对齐 puzzle-nonograms 的难度梯度）：
-    // hard 档略高于 easy/medium，但远低于旧版 0.58-0.65 的大色块填充。
-    /* 填充密度 = 难度主旋钮。数织一行的难度 ∝ 该行线索的「合法摆放数」：
-     *   块越多越短 → 摆放数越大 → 歧义度越高 → 需更深搜索 → 越难；
-     *   块越少越长 → 重叠核心区(2m-L)越大 → 一遍传播即定死 → 越简单。
-     * 故「提高难度」应降低密度（块更碎），而非「减少提示数、增大数值」——大块重叠核心会直接送分。
-     * 可用 opts.fill（0.30~0.70）覆盖默认，便于按需微调。 */
-    const fillDefault = tier === 'hard' ? (size >= 40 ? 0.47 : size >= 28 ? 0.46 : 0.45)
-                      : tier === 'medium' ? 0.48 : 0.52;
-    const fill = (opts && typeof opts === 'object' && typeof opts.fill === 'number')
-      ? opts.fill : fillDefault;
-
-    // 时间预算：小棋盘宽松、大棋盘（尤其 50x50 每月谜题）给更多时间精炼到唯一解
+    // 填充密度：0.62 左右才能长出「长块」（块短、1 多正是旧版被嫌弃的原因）
+    const fill = (opts && typeof opts === 'object' && typeof opts.fill === 'number') ? opts.fill : 0.62;
     const innerCap = size >= 40 ? 20000 : size >= 28 ? 9000 : size >= 20 ? 5000 : 3000;
-    // 外层唯一性预算随尺寸放大：单次精炼+验证在中/大棋盘可能达数十秒，但「唯一题」验证秒回，
-    // 故放大预算让 makeUnique 循环跑多轮、自然命中唯一候选，消除偶发非唯一（50x50 月赛题离线生成可接受耗时）。
-    const outerCap = size >= 40 ? 180000 : size >= 28 ? 60000 : size >= 20 ? 45000 : innerCap * 2;
+    const outerCap = size >= 40 ? 60000 : size >= 28 ? 40000 : size >= 20 ? 30000 : innerCap * 2;
+    const budget = (opts && typeof opts === 'object' && opts.budgetMs) || (size >= 40 ? 300000 : 90000);
+    const t0 = Date.now();
+    let fallback = null;
 
-    // 难度标定：用求解分支节点数 nodes（unguided，不引导已知解）映射难度等级，使尺寸档位名副其实。
-    // 各档目标等级区间（DIFF_LEVELS 索引）：easy→[Trivial,Easy]，medium→[Easy,Medium]，hard→[Medium,Expert]。
-    // 大棋盘(>=25)必难，跳过 unguided 求解直接定级（避免分支爆炸卡死）；小/中棋盘精确测量。
-    const cells = R * C;
-    const diffIndex = (r) => {
-      if (size >= 25) return size >= 40 ? 4 : 3; // 50x50→Expert, 25x25/25x30/30x30→Hard
-      const m = measureDifficulty(r.rowClues, r.colClues, R, C, Math.max(R * C * 60, 60000), Date.now() + (size >= 20 ? 6000 : 4000));
-      if (m.timedOut) return 4; // 超时=分支爆炸=必难
-      return DIFF_LEVELS.indexOf(classifyDifficulty(m.nodes, cells));
-    };
-    const easyRng = tier === 'easy', mediumRng = tier === 'medium';
-    // 难度名副其实：收紧各档可接受等级区间，杜绝「档位名=困难、实际=简单」的送分题。
-    //   easy   → [Trivial, Easy]        (d=0,1)
-    //   medium → [Medium, Hard]         (d=2,3)  —— 拒绝 Easy（旧版半数 15x15 落 Easy）
-    //   hard   → [Hard, Expert]         (d=3,4)  —— 拒绝 Medium（旧版 1/3 20x20 落 Medium）
-    // 大棋盘(>=25)直接定级 Hard/Expert，不触发阻塞重生成。
-    const inRange = (d) => easyRng ? (d >= 0 && d <= 1) : mediumRng ? (d >= 2 && d <= 3) : (d >= 3 && d <= 4);
-
-    if (easyRng) {
-      for (let a = 0; a < 120; a++) {
-        const r = makeUnique(R, C, fill, outerCap, innerCap);
-        const d = diffIndex(r);
-        if (lineSolve(r.rowClues, r.colClues, R, C) && inRange(d))
-          return { R, C, rowClues: r.rowClues, colClues: r.colClues, solution: r.sol, tier, diff: DIFF_LEVELS[d], nodes: r.nodes };
-      }
+    /* 统一流水线（对齐「数织生成 + 求解算法」文档）：
+     * 结构化图案（控组数分布）→ 唯一解 → 纯逻辑可解（不靠猜/回溯）→ 形态闸门。
+     * 大棋盘前几轮优先挑「单线推理不够、需行×列候选交集」的题，更有嚼头。 */
+    for (let a = 0; a < 60 && Date.now() - t0 < budget; a++) {
       const r = makeUnique(R, C, fill, outerCap, innerCap);
-      const d = diffIndex(r);
-      return { R, C, rowClues: r.rowClues, colClues: r.colClues, solution: r.sol, tier, diff: DIFF_LEVELS[d], nodes: r.nodes };
+      if (!r || !r.rowClues) continue;
+      if (!clueQuality(r.rowClues, r.colClues, size).ok) continue;
+      const byLine = !!lineSolve(r.rowClues, r.colClues, R, C, Date.now() + 8000);
+      if (!byLine && !crossSolve(r.rowClues, r.colClues, R, C)) continue; // 需猜测 → 丢弃
+      const diff = byLine ? (size <= 10 ? 'Easy' : 'Medium') : 'Hard';
+      const p = { R, C, rowClues: r.rowClues, colClues: r.colClues, solution: r.sol, tier, diff, nodes: r.nodes || 0 };
+      if (byLine && size >= 20 && a < 3) { if (!fallback) fallback = p; continue; }
+      return p;
     }
-
-    if (mediumRng) {
-      for (let a = 0; a < 120; a++) {
-        const r = makeUnique(R, C, fill, outerCap, innerCap);
-        const d = diffIndex(r);
-        if (!lineSolve(r.rowClues, r.colClues, R, C) && inRange(d))
-          return { R, C, rowClues: r.rowClues, colClues: r.colClues, solution: r.sol, tier, diff: DIFF_LEVELS[d], nodes: r.nodes };
-      }
-      const r = makeUnique(R, C, fill, outerCap, innerCap);
-      const d = diffIndex(r);
-      return { R, C, rowClues: r.rowClues, colClues: r.colClues, solution: r.sol, tier, diff: DIFF_LEVELS[d], nodes: r.nodes };
-    }
-
-    // hard：唯一解 + 非单线可解；≤20 小棋盘进一步要求交叉推理也解不完（需反证/深推，拒绝送分题）。
-    // ≤30 棋盘显式要求「非单线可解」；≥25 直接定级 Hard/Expert（单线推理必然极耗且本身足够难，跳过精确测量）。
-    const smallHard = size <= 20;
-    const lineCheck = size <= 30;
-    const lineDeadline = Date.now() + 6000;
-    for (let a = 0; a < 120; a++) {
-      const r = makeUnique(R, C, fill, outerCap, innerCap);
-      if (lineCheck && lineSolve(r.rowClues, r.colClues, R, C, lineDeadline)) continue;  // 太简单
-      if (smallHard && crossSolve(r.rowClues, r.colClues, R, C)) continue;               // 小棋盘纯逻辑可解 → 不够难
-      const d = diffIndex(r);
-      if (!inRange(d)) continue;                                                       // 过易（Easy/Trivial）→ 重生成
-      return { R, C, rowClues: r.rowClues, colClues: r.colClues, solution: r.sol, tier, diff: DIFF_LEVELS[d], nodes: r.nodes };
-    }
-    for (let a = 0; a < 60; a++) {
-      const r = makeUnique(R, C, fill, outerCap, innerCap);
-      if (lineCheck && lineSolve(r.rowClues, r.colClues, R, C, lineDeadline)) continue;
-      const d = diffIndex(r);
-      if (!inRange(d)) continue;
-      return { R, C, rowClues: r.rowClues, colClues: r.colClues, solution: r.sol, tier, diff: DIFF_LEVELS[d], nodes: r.nodes };
-    }
+    if (fallback) return fallback;
     const r = makeUnique(R, C, fill, outerCap, innerCap);
-    const d = diffIndex(r);
-    return { R, C, rowClues: r.rowClues, colClues: r.colClues, solution: r.sol, tier, diff: DIFF_LEVELS[d], nodes: r.nodes };
+    const byLine = !!lineSolve(r.rowClues, r.colClues, R, C, Date.now() + 8000);
+    return {
+      R, C, rowClues: r.rowClues, colClues: r.colClues, solution: r.sol, tier,
+      diff: byLine ? 'Medium' : 'Hard', nodes: r.nodes || 0,
+    };
   }
 
   function clueOf(sol, R, C) {
@@ -976,6 +1052,8 @@
       setTimeout(() => bad.forEach(d => d.classList.remove('pa-wrong')), 1600);
       return bad.length;
     }
+    // 新局开始：重置「检查」次数
+    if (window.CheckLimit) window.CheckLimit.reset();
     window.GameActions = {
       undo: function () { if (!done && history.length) undo(); },
       erase: function () {
@@ -997,7 +1075,11 @@
         }
         return false;
       },
-      check: function () { return flashWrong(); },
+      check: function () {
+        // 「检查」每局限 2 次（与数独家族口径一致）
+        if (window.CheckLimit && !window.CheckLimit.use()) return 0;
+        return flashWrong();
+      },
     };
 
     return {

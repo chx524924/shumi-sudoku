@@ -2409,7 +2409,7 @@
     const undoBtn = mkTool('撤销', 'undo');
     const eraseBtn = mkTool('擦除', 'erase');
     const hintBtn = mkTool('提示', 'hint', '(3)');
-    const checkBtn = mkTool('检查', 'check');
+    const checkBtn = mkTool('检查', 'check', '(2)');
     const shareBtn = mkTool('分享', 'share');
     shareBtn.addEventListener('click', () => {
       const url = location.origin + location.pathname;
@@ -2862,7 +2862,13 @@
       checkWin();
     }
 
+    let checkLeft = 2;   // 「检查」每局 2 次（与全站口径一致）
     function doCheck() {
+      if (checkLeft <= 0) { setStatus('检查次数已用完'); return; }
+      checkLeft--;
+      const tag = checkBtn.querySelector('.kk-left');
+      if (tag) tag.textContent = '(' + checkLeft + ')';
+      if (checkLeft === 0) checkBtn.disabled = true;
       let filled = 0, wrong = 0;
       for (let r = 1; r < R; r++)
         for (let c = 1; c < C; c++) {

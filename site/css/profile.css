@@ -1,0 +1,69 @@
+/* ===== 数谜 · 个人档案页（profile.html） ===== */
+
+.pf-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.pf-metric{background:var(--surface-2,#1a212c);border:1px solid var(--line,#222a36);border-radius:14px;padding:14px 16px}
+.pf-metric .k{font-size:12px;color:var(--text-3,#5b6675);letter-spacing:.4px;margin-bottom:6px}
+.pf-metric .v{font-size:24px;font-weight:700;color:var(--text,#e8ecf4);line-height:1.1;font-family:'Noto Sans Mono',ui-monospace,monospace}
+.pf-metric .v small{font-size:13px;font-weight:500;color:var(--text-3,#5b6675);margin-left:4px}
+.pf-metric .s{font-size:12px;color:var(--text-2,#9aa6b6);margin-top:6px}
+
+.pf-table-panel{padding-bottom:4px}
+.pf-scroll{overflow-x:auto;overflow-y:hidden;margin:0 -2px}
+.pf-scroll::-webkit-scrollbar{height:8px}
+.pf-scroll::-webkit-scrollbar-thumb{background:var(--line,#222a36);border-radius:4px}
+
+.pf-table{border-collapse:separate;border-spacing:0;font-size:13px;width:max-content;min-width:100%}
+.pf-table th,.pf-table td{padding:9px 10px;text-align:center;white-space:nowrap;border-bottom:1px solid var(--line,#222a36)}
+.pf-table thead th{font-size:12px;font-weight:600;color:var(--text-3,#5b6675);letter-spacing:.3px;border-bottom:1px solid var(--line,#222a36)}
+.pf-table th.pf-rowhead{position:sticky;left:0;z-index:3;text-align:left;min-width:64px;background:var(--surface,#11151c);color:var(--text-2,#9aa6b6);font-weight:600}
+.pf-table td:first-child{position:sticky;left:0;z-index:2;text-align:left;background:var(--surface,#11151c)}
+.pf-table th.pf-col{min-width:86px}
+
+.pf-sc{font-family:'Noto Sans Mono',ui-monospace,monospace;font-weight:700;font-size:14px;line-height:1.2}
+.pf-sc.empty{color:var(--text-3,#5b6675);font-weight:500}
+.pf-sc.hi{color:#F0B23A}
+.pf-sc.mid{color:#3DDC97}
+.pf-sc.lo{color:#8B97A8}
+.pf-rk{font-size:11px;color:var(--text-3,#5b6675);margin-top:2px;font-family:'Noto Sans Mono',ui-monospace,monospace}
+
+.pf-table tr.pf-total td,.pf-table tr.pf-total th{background:var(--surface-2,#1a212c);font-weight:700;color:var(--text,#e8ecf4);border-top:1px solid var(--line,#222a36)}
+.pf-table tr.pf-total th.pf-rowhead{color:var(--text,#e8ecf4)}
+.pf-table tr.pf-total td.pf-gsum{color:#F0B23A;font-family:'Noto Sans Mono',ui-monospace,monospace}
+
+.pf-legend{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:10px 4px 6px;font-size:12px;color:var(--text-3,#5b6675)}
+.pf-legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+.pf-legend i.hi{background:#F0B23A}
+.pf-legend i.mid{background:#3DDC97}
+.pf-legend i.lo{background:#8B97A8}
+.pf-legend-note{color:var(--text-3,#5b6675);opacity:.85}
+
+/* 左侧游戏导航里的分数小标签 */
+.pf-gsum-tag{margin-left:auto;font-size:11px;font-family:'Noto Sans Mono',ui-monospace,monospace;color:var(--text-3,#5b6675)}
+.ly-game.active .pf-gsum-tag{color:var(--accent)}
+.pf-dim{opacity:.55}
+
+/* 会员 / 兑换码 */
+.pf-tiers{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:12px}
+.pf-tier{border:1px solid var(--line,#222a36);border-radius:12px;padding:10px 12px;background:var(--surface-2,#1a212c);cursor:pointer;transition:border-color .15s,background .15s}
+.pf-tier:hover{border-color:var(--accent,#3E8BFF)}
+.pf-tier.active{border-color:#F0B23A}
+.pf-tier .n{font-size:13px;font-weight:600;color:var(--text,#e8ecf4)}
+.pf-tier .p{font-size:16px;font-weight:700;color:#F0B23A;font-family:'Noto Sans Mono',ui-monospace,monospace;margin:4px 0 2px}
+.pf-tier .p small{font-size:11px;font-weight:500;color:var(--text-3,#5b6675);margin-left:2px}
+.pf-tier .t{font-size:11px;color:var(--text-3,#5b6675);line-height:1.5}
+.pf-redeem{display:flex;gap:8px}
+.pf-input{flex:1 1 auto;min-width:0;padding:9px 12px;border-radius:10px;border:1px solid var(--line,#222a36);background:var(--surface-2,#1a212c);color:var(--text,#e8ecf4);font-size:13px;font-family:'Noto Sans Mono',ui-monospace,monospace;letter-spacing:1px}
+.pf-input:focus{outline:none;border-color:var(--accent,#3E8BFF)}
+.pf-btn{flex:0 0 auto;padding:9px 18px;border-radius:10px;border:1px solid var(--accent,#3E8BFF);background:var(--accent,#3E8BFF);color:#fff;font-size:13px;font-weight:600;cursor:pointer}
+.pf-btn:hover{filter:brightness(1.08)}
+.pf-redeem-msg{font-size:12px;margin-top:8px;min-height:16px;color:var(--text-3,#5b6675)}
+.pf-redeem-msg.ok{color:#3DDC97}
+.pf-redeem-msg.err{color:#FF6B6B}
+
+@media (max-width:760px){
+  .pf-summary{grid-template-columns:1fr 1fr;gap:10px}
+  .pf-metric{padding:11px 12px}
+  .pf-metric .v{font-size:20px}
+  .pf-legend{gap:10px;font-size:11px}
+  .pf-legend-note{width:100%}
+}
