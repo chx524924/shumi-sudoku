@@ -63,15 +63,20 @@
     <!-- 账号设置：修改邮箱（找回密码用） -->
     <div class="ly-panel" id="pf-account">
       <div class="ly-panel-head">账号设置 <span class="ly-head-sub">邮箱用于以后找回密码</span></div>
-      <div class="pf-acct-row">
-        <div class="pf-acct-cur">当前邮箱：<b id="pf-email-now">未绑定</b></div>
+      <div class="pf-field">
+        <span class="pf-label">当前邮箱</span>
+        <div class="pf-acct-cur"><b id="pf-email-now">未绑定</b></div>
       </div>
-      <div class="pf-redeem">
-        <input id="pf-email" class="pf-input" placeholder="输入新邮箱，如 you@example.com" type="email" maxlength="120" autocomplete="email">
+      <div class="pf-field">
+        <label class="pf-label" for="pf-email">新邮箱</label>
+        <input id="pf-email" class="pf-input" placeholder="you@example.com" type="email" maxlength="120" autocomplete="email">
       </div>
-      <div class="pf-redeem">
-        <input id="pf-email-pw" class="pf-input" placeholder="当前登录密码（验证身份）" type="password" maxlength="64" autocomplete="current-password">
-        <button id="pf-email-btn" class="pf-btn" type="button">保存邮箱</button>
+      <div class="pf-field">
+        <label class="pf-label" for="pf-email-pw">当前密码</label>
+        <div class="pf-field-main">
+          <input id="pf-email-pw" class="pf-input" placeholder="用于验证身份" type="password" maxlength="64" autocomplete="current-password">
+          <button id="pf-email-btn" class="pf-btn" type="button">保存邮箱</button>
+        </div>
       </div>
       <div class="pf-redeem-msg" id="pf-email-msg"></div>
     </div>

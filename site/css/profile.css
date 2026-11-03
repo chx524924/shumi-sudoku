@@ -61,9 +61,17 @@
 .pf-redeem-msg.err{color:#FF6B6B}
 /* 账号设置：当前邮箱行 */
 .pf-acct-row{margin-bottom:10px}
-.pf-acct-cur{font-size:13px;color:var(--text-2,#9aa7b8)}
+.pf-acct-cur{font-size:13px;color:var(--text-2,#9aa7b8);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pf-acct-cur b{color:var(--text,#e8ecf4);font-family:'Noto Sans Mono',ui-monospace,monospace;font-weight:600}
-#pf-account .pf-redeem{margin-bottom:8px}
+/* 账号设置：每栏左侧写字段名，右侧是输入框，玩家一眼知道改哪一栏 */
+.pf-field{display:grid;grid-template-columns:76px 1fr;align-items:center;gap:10px;margin-bottom:8px}
+.pf-label{font-size:13px;font-weight:600;color:var(--text-2,#9aa7b8);white-space:nowrap;text-align:right;letter-spacing:.5px}
+.pf-field-main{display:flex;gap:8px;min-width:0}
+.pf-field-main .pf-input{flex:1 1 auto;min-width:0}
+@media (max-width:560px){
+  .pf-field{grid-template-columns:1fr;gap:6px}
+  .pf-label{text-align:left}
+}
 
 @media (max-width:760px){
   .pf-summary{grid-template-columns:1fr 1fr;gap:10px}
