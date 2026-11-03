@@ -169,6 +169,7 @@ body { margin: 0; background: var(--bg); color: var(--text);
   padding: 2px 0 2px 2px;
   box-shadow:
     inset 2px 0 0 #6E81A0,   /* 最左封口线（以提示数最多的那一条为界） */
+    inset 0 2px 0 #6E81A0,   /* 顶端封口线，接棋盘上边框 */
     inset 0 -2px 0 #6E81A0;  /* 下边界，接棋盘下边框 */
 }
 
