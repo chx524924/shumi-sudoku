@@ -546,14 +546,18 @@
 .th-cell{box-sizing:border-box;cursor:pointer;background:#ffffff;position:relative;z-index:1;display:flex;align-items:center;justify-content:center;}
 .th-cell.hl{background:#fff3f3;}
 .th-svg{position:absolute;inset:0;z-index:2;pointer-events:none;}
-/* 管身描边（深）与内芯（浅灰玻璃管） */
-.th-tube-out{fill:none;stroke:#37474f;stroke-linecap:butt;stroke-linejoin:round;}
-.th-tube-in{fill:none;stroke:#e9ecef;stroke-linecap:butt;stroke-linejoin:round;}
-/* 格界刻度线 */
-.th-tick{stroke:#adb5bd;stroke-width:1.6;}
+/* 管身描边（深）与内芯（浅灰玻璃管）；圆头尾端 */
+.th-tube-out{fill:none;stroke:#37474f;stroke-linecap:round;stroke-linejoin:round;}
+.th-tube-in{fill:none;stroke:#e9ecef;stroke-linecap:round;stroke-linejoin:round;}
+/* 玻璃高光：管内左侧一条白色细线 */
+.th-tube-hl{fill:none;stroke:#ffffff;opacity:.5;stroke-linecap:round;stroke-linejoin:round;}
+/* 格界刻度线（居中短线） */
+.th-tick{stroke:#6b7787;stroke-width:1.5;}
 .th-bulb{fill:#e9ecef;stroke:#37474f;}
-/* 水银：红色，填满内芯 */
-.th-merc{fill:none;stroke:#e03131;stroke-linecap:butt;stroke-linejoin:round;}
+/* 圆泡高光 */
+.th-bulb-hl{fill:#ffffff;opacity:.45;stroke:none;}
+/* 水银：红色，填满内芯（圆头尾端） */
+.th-merc{fill:none;stroke:#e03131;stroke-linecap:round;stroke-linejoin:round;}
 .th-merc-bulb{fill:#e03131;stroke:none;}
 .th-x{stroke:#e03131;stroke-width:2.2;stroke-linecap:round;fill:none;opacity:.8;}
 .th-cell.done{box-shadow:inset 0 0 0 2px #2f9e44;}
@@ -608,7 +612,9 @@
     // 折线端点延展：首端向后延伸 backExt、尾端向前延伸 fwdExt（沿两端线段方向）
     const TUBE_W = cell * 0.40;          // 管身内芯宽度
     const TUBE_OUT = cell * 0.40 + 3;    // 描边宽度（内芯 + 两侧 1.5px 描边）
-    const TAIL_EXT = cell * 0.5;         // 尾端延到末格边缘（对齐参考站：管占满整格）
+    const RB = cell * 0.36;              // 圆泡半径
+    // 尾端圆头（帽半径 = TUBE_OUT/2）：延展到「格边 - 帽半径」，圆头顶点恰好停在末格边缘
+    const TAIL_EXT = Math.max(0, cell * 0.5 - TUBE_OUT / 2);
     function extendPoly(pts, backExt, fwdExt) {
       const p = pts.map(q => [q[0], q[1]]);
       if (p.length >= 2) {
@@ -624,7 +630,47 @@
           p[n] = [p[n][0] + dx / l * fwdExt, p[n][1] + dy / l * fwdExt];
         }
       }
-      return p.map(q => q[0] + ',' + q[1]).join(' ');
+      return p.map(q => q[0].toFixed(2) + ',' + q[1].toFixed(2)).join(' ');
+    }
+    // 折线法向偏移（拐角取两侧法向平均）：用来画管内玻璃高光
+    function offsetPoly(ptsArr, off) {
+      const n = ptsArr.length, out = [];
+      for (let i = 0; i < n; i++) {
+        let nx, ny;
+        if (i === 0) {
+          const dx = ptsArr[1][0] - ptsArr[0][0], dy = ptsArr[1][1] - ptsArr[0][1];
+          const l = Math.hypot(dx, dy) || 1; nx = -dy / l; ny = dx / l;
+        } else if (i === n - 1) {
+          const dx = ptsArr[n - 1][0] - ptsArr[n - 2][0], dy = ptsArr[n - 1][1] - ptsArr[n - 2][1];
+          const l = Math.hypot(dx, dy) || 1; nx = -dy / l; ny = dx / l;
+        } else {
+          const d1x = ptsArr[i][0] - ptsArr[i - 1][0], d1y = ptsArr[i][1] - ptsArr[i - 1][1];
+          const d2x = ptsArr[i + 1][0] - ptsArr[i][0], d2y = ptsArr[i + 1][1] - ptsArr[i][1];
+          const l1 = Math.hypot(d1x, d1y) || 1, l2 = Math.hypot(d2x, d2y) || 1;
+          nx = -d1y / l1 - d2y / l2; ny = d1x / l1 + d2x / l2;
+          const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
+        }
+        out.push([ptsArr[i][0] + nx * off, ptsArr[i][1] + ny * off]);
+      }
+      return out;
+    }
+    // 圆泡轮廓：不画完整圆，画「大半弧 + 两侧管壁相连」——
+    // 弧的两个端点取在管身描边外缘线与圆的交点上，缺口正对管身，视觉上与管壁连成一笔画
+    function bulbArc(t) {
+      const [br, bc] = t[0];
+      const B = [cx(bc), cy(br)];
+      const [r2, c2] = t[1];
+      let dx = cx(c2) - B[0], dy = cy(r2) - B[1];
+      const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;   // 管身方向（圆泡 → 第二格）
+      const px = -dy, py = dx;                                // 垂直方向
+      const w = TUBE_OUT / 2;
+      const dxa = Math.sqrt(Math.max(RB * RB - w * w, 1));    // 交点沿管身方向的距离
+      const j1 = [B[0] + dx * dxa + px * w, B[1] + dy * dxa + py * w];
+      const j2 = [B[0] + dx * dxa - px * w, B[1] + dy * dxa - py * w];
+      // 从 j1 绕远侧大弧到 j2（sweep=1：沿 +perp 侧起笔顺时针绕过圆泡底部）
+      return 'M ' + j1[0].toFixed(2) + ' ' + j1[1].toFixed(2)
+        + ' A ' + RB.toFixed(2) + ' ' + RB.toFixed(2) + ' 0 1 1 '
+        + j2[0].toFixed(2) + ' ' + j2[1].toFixed(2);
     }
 
     // 状态：fill[t] = 从圆泡起「连续」填充的格数；cap[t] = 允许的最大填充格数（打叉决定）
@@ -693,22 +739,50 @@
         const l = Math.hypot(dx, dy) || 1;
         // 垂直方向
         const px = -dy / l, py = dx / l;
-        const half = TUBE_OUT / 2 - 1;
+        const half = TUBE_W * 0.32;   // 居中短线（参考截图：不横跨整管）
         ticks.push([mx - px * half, my - py * half, mx + px * half, my + py * half]);
       }
       return ticks;
     }
     for (const t of thermos) {
       if (t.length >= 2) {
-        const pts = extendPoly(t.map(([r, c]) => [cx(c), cy(r)]), 0, TAIL_EXT);
+        // 尾端延展后的中心线（数组版，供描边/内芯/高光复用）
+        const ext = t.map(([r, c]) => [cx(c), cy(r)]);
+        const n = ext.length - 1;
+        {
+          const dx = ext[n][0] - ext[n - 1][0], dy = ext[n][1] - ext[n - 1][1];
+          const l = Math.hypot(dx, dy) || 1;
+          ext[n] = [ext[n][0] + dx / l * TAIL_EXT, ext[n][1] + dy / l * TAIL_EXT];
+        }
+        const pts = ext.map(q => q[0].toFixed(2) + ',' + q[1].toFixed(2)).join(' ');
         tubeSvg.appendChild(svgEl('polyline', { points: pts, class: 'th-tube-out', 'stroke-width': TUBE_OUT.toFixed(2) }));
         tubeSvg.appendChild(svgEl('polyline', { points: pts, class: 'th-tube-in', 'stroke-width': TUBE_W.toFixed(2) }));
+        // 玻璃高光：沿管身一侧偏移的白色细线（圆泡侧一端会被圆泡填色盖住）
+        const hl = offsetPoly(ext, -TUBE_W * 0.22)
+          .map(q => q[0].toFixed(2) + ',' + q[1].toFixed(2)).join(' ');
+        tubeSvg.appendChild(svgEl('polyline', { points: hl, class: 'th-tube-hl', 'stroke-width': (TUBE_W * 0.22).toFixed(2) }));
       }
       const [br, bc] = t[0];
-      tubeSvg.appendChild(svgEl('circle', {
-        cx: cx(bc), cy: cy(br), r: (cell * 0.36).toFixed(2),
-        class: 'th-bulb', 'stroke-width': Math.max(2, cell * 0.06),
-      }));
+      if (t.length >= 2) {
+        // 大弧连管壁（一笔画轮廓），弧内填玻璃色盖住管壁伸进圆泡的部分
+        tubeSvg.appendChild(svgEl('path', {
+          d: bulbArc(t), class: 'th-bulb',
+          'stroke-width': Math.max(2, cell * 0.06),
+        }));
+        // 圆泡高光：偏左上的小椭圆
+        const hl2 = svgEl('ellipse', {
+          cx: (cx(bc) - RB * 0.32).toFixed(2), cy: (cy(br) - RB * 0.32).toFixed(2),
+          rx: (RB * 0.26).toFixed(2), ry: (RB * 0.18).toFixed(2), class: 'th-bulb-hl',
+        });
+        hl2.setAttribute('transform', `rotate(-35 ${cx(bc).toFixed(2)} ${cy(br).toFixed(2)})`);
+        tubeSvg.appendChild(hl2);
+      } else {
+        // 单格温度计 = 一颗独立圆泡
+        tubeSvg.appendChild(svgEl('circle', {
+          cx: cx(bc), cy: cy(br), r: RB.toFixed(2),
+          class: 'th-bulb', 'stroke-width': Math.max(2, cell * 0.06),
+        }));
+      }
     }
     // 动态层：水银 + 打叉（每次重绘整个动态层，最简且不会错位）
     const dynSvg = svgEl('svg', { class: 'th-svg', viewBox: `0 0 ${W} ${H}`, width: W, height: H });
@@ -774,14 +848,33 @@
           // 圆泡整颗涂红（比描边圆泡略小，保留深色轮廓）
           const [br, bc] = th[0];
           dynSvg.appendChild(svgEl('circle', {
-            cx: cx(bc), cy: cy(br), r: (cell * 0.36 - 1.5).toFixed(2), class: 'th-merc-bulb',
+            cx: cx(bc), cy: cy(br), r: (RB - 1.5).toFixed(2), class: 'th-merc-bulb',
           }));
         }
         if (k >= 2) {
-          // 水银填满内芯（宽度=内芯+0.4px 压边），尾端同样延到格子边缘
-          const pts = extendPoly(th.slice(0, k).map(([r, c]) => [cx(c), cy(r)]), 0, TAIL_EXT);
+          // 水银填满内芯（宽度=内芯+0.4px 压边）。
+          // 尾端延展：直行 → 沿当前方向延到格边；最后格是拐角且下一格转向 → 沿新方向延到共享边，
+          // 否则水银会冲出拐角处的玻璃轮廓
+          const pts = th.slice(0, k).map(([r, c]) => [cx(c), cy(r)]);
+          const n = pts.length - 1;
+          let dx = pts[n][0] - pts[n - 1][0], dy = pts[n][1] - pts[n - 1][1];
+          let ext = TAIL_EXT, turn = null;
+          if (k < th.length) {
+            const [nr, nc] = th[k];
+            const ndx = cx(nc) - pts[n][0], ndy = cy(nr) - pts[n][1];
+            if (Math.abs(ndx - dx) > 0.5 || Math.abs(ndy - dy) > 0.5) {
+              const l = Math.hypot(ndx, ndy) || 1;
+              turn = [ndx / l * cell * 0.5, ndy / l * cell * 0.5];
+            }
+          }
+          if (turn) pts.push([pts[n][0] + turn[0], pts[n][1] + turn[1]]);
+          else {
+            const l = Math.hypot(dx, dy) || 1;
+            pts[n] = [pts[n][0] + dx / l * ext, pts[n][1] + dy / l * ext];
+          }
           dynSvg.appendChild(svgEl('polyline', {
-            points: pts, class: 'th-merc', 'stroke-width': (TUBE_W + 0.4).toFixed(2),
+            points: pts.map(q => q[0].toFixed(2) + ',' + q[1].toFixed(2)).join(' '),
+            class: 'th-merc', 'stroke-width': (TUBE_W + 0.4).toFixed(2),
           }));
         }
         // 格界刻度线画在水银之上（参考站刻度始终可见）
