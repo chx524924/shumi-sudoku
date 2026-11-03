@@ -814,6 +814,8 @@
       colClues[c].forEach((n, idx) => {
         const s = document.createElement('span');
         s.textContent = n;
+        if (n >= 10) s.classList.add('wide');   // 两位数：字号收一档，保证单格内完整显示
+        if ((c + 1) % 5 === 0 && c !== C - 1) s.classList.add('thick-r'); // 与棋盘每 5 格粗线对齐
         s.dataset.c = c;
         s.dataset.idx = idx;
         s.onclick = () => toggleClue('col', c, idx, s);
@@ -836,6 +838,8 @@
       rowClues[r].forEach((n, idx) => {
         const s = document.createElement('span');
         s.textContent = n;
+        if (n >= 10) s.classList.add('wide');   // 两位数：字号收一档，保证单格内完整显示
+        if ((r + 1) % 5 === 0 && r !== R - 1) s.classList.add('thick-b'); // 与棋盘每 5 格粗线对齐
         s.dataset.r = r;
         s.dataset.idx = idx;
         s.onclick = () => toggleClue('row', r, idx, s);

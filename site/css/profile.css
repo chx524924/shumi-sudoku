@@ -59,6 +59,11 @@
 .pf-redeem-msg{font-size:12px;margin-top:8px;min-height:16px;color:var(--text-3,#5b6675)}
 .pf-redeem-msg.ok{color:#3DDC97}
 .pf-redeem-msg.err{color:#FF6B6B}
+/* 账号设置：当前邮箱行 */
+.pf-acct-row{margin-bottom:10px}
+.pf-acct-cur{font-size:13px;color:var(--text-2,#9aa7b8)}
+.pf-acct-cur b{color:var(--text,#e8ecf4);font-family:'Noto Sans Mono',ui-monospace,monospace;font-weight:600}
+#pf-account .pf-redeem{margin-bottom:8px}
 
 @media (max-width:760px){
   .pf-summary{grid-template-columns:1fr 1fr;gap:10px}

@@ -158,6 +158,9 @@ function blankUser(uid, name) {
     nameLower: String(name).toLowerCase(),
     salt: '',
     hash: '',
+    email: '',        // 找回密码用（可选填写，未填写不影响游玩）
+    emailLower: '',
+    emailAt: 0,       // 最近一次设置/修改邮箱的时间
     createdAt: Date.now(),
     lastLoginAt: 0,
     linkedClients: [],
@@ -384,6 +387,31 @@ const GAME_NAMES = {
 
 function isPeriodLevel(lv) { return /每日|每周|每月/.test(String(lv || '')); }
 
+/* 历史脏难度：早期版本残留的「裸档位名」（无尺寸前缀），现已从难度清单下线。
+ * 它们只会在个人档案里多出一列、且让「总分」与可见表格对不上，故统一清除：
+ *   ① 启动时把对应游玩记录删掉（幂等）；
+ *   ② 档案页构建时再兜底过滤一次，保证即使没重启也不显示。 */
+const DIRTY_LEVELS = { kakuro: ['简单', '中等', '困难'] };
+
+function isDirtyLevel(game, lv) {
+  const list = DIRTY_LEVELS[game];
+  return !!list && list.indexOf(String(lv || '')) >= 0;
+}
+
+function purgeDirtyLevels() {
+  if (!Array.isArray(data.playlog)) return 0;
+  const before = data.playlog.length;
+  data.playlog = data.playlog.filter(s => !isDirtyLevel(s.game, s.level));
+  const n = before - data.playlog.length;
+  if (n) {
+    invalidateAgg();
+    saveData();
+    console.log(`[clean] 已清除 ${n} 条脏难度游玩记录（如 数和·简单）`);
+  }
+  return n;
+}
+
+
 // 成绩有效性：服务端唯一口径（原榜单 <2s、AO 榜 <10s 两套阈值已统一）
 const MIN_TIME = 2;
 const MAX_TIME = 86400; // 24h 上限，防异常值
@@ -518,8 +546,10 @@ function buildProfile(uid) {
     const lvs = raw.filter(l => l && !isPeriodLevel(l));
     if (!lvs.length) continue;
     // 题库里出现过、但难度清单里没有的旧档位名（如「简单」vs「5x5 简单」）也要成列，
-    // 否则这些成绩会算进总分却看不到，表格与总分对不上
-    const extra = Object.keys(a.games[g] || {}).filter(lv => lvs.indexOf(lv) < 0 && !isPeriodLevel(lv)).sort();
+    // 否则这些成绩会算进总分却看不到，表格与总分对不上；脏难度（见 DIRTY_LEVELS）除外。
+    const extra = Object.keys(a.games[g] || {})
+      .filter(lv => lvs.indexOf(lv) < 0 && !isPeriodLevel(lv) && !isDirtyLevel(g, lv))
+      .sort();
     const cols = lvs.concat(extra);
     const cells = {};
     let gameSum = 0;
@@ -551,6 +581,7 @@ function buildProfile(uid) {
     user: {
       uid,
       name: playerNameOf(uid),
+      email: (users.byUid[uid] && users.byUid[uid].email) || '',
       tier: users.byUid[uid] ? effectiveTier(users.byUid[uid]) : 'free',
       expiresAt: (users.byUid[uid] && users.byUid[uid].afdian.expiresAt) || 0,
     },
@@ -1018,10 +1049,40 @@ async function handleApi(req, res, url) {
       uid: uid || ('g_' + clientId),
       loggedIn: !!u,
       name: (u && u.name) || prof.name,
+      email: (u && u.email) || '',
       tier: u ? effectiveTier(u) : 'free',
       tierName: TIERS[u ? effectiveTier(u) : 'free'].name,
       expiresAt: (u && u.afdian.expiresAt) || 0,
     });
+  }
+
+  // 设置 / 修改邮箱（用于以后找回密码；需登录 + 校验密码）
+  if (route === '/api/set-email' && req.method === 'POST') {
+    const b = await readBody(req);
+    const clientId = String(b.clientId || '').slice(0, 64);
+    const uid = uidOfClient(clientId);
+    if (!uid || !users.byUid[uid]) return sendJSON(res, 401, { ok: false, error: '请先登录后再修改邮箱' });
+    const u = users.byUid[uid];
+    const pw = String(b.password || '');
+    if (u.hash && hashPassword(pw, u.salt) !== u.hash) {
+      return sendJSON(res, 200, { ok: false, error: '密码不正确' });
+    }
+    const raw = String(b.email || '').trim().slice(0, 120);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(raw)) {
+      return sendJSON(res, 200, { ok: false, error: '邮箱格式不正确' });
+    }
+    const lower = raw.toLowerCase();
+    for (const k of Object.keys(users.byUid)) {
+      if (k !== uid && users.byUid[k].emailLower === lower) {
+        return sendJSON(res, 200, { ok: false, error: '该邮箱已被其他账号绑定' });
+      }
+    }
+    u.email = raw;
+    u.emailLower = lower;
+    u.emailAt = Date.now();
+    saveUsers();
+    console.log(`[email] ${u.name} 更新邮箱为 ${raw}`);
+    return sendJSON(res, 200, { ok: true, email: raw });
   }
 
   // 总得分榜（个人总分排行）：?limit=20&clientId=xxx
@@ -1104,6 +1165,7 @@ function serveStatic(req, res, url) {
 
 /* ============ 启动 ============ */
 ensureUsers(); // 用户库：有则加载，无则由 accounts/players/playlog 自动迁移
+purgeDirtyLevels(); // 清除历史脏难度记录（数和·简单 等），幂等
 loadCodes();   // 兑换码池
 
 const server = http.createServer((req, res) => {

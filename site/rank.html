@@ -31,9 +31,7 @@
       <div class="ly-panel-head">选择数谜</div>
       <div class="ly-gamelist" id="ly-games"></div>
     </div>
-    <a class="ly-home-entry" href="profile.html">
-      <span class="ly-btn"><span class="sp-icon">&#x1F4CB;</span> 我的档案</span>
-    </a>
+    <!-- 我的档案：入口已并入左上角用户名（点昵称直达），此处不再单列 -->
   </section>
 
   <!-- 中：广告栏 + 难度 + 总排名 + 今日/本周/本月 + AO3/AO5/AO10 -->
@@ -108,5 +106,9 @@
   <script>
   if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){});});}
   </script>
+
+<!-- 备案号（底部展示） -->
+<div class="site-beian"><a class="beian" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">沪ICP备2026058405号</a></div>
+
 </body>
 </html>

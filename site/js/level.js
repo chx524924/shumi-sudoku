@@ -48,11 +48,12 @@ window.Level = (function () {
   function esc(s) {
     return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
-  /* 极简玩家卡：只保留昵称 + 等级 + 进度条（无图标、无称谓、无 XP 文案） */
+  /* 极简玩家卡：只保留昵称 + 等级 + 进度条（无图标、无称谓、无 XP 文案）
+   * 昵称即「我的档案」入口（点左上角用户名直达本页） */
   function loggedCard(i) {
     return '<div class="uc-logged uc-slim">'
       + '<div class="uc-info">'
-      + '<div class="uc-top"><span class="uc-name">' + esc(Auth.getName()) + '</span>'
+      + '<div class="uc-top"><a class="uc-name uc-name-link" href="profile.html" title="查看我的档案">' + esc(Auth.getName()) + '</a>'
       + '<span class="uc-lv">Lv.' + i.level + '</span></div>'
       + '<div class="uc-xpbar"><span style="width:' + i.pct + '%"></span></div>'
       + '</div></div>';

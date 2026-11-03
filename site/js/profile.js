@@ -142,6 +142,56 @@
     box.innerHTML = html;
   }
 
+  /* ---------- 账号设置：修改邮箱 ---------- */
+  function isGuest() {
+    var u = state.data && state.data.user;
+    return !u || String(u.uid || '').indexOf('g_') === 0;
+  }
+
+  function renderAccount() {
+    var box = document.getElementById('pf-account');
+    var now = document.getElementById('pf-email-now');
+    if (!box) return;
+    var u = (state.data && state.data.user) || {};
+    box.hidden = isGuest();          // 游客不显示（没有账号可绑）
+    if (now) now.textContent = u.email ? u.email : '未绑定';
+  }
+
+  function bindEmail() {
+    var btn = document.getElementById('pf-email-btn');
+    var inp = document.getElementById('pf-email');
+    var pw = document.getElementById('pf-email-pw');
+    var msg = document.getElementById('pf-email-msg');
+    if (!btn || !inp) return;
+    btn.addEventListener('click', async function () {
+      var email = (inp.value || '').trim();
+      var password = (pw.value || '');
+      if (!email) { msg.className = 'pf-redeem-msg err'; msg.textContent = '请输入邮箱'; return; }
+      if (!password) { msg.className = 'pf-redeem-msg err'; msg.textContent = '请输入当前密码以验证身份'; return; }
+      btn.disabled = true;
+      msg.className = 'pf-redeem-msg';
+      msg.textContent = '保存中…';
+      var r = null;
+      try {
+        var resp = await fetch('/api/set-email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ clientId: clientId(), email: email, password: password }),
+        });
+        r = await resp.json();
+      } catch (e) { r = null; }
+      btn.disabled = false;
+      if (!r) { msg.className = 'pf-redeem-msg err'; msg.textContent = '网络错误，稍后再试'; return; }
+      if (!r.ok) { msg.className = 'pf-redeem-msg err'; msg.textContent = r.error || '保存失败'; return; }
+      msg.className = 'pf-redeem-msg ok';
+      msg.textContent = '邮箱已更新：' + r.email;
+      if (state.data && state.data.user) state.data.user.email = r.email;
+      var now = document.getElementById('pf-email-now');
+      if (now) now.textContent = r.email;
+      inp.value = ''; if (pw) pw.value = '';
+    });
+  }
+
   /* ---------- 会员档位 + 兑换码 ---------- */
   async function renderTiers() {
     var box = document.getElementById('pf-tiers');
@@ -212,7 +262,9 @@
     renderGames();
     renderTable();
     renderTotals();
-    renderTiers();
+    renderAccount();
+    bindEmail();
+    renderTiers();     // 会员权益面板暂时隐藏（#pf-member hidden），逻辑保留，去掉 hidden 即恢复
     bindRedeem();
     if (window.Level && document.getElementById('user-card')) {
       Level.renderInto(document.getElementById('user-card'), state.game);
