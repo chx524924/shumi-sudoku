@@ -154,24 +154,40 @@ body { margin: 0; background: var(--bg); color: var(--text);
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  align-items: center;
-  gap: 2px;
+  align-items: stretch;
+  gap: 0;
   padding-bottom: 2px;
 }
 
 .nm-col-clue span,
 .nm-row-clue span {
-  font-size: max(12px, calc(var(--cell, 26px) * 0.62));
+  font-size: max(11px, calc(var(--cell, 26px) * 0.56));
   color: #F2F6FC;
   font-weight: 700;
   font-family: "Noto Sans Mono", monospace;
   line-height: 1;
   cursor: pointer;
-  padding: 2px 5px;
-  border-radius: 5px;
-  min-width: 18px;
-  text-align: center;
+  padding: 0 1px;
+  border-radius: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #46587A;
+  background: rgba(255, 255, 255, .015);
   transition: background .12s, color .12s;
+}
+
+.nm-col-clue span {
+  width: 100%;
+  height: calc(var(--cell, 26px) * 0.95);
+  min-width: 0;
+}
+
+.nm-row-clue span {
+  height: calc(var(--cell, 26px) * 0.95);
+  min-width: 1.45em;
+  padding: 0 3px;
 }
 
 .nm-col-clue span.done,
@@ -196,7 +212,7 @@ body { margin: 0; background: var(--bg); color: var(--text);
   flex-direction: row;
   justify-content: flex-end;
   align-items: center;
-  gap: 5px;
+  gap: 0;
 }
 
 /* 中间解题棋盘 */
@@ -296,3 +312,21 @@ body { margin: 0; background: var(--bg); color: var(--text);
 }
 .nm-replay-item:hover { background: #1d2a3a; border-color: #E85D04; color: #fff; }
 .nm-replay-empty { font-size: 12px; color: #6E81A0; }
+
+/* 历史题赞助弹窗（未赞助玩家选历史期时） */
+.sponsor-pop {
+  position: fixed; inset: 0; z-index: 9998;
+  display: none; align-items: center; justify-content: center;
+  background: rgba(6, 9, 14, .66); backdrop-filter: blur(2px);
+}
+.sponsor-pop.show { display: flex; }
+.sponsor-card {
+  width: 360px; max-width: 92vw; text-align: center;
+  background: var(--surface, #11151c); border: 1px solid var(--line, #222a36);
+  border-radius: 18px; padding: 24px;
+  box-shadow: 0 24px 60px -12px rgba(0, 0, 0, .6);
+}
+.sponsor-title { font-size: 18px; font-weight: 700; color: var(--text, #e8ecf4); margin-bottom: 10px; }
+.sponsor-desc { font-size: 13px; line-height: 1.7; color: var(--text-2, #9aa6b6); margin: 0 0 18px; }
+.sponsor-actions { display: flex; gap: 10px; justify-content: center; }
+.sponsor-actions .btn { flex: 1; }

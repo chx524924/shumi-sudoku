@@ -58,7 +58,8 @@ function build(key, count) {
     // 复核：唯一解 + 单线推理可解（不靠猜）
     const uniq = N.countSolutions(p.rowClues, p.colClues, R, C, 2, p.solution, R * C * 100, Date.now() + 20000);
     if (uniq !== 1) continue;
-    if (!N.lineSolve(p.rowClues, p.colClues, R, C, Date.now() + 10000)) continue;
+    if (!(N.lineSolve(p.rowClues, p.colClues, R, C, Date.now() + 10000) ||
+          N.crossSolve(p.rowClues, p.colClues, R, C))) continue;
     seen.add(k);
     out.push({
       R, C,

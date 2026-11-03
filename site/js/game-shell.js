@@ -528,10 +528,53 @@
         if (n) return n.textContent.trim();
         return (b.textContent || '').replace(/\(\d+\)/g, '').trim();
       }
+
+      // —— 历史题赞助拦截（目前用于数织；其余游戏保持原样）——
+      var SPONSOR_URL = window.SHUMI_AFDIAN_URL || 'https://afdian.com/a/shumi';
+      var sponsor = { ok: false, checked: false };
+      function checkSponsor() {
+        if (key !== 'nonogram') { sponsor.checked = true; return; }
+        if (!window.Auth || !Auth.clientId) { sponsor.checked = true; return; }
+        fetch('/api/profile?clientId=' + encodeURIComponent(Auth.clientId()))
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            sponsor.ok = !!(d && d.ok && d.tier && d.tier !== 'free');
+            sponsor.checked = true;
+          })
+          .catch(function () { sponsor.checked = true; });
+      }
+      function showSponsorModal() {
+        var el = document.getElementById('sponsor-pop');
+        if (!el) {
+          el = document.createElement('div');
+          el.id = 'sponsor-pop';
+          el.className = 'sponsor-pop';
+          el.innerHTML = '<div class="sponsor-card">' +
+            '<div class="sponsor-title">历史谜题为赞助者专享</div>' +
+            '<p class="sponsor-desc">赞助后可回看并重玩全部历史题目，感谢支持数谜站。</p>' +
+            '<div class="sponsor-actions">' +
+            '<a class="btn btn-primary" href="' + SPONSOR_URL + '" target="_blank" rel="noopener">去爱发电支持</a>' +
+            '<button class="btn btn-ghost" id="sponsor-close">暂不</button>' +
+            '</div></div>';
+          document.body.appendChild(el);
+          el.addEventListener('click', function (e) {
+            if (e.target === el || (e.target && e.target.id === 'sponsor-close')) el.classList.remove('show');
+          });
+        }
+        el.classList.add('show');
+      }
+      if (key === 'nonogram') checkSponsor();
+
       Period.attach({
         gameId: key,
         anchor: boardEl,
-        onChange: function () {
+        onChange: function (nk) {
+          // 选了历史期：未赞助 → 弹赞助页并回滚到当前期；已赞助 → 正常出题
+          if (key === 'nonogram' && window.Period.isCurrent && !Period.isCurrent(nk) && !sponsor.ok) {
+            showSponsorModal();
+            Period.restore();
+            return;
+          }
           // 期号变了：用同一难度重新开局（新题从题库按所选期号取）
           if (typeof window.__SHUMI_NEW_LEVEL__ === 'function') window.__SHUMI_NEW_LEVEL__();
           else {

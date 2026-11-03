@@ -353,22 +353,69 @@
    * 这既是人类做起来舒服的形态（块长、不用数一堆 1），也逼玩家用
    * 「块左右摆放取交集」这类高级规则。尺寸变化时按比例缩放。
    */
-  var RUN_HIST_25 = { 1: 1.5, 2: 6, 3: 15, 4: 16, 5: 6, 6: 3, 7: 1.5, 8: 0.5 };
+  /* 各尺寸「每条线的提示数字个数」目标分布（依用户按参考站实测的规律）：
+   * 15x15（30 条线）：2/3 组为主（各约 10 条），1/4 组各约 5 条，5 组几乎不出现
+   * 20x20（40 条线）：3/4 组最多（各约 13 条），2/5 组各约 6 条，1/6 组极少，7 组几乎不出现
+   * 25x25（50 条线）：4 组最多、3/5 次之，2/6 很少，1/7 极少，8 组几乎不出现
+   * 30x30（60 条线）：5 组最多，4/6 较多，3/7 较少，2/8 很少，1 组极少
+   * 50x50（100 条线）：7 组最多，6/8 次之、5/9、4/10 递减，3/11 极少，1/2/12 几乎不出现
+   */
+  var RUN_HIST_BY_SIZE = {
+    15: { 1: 5, 2: 10, 3: 10, 4: 5 },
+    20: { 1: 1, 2: 6, 3: 13, 4: 13, 5: 6, 6: 1 },
+    25: { 1: 1.5, 2: 6, 3: 15, 4: 16, 5: 6, 6: 3, 7: 1.5, 8: 0.5 },
+    30: { 1: 1, 2: 4, 3: 6, 4: 9, 5: 14, 6: 9, 7: 6, 8: 4, 9: 1 },
+    50: { 1: 0.2, 2: 0.3, 3: 1, 4: 3, 5: 5, 6: 8, 7: 20, 8: 8, 9: 5, 10: 3, 11: 1, 12: 0.3 },
+  };
+  var RUN_HIST_25 = RUN_HIST_BY_SIZE[25]; // 兼容旧引用（5x5/10x10 仍按它缩放）
 
-  function runCapOf(size) { return Math.max(1, Math.min(8, Math.round(size / 3.2))); }
-
-  // 目标组数分布（归一化到 lines 条线）
-  function targetRunHist(size, lines) {
-    var cap = runCapOf(size), f = size / 25, w = {}, sum = 0, k;
-    for (k = 1; k <= cap; k++) {
-      var v = (RUN_HIST_25[k] || 0) * f;
-      if (v > 0) { w[k] = v; sum += v; }
+  function nearestHistSize(size) {
+    var ks = Object.keys(RUN_HIST_BY_SIZE).map(Number).sort(function (a, b) { return a - b; });
+    var best = ks[0], bd = Math.abs(ks[0] - size);
+    for (var i = 1; i < ks.length; i++) {
+      var d = Math.abs(ks[i] - size);
+      if (d < bd) { bd = d; best = ks[i]; }
     }
-    var out = {}, acc = 0, keys = Object.keys(w).map(Number).sort(function (a, b) { return a - b; });
-    keys.forEach(function (kk, i) {
-      var n = (i === keys.length - 1) ? lines - acc : Math.round(w[kk] / sum * lines);
-      out[kk] = n; acc += n;
-    });
+    return best;
+  }
+
+  function runCapOf(size) {
+    if (size < 15) return Math.max(1, Math.min(8, Math.round(size / 3.2)));
+    var base = RUN_HIST_BY_SIZE[size] || RUN_HIST_BY_SIZE[nearestHistSize(size)];
+    var cap = 1;
+    for (var k in base) cap = Math.max(cap, Number(k));
+    return cap;
+  }
+
+  // 目标组数分布（15 及以上按尺寸查表；5/10 沿用 25x25 缩放。余数补给权重最大的组数）
+  function targetRunHist(size, lines) {
+    if (size < 15) {
+      var cap0 = runCapOf(size), f = size / 25, w = {}, sum0 = 0, k0;
+      for (k0 = 1; k0 <= cap0; k0++) {
+        var v0 = (RUN_HIST_25[k0] || 0) * f;
+        if (v0 > 0) { w[k0] = v0; sum0 += v0; }
+      }
+      var out0 = {}, acc0 = 0, keys0 = Object.keys(w).map(Number).sort(function (a, b) { return a - b; });
+      keys0.forEach(function (kk, i) {
+        var n0 = (i === keys0.length - 1) ? lines - acc0 : Math.round(w[kk] / sum0 * lines);
+        out0[kk] = n0; acc0 += n0;
+      });
+      return out0;
+    }
+    var base = RUN_HIST_BY_SIZE[size] || RUN_HIST_BY_SIZE[nearestHistSize(size)];
+    var ks = Object.keys(base).map(Number).sort(function (a, b) { return a - b; });
+    var sum = 0, i;
+    for (i = 0; i < ks.length; i++) sum += base[ks[i]];
+    var out = {}, acc = 0;
+    for (i = 0; i < ks.length; i++) {
+      var n = Math.round(base[ks[i]] / sum * lines);
+      out[ks[i]] = n; acc += n;
+    }
+    if (acc !== lines) {
+      var maxK = ks[0];
+      for (i = 1; i < ks.length; i++) if (base[ks[i]] > base[maxK]) maxK = ks[i];
+      out[maxK] = (out[maxK] || 0) + (lines - acc);
+    }
     return out;
   }
 
@@ -409,15 +456,16 @@
   // 结构化填充：逐行生成 + 列分布爬山，让行/列的组数分布都贴近目标
   function structuredFill(R, C, density) {
     density = density || 0.62;
-    var lines = R + C;
-    var hist = targetRunHist(Math.max(R, C), lines);
-    var keys = Object.keys(hist).map(Number);
+    // 行/列可长度不同（如每日 25x30）：行按 C 格、列按 R 格分别取目标
+    var rowHist = targetRunHist(C, R);
+    var colHist = targetRunHist(R, C);
+    var rowKeys = Object.keys(rowHist).map(Number);
     var pickK = function () {
       var total = 0, i;
-      for (i = 0; i < keys.length; i++) total += hist[keys[i]];
+      for (i = 0; i < rowKeys.length; i++) total += rowHist[rowKeys[i]];
       var x = Math.random() * total;
-      for (i = 0; i < keys.length; i++) { x -= hist[keys[i]]; if (x <= 0) return keys[i]; }
-      return keys[keys.length - 1];
+      for (i = 0; i < rowKeys.length; i++) { x -= rowHist[rowKeys[i]]; if (x <= 0) return rowKeys[i]; }
+      return rowKeys[rowKeys.length - 1];
     };
     var grid = [], r, guard;
     for (r = 0; r < R; r++) {
@@ -425,24 +473,24 @@
       while (!line && guard++ < 40) line = buildRunsLine(C, pickK(), density);
       grid.push(line || buildRunsLine(C, 1, density) || new Array(C).fill(0));
     }
+    var SCAP = Math.max(runCapOf(R), runCapOf(C));
     var score = function () {
       var hr = {}, hc = {}, i, c, kk;
-      for (i = 0; i < R; i++) { var k1 = Math.min(9, runsInLine(grid[i])); hr[k1] = (hr[k1] || 0) + 1; }
+      for (i = 0; i < R; i++) { var k1 = Math.min(SCAP + 1, runsInLine(grid[i])); hr[k1] = (hr[k1] || 0) + 1; }
       for (c = 0; c < C; c++) {
         var n = 0;
         for (i = 0; i < R; i++) if (grid[i][c] && !(i > 0 && grid[i - 1][c])) n++;
-        var k2 = Math.min(9, n); hc[k2] = (hc[k2] || 0) + 1;
+        var k2 = Math.min(SCAP + 1, n); hc[k2] = (hc[k2] || 0) + 1;
       }
       var s = 0;
-      for (kk = 1; kk <= 8; kk++) {
-        var want = hist[kk] || 0;
-        s += Math.abs((hr[kk] || 0) - want * R / lines) + Math.abs((hc[kk] || 0) - want * C / lines);
+      for (kk = 1; kk <= SCAP; kk++) {
+        s += Math.abs((hr[kk] || 0) - (rowHist[kk] || 0)) + Math.abs((hc[kk] || 0) - (colHist[kk] || 0));
       }
-      s += 3 * ((hr[9] || 0) + (hc[9] || 0));
+      s += 3 * ((hr[SCAP + 1] || 0) + (hc[SCAP + 1] || 0));
       return s;
     };
     var cur = score();
-    var iters = Math.max(R, C) >= 40 ? 4000 : 12000;
+    var iters = Math.max(R, C) >= 40 ? 6000 : 12000;
     for (var it = 0; it < iters && cur > 0; it++) {
       var rr = (Math.random() * R) | 0, old = grid[rr];
       var nl = buildRunsLine(C, pickK(), density);
@@ -469,11 +517,11 @@
     if (empty > 0) return { ok: false, reason: 'empty' };
     if (maxK > cap) return { ok: false, reason: 'maxK ' + maxK + '>' + cap };
     var onesPct = nums ? ones / nums : 1;
-    var limit = size <= 6 ? 0.55 : size <= 10 ? 0.42 : 0.30;
+    var limit = size <= 6 ? 0.55 : size <= 10 ? 0.42 : size >= 40 ? 0.36 : 0.32;
     if (onesPct > limit) return { ok: false, reason: 'ones ' + onesPct.toFixed(2) };
     var want = targetRunHist(size, lines), dist = 0;
-    for (var kk = 1; kk <= 9; kk++) dist += Math.abs((h[kk] || 0) - (want[kk] || 0));
-    if (dist / lines > 0.5) return { ok: false, reason: 'shape ' + (dist / lines).toFixed(2) };
+    for (var kk = 1; kk <= cap + 1; kk++) dist += Math.abs((h[kk] || 0) - (want[kk] || 0));
+    if (dist / lines > 0.6) return { ok: false, reason: 'shape ' + (dist / lines).toFixed(2) };
     return { ok: true, maxK: maxK, onesPct: onesPct, hist: h };
   }
 
@@ -720,7 +768,7 @@
     if (window.PuzzleBank) PuzzleBank.register('nonogram', (diff && diff.name) || (R + 'x' + C), { R, C, rowClues, colClues, solution });
 
     // 格子尺寸加大，保证两位数提示清晰可读
-    const cell = C <= 5 ? 48 : C <= 10 ? 36 : C <= 15 ? 28 : C <= 20 ? 24 : C <= 25 ? 20 : C <= 30 ? 18 : 14;
+    const cell = C <= 5 ? 52 : C <= 10 ? 40 : C <= 15 ? 33 : C <= 20 ? 27 : C <= 25 ? 23 : C <= 30 ? 20 : 15;
 
     let state = Array.from({ length: R }, () => new Array(C).fill(0)); // 0未知 1黑 2叉
     const rowDone = rowClues.map(cl => new Array(cl.length).fill(false));
@@ -843,7 +891,8 @@
     boardEl.appendChild(wrap);
 
     // 历史谜题重玩列表（每日/每周/每月，放棋盘下方；当前免费开放）
-    if (isDateMode) attachReplayBar(boardEl, diff, hooks, modeKey);
+    // 历史题统一走棋盘下方的期号下拉框，不再在右侧重复一排选择栏。
+    // 选历史期时由期号下拉的 onChange 统一处理（含赞助拦截）。
 
     document.addEventListener('mouseup', onMouseUp);
     document.addEventListener('touchend', onMouseUp);

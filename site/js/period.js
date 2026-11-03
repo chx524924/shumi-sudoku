@@ -217,6 +217,14 @@
     attach: attach,
     sync: sync,
     selected: function () { return state.key; },
+    // 是否为「当前期」（非历史题）
+    isCurrent: function (k) { var m = modeOf(state.level); return !!m && k === currentKey(m); },
+    // 把选择回滚到当前期（赞助拦截时用）
+    restore: function () {
+      var m = modeOf(state.level); if (!m) return;
+      state.key = currentKey(m);
+      if (state.select) state.select.value = state.key;
+    },
     reset: function () { state.key = ''; },
     _state: state,
   };
