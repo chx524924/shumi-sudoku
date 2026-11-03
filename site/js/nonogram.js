@@ -767,7 +767,8 @@
     const { rowClues, colClues, solution } = puzzle;
     if (window.PuzzleBank) PuzzleBank.register('nonogram', (diff && diff.name) || (R + 'x' + C), { R, C, rowClues, colClues, solution });
 
-    // 格子尺寸加大，保证两位数提示清晰可读
+    // 格子尺寸：在「不横向溢出」的前提下尽量大（50x50 保持 15px，
+    // 两位数靠字号比例 0.50 装进单格，见 .nm-*-clue span.wide）
     const cell = C <= 5 ? 52 : C <= 10 ? 40 : C <= 15 ? 33 : C <= 20 ? 27 : C <= 25 ? 23 : C <= 30 ? 20 : 15;
 
     let state = Array.from({ length: R }, () => new Array(C).fill(0)); // 0未知 1黑 2叉

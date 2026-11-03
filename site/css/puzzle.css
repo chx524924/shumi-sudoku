@@ -207,11 +207,12 @@ body { margin: 0; background: var(--bg); color: var(--text);
 .nm-col-clue span.thick-r { border-right-width: 2px; border-right-color: #6E81A0; }
 .nm-row-clue span.thick-b { border-bottom-width: 2px; border-bottom-color: #6E81A0; }
 
-/* 两位数（10~19、20+）字号收一档，保证在单格内完整显示不溢出 */
+/* 两位数（10~19、20+）：字号略收、字距微压，保证「23」「27」这类在单格内完整显示 */
 .nm-col-clue span.wide,
 .nm-row-clue span.wide {
-  font-size: calc(var(--cell, 26px) * 0.42);
-  letter-spacing: -0.02em;
+  font-size: calc(var(--cell, 26px) * 0.50);
+  letter-spacing: -0.06em;
+  padding-right: 1px;
 }
 
 .nm-col-clue span.done,
