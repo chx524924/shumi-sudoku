@@ -769,7 +769,9 @@
 
     // 格子尺寸：在「不横向溢出」的前提下尽量大（50x50 保持 15px，
     // 两位数靠字号比例 0.50 装进单格，见 .nm-*-clue span.wide）
-    const cell = C <= 5 ? 52 : C <= 10 ? 40 : C <= 15 ? 33 : C <= 20 ? 27 : C <= 25 ? 23 : C <= 30 ? 20 : 15;
+    // 格子尺寸：window 宽 ≥1400 时 50x50 用 16px（两位数更好认），窄屏回退 15px 防横向溢出
+    const wideScreen = (window.innerWidth || 1440) >= 1400;
+    const cell = C <= 5 ? 52 : C <= 10 ? 40 : C <= 15 ? 33 : C <= 20 ? 27 : C <= 25 ? 23 : C <= 30 ? 20 : (wideScreen ? 16 : 15);
 
     let state = Array.from({ length: R }, () => new Array(C).fill(0)); // 0未知 1黑 2叉
     const rowDone = rowClues.map(cl => new Array(cl.length).fill(false));
@@ -793,6 +795,11 @@
     grid.style.setProperty('--rows', R);
     grid.style.setProperty('--cols', C);
     grid.style.setProperty('--cell', cell + 'px');
+    // 提示区深度 = 这一局里提示数最多的一条 / 一列（延长线的封口位置）
+    const depthC = colClues.reduce((m, cl) => Math.max(m, cl.length), 1);
+    const depthR = rowClues.reduce((m, cl) => Math.max(m, cl.length), 1);
+    grid.style.setProperty('--depth-c', depthC);
+    grid.style.setProperty('--depth-r', depthR);
     grid.oncontextmenu = e => e.preventDefault();
 
     const cells = Array.from({ length: R }, () => new Array(C));
@@ -810,13 +817,14 @@
     for (let c = 0; c < C; c++) {
       const g = document.createElement('div');
       g.className = 'nm-col-clue';
+      // 每 5 列的加粗竖线：由「整列」承担，从棋盘一路向上贯通到封口线
+      if ((c + 1) % 5 === 0 && c !== C - 1) g.classList.add('thick-r');
       g.dataset.c = c;
       const spans = [];
       colClues[c].forEach((n, idx) => {
         const s = document.createElement('span');
         s.textContent = n;
         if (n >= 10) s.classList.add('wide');   // 两位数：字号收一档，保证单格内完整显示
-        if ((c + 1) % 5 === 0 && c !== C - 1) s.classList.add('thick-r'); // 与棋盘每 5 格粗线对齐
         s.dataset.c = c;
         s.dataset.idx = idx;
         s.onclick = () => toggleClue('col', c, idx, s);
@@ -834,13 +842,14 @@
     for (let r = 0; r < R; r++) {
       const g = document.createElement('div');
       g.className = 'nm-row-clue';
+      // 每 5 行的加粗横线同样由「整行」承担，向左贯通到封口线
+      if ((r + 1) % 5 === 0 && r !== R - 1) g.classList.add('thick-b');
       g.dataset.r = r;
       const spans = [];
       rowClues[r].forEach((n, idx) => {
         const s = document.createElement('span');
         s.textContent = n;
         if (n >= 10) s.classList.add('wide');   // 两位数：字号收一档，保证单格内完整显示
-        if ((r + 1) % 5 === 0 && r !== R - 1) s.classList.add('thick-b'); // 与棋盘每 5 格粗线对齐
         s.dataset.r = r;
         s.dataset.idx = idx;
         s.onclick = () => toggleClue('row', r, idx, s);

@@ -128,125 +128,118 @@ body { margin: 0; background: var(--bg); color: var(--text);
 
 .nm-grid {
   display: inline-grid;
-  grid-template-columns: auto 1fr;
-  grid-template-rows: auto 1fr;
+  grid-template-columns: auto auto;
+  grid-template-rows: auto auto;
   gap: 0;
-  align-items: end;
-  justify-items: end;
+  align-items: start;
+  justify-items: start;
 }
 
 .nm-corner {
   grid-row: 1; grid-column: 1;
-  min-width: 28px;
-  min-height: 28px;
 }
 
-/* 上方列提示区：格宽锁定为棋盘格宽，与棋盘列严格对齐
-   margin-left 2px = 棋盘左边框宽度，抵消边框占位，让提示格与棋盘格共用同一条竖线 */
+/* ============================================================
+   提示区：不画格子，把棋盘的网格线向上 / 向左「延长」出去
+   · 上方深度 = 这一局里提示数最多的那一列，最顶端那条线封口
+   · 左侧宽度 = 提示数最多的那一行，最左边那条线封口
+   · 宽/高含棋盘 2px 边框，用 padding 抵消，格子与棋盘格共用同一条线
+   ============================================================ */
 .nm-top-clues {
   grid-row: 1; grid-column: 2;
+  justify-self: start;
   display: grid;
   grid-template-columns: repeat(var(--cols, 10), var(--cell, 26px));
-  align-items: end;
-  padding-bottom: 0;
-  margin-left: 2px;
+  width: calc(var(--cols, 10) * var(--cell, 26px) + 4px);
+  height: calc(var(--depth-c, 1) * var(--cell, 26px) + 2px);
+  padding: 2px 2px 0;
+  box-shadow:
+    inset 0 2px 0 #6E81A0,   /* 顶端封口线（以提示数最多的那一条为界） */
+    inset 2px 0 0 #6E81A0,   /* 左边界，接棋盘左边框 */
+    inset -2px 0 0 #6E81A0;  /* 右边界，接棋盘右边框 */
 }
 
+.nm-left-clues {
+  grid-row: 2; grid-column: 1;
+  justify-self: end;
+  display: grid;
+  grid-template-rows: repeat(var(--rows, 10), var(--cell, 26px));
+  width: calc(var(--depth-r, 1) * var(--cell, 26px) + 2px);
+  height: calc(var(--rows, 10) * var(--cell, 26px) + 4px);
+  padding: 2px 0 2px 2px;
+  box-shadow:
+    inset 2px 0 0 #6E81A0,   /* 最左封口线（以提示数最多的那一条为界） */
+    inset 0 -2px 0 #6E81A0;  /* 下边界，接棋盘下边框 */
+}
+
+/* 一列提示：整列满深度，只画右竖线（= 棋盘列线的延长），数字贴着棋盘往上叠 */
 .nm-col-clue {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  align-items: stretch;
-  gap: 0;
-  padding-bottom: 0;
+  align-items: center;
+  box-sizing: border-box;
+  box-shadow: inset -1px 0 0 #46587A;
+  cursor: pointer;
 }
 
-/* 提示数一律占「一个棋盘格大小」的格子，位数不同也不撑宽，整片提示区成网格。
-   格线只用右+下（与棋盘格一致），最左列/最上行补左+上，粗细和棋盘完全相同。 */
+.nm-col-clue.thick-r { box-shadow: inset -2px 0 0 #6E81A0; }
+
+/* 一行提示：整行满宽度，只画下横线（= 棋盘行线的延长），数字贴着棋盘往左排 */
+.nm-row-clue {
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-end;
+  align-items: center;
+  box-sizing: border-box;
+  box-shadow: inset 0 -1px 0 #46587A;
+  cursor: pointer;
+}
+
+.nm-row-clue.thick-b { box-shadow: inset 0 -2px 0 #6E81A0; }
+
+/* 提示数字本身不带任何格子边框，直接落在延长线划出的空位里 */
 .nm-col-clue span,
 .nm-row-clue span {
-  font-size: calc(var(--cell, 26px) * 0.52);
+  flex: 0 0 auto;
+  width: var(--cell, 26px);
+  height: var(--cell, 26px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(var(--cell, 26px) * 0.54);
   color: #F2F6FC;
   font-weight: 700;
   font-family: "Noto Sans Mono", monospace;
   line-height: 1;
-  cursor: pointer;
+  border: 0;
   padding: 0;
   margin: 0;
-  border: 0;
-  border-right: 1px solid #46587A;
-  border-bottom: 1px solid #46587A;
-  border-radius: 0;
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(255, 255, 255, .015);
-  transition: background .12s, color .12s;
-  overflow: hidden;
-  flex: 0 0 auto;
+  background: transparent;
+  cursor: pointer;
+  transition: color .12s, background .12s;
+  overflow: visible;
 }
 
-.nm-col-clue span {
-  width: var(--cell, 26px);
-  height: var(--cell, 26px);
-}
-
-.nm-row-clue span {
-  width: var(--cell, 26px);
-  height: 100%;
-}
-
-/* 外轮廓：列提示最上面的格子补上边线；行提示最左格补左边线，首行补上边线 */
-.nm-col-clue span:first-child { border-top: 1px solid #46587A; }
-.nm-col-clue:first-child span { border-left: 1px solid #46587A; }
-.nm-row-clue span:first-child { border-left: 1px solid #46587A; }
-.nm-left-clues .nm-row-clue:first-child span { border-top: 1px solid #46587A; }
-
-/* 与棋盘每 5 格的粗分隔线对齐，让提示区与棋盘连成一张完整网格 */
-.nm-col-clue span.thick-r { border-right-width: 2px; border-right-color: #6E81A0; }
-.nm-row-clue span.thick-b { border-bottom-width: 2px; border-bottom-color: #6E81A0; }
-
-/* 两位数（10~19、20+）：字号略收、字距微压，保证「23」「27」这类在单格内完整显示 */
+/* 两位数（10~19、20+）：字号略收、字距微压，保证「23」「27」在单格内完整显示 */
 .nm-col-clue span.wide,
 .nm-row-clue span.wide {
   font-size: calc(var(--cell, 26px) * 0.50);
   letter-spacing: -0.06em;
-  padding-right: 1px;
 }
 
 .nm-col-clue span.done,
 .nm-row-clue span.done {
   color: var(--accent);
   background: rgba(62, 139, 255, 0.16);
-  font-weight: 700;
-}
-
-/* 左侧行提示区：行高锁定为棋盘行高，每格宽=棋盘格宽，与棋盘行严格对齐
-   margin-right/bottom 2px = 棋盘边框占位，抵消后提示格与棋盘格严丝合缝 */
-.nm-left-clues {
-  grid-row: 2; grid-column: 1;
-  display: grid;
-  grid-template-rows: repeat(var(--rows, 10), var(--cell, 26px));
-  justify-items: end;
-  align-items: stretch;
-  padding-right: 0;
-  margin-right: 2px;
-  margin-bottom: 2px;
-}
-
-.nm-row-clue {
-  display: flex;
-  flex-direction: row;
-  justify-content: flex-end;
-  align-items: stretch;
-  gap: 0;
-  height: 100%;
+  border-radius: 3px;
 }
 
 /* 中间解题棋盘 */
 .nm-board {
   grid-row: 2; grid-column: 2;
+  justify-self: start;
+  align-self: start;
   display: grid;
   grid-template-columns: repeat(var(--cols, 10), var(--cell, 26px));
   grid-template-rows: repeat(var(--rows, 10), var(--cell, 26px));
