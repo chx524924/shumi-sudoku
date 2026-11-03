@@ -502,19 +502,23 @@
     return grid;
   }
 
-  // 质量闸门：空行 / 组数上限 / 「1」占比 / 组数分布贴合度
-  function clueQuality(rowClues, colClues, size) {
-    var cap = runCapOf(size), nums = 0, ones = 0, maxK = 0, empty = 0;
+  // 质量闸门：空行 / 组数上限 / 「1」占比 / 组数分布贴合度 / 满行满列提示
+  function clueQuality(rowClues, colClues, size, R, C) {
+    var cap = runCapOf(size), nums = 0, ones = 0, maxK = 0, empty = 0, fullLine = 0;
     var h = {}, all = rowClues.concat(colClues), i, j;
     for (i = 0; i < all.length; i++) {
       var line = all[i], k = line.length;
       if (k === 1 && line[0] === 0) empty++;
+      // 满线提示：一组提示数只有 1 个，且数值等于该行/列总格数（如 10x10 出现提示数 10）→ 直接整行填满，白拿
+      if (k === 1 && i < rowClues.length && line[0] === C) fullLine++;
+      if (k === 1 && i >= rowClues.length && line[0] === R) fullLine++;
       h[k] = (h[k] || 0) + 1;
       if (k > maxK) maxK = k;
       for (j = 0; j < k; j++) { nums++; if (line[j] === 1) ones++; }
     }
     var lines = all.length;
     if (empty > 0) return { ok: false, reason: 'empty' };
+    if (fullLine > 0) return { ok: false, reason: 'fullLine' };
     if (maxK > cap) return { ok: false, reason: 'maxK ' + maxK + '>' + cap };
     var onesPct = nums ? ones / nums : 1;
     var limit = size <= 6 ? 0.55 : size <= 10 ? 0.42 : size >= 40 ? 0.36 : 0.32;
@@ -681,7 +685,7 @@
     for (let a = 0; a < 60 && Date.now() - t0 < budget; a++) {
       const r = makeUnique(R, C, fill, outerCap, innerCap);
       if (!r || !r.rowClues) continue;
-      if (!clueQuality(r.rowClues, r.colClues, size).ok) continue;
+      if (!clueQuality(r.rowClues, r.colClues, size, R, C).ok) continue;
       const byLine = !!lineSolve(r.rowClues, r.colClues, R, C, Date.now() + 8000);
       if (!byLine && !crossSolve(r.rowClues, r.colClues, R, C)) continue; // 需猜测 → 丢弃
       const diff = byLine ? (size <= 10 ? 'Easy' : 'Medium') : 'Hard';
