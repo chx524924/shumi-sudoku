@@ -626,10 +626,10 @@ kbd{
 .zone-a{width:180px;flex-shrink:0;display:flex;flex-direction:column;gap:18px}
 .zone-b{flex:1;min-width:0;display:flex;flex-direction:column;gap:20px}
 /* ===== 对局顶栏：操作栏 + 统计（本局用时/已通关/荣誉）排成同一行 ===== */
-.play-head{display:flex;align-items:stretch;justify-content:center;gap:12px;width:min(100%,1060px);margin:0 auto 12px;box-sizing:border-box}
+.play-head{display:flex;align-items:stretch;justify-content:center;gap:12px;width:min(100%,1060px);margin:0 auto;box-sizing:border-box}
 .play-head .ops-bar{flex:1 1 auto;width:auto;max-width:780px;margin:0}
 .play-head .stats{flex:0 0 auto;gap:10px;align-items:stretch}
-.play-head .stat{justify-content:center;min-width:84px;box-sizing:border-box;padding:10px 14px}
+.play-head .stat{justify-content:center;min-width:84px;box-sizing:border-box;padding:5px 12px}
 /* 窄屏（≤1400）：按钮收紧内边距，保证第一行 6 个按钮不折行 */
 @media(max-width:1400px){
   .play-head .ops-bar{padding:8px 10px}
@@ -652,10 +652,10 @@ kbd{
 }
 
 /* ===== 棋盘上方统一操作栏（数独 / 数谜通用）：第一行操作按钮，第二行计时/新谜题/重来一遍/笔记模式 ===== */
-.ops-bar{display:flex;flex-direction:column;gap:7px;padding:8px 14px;margin:0 auto 10px;width:100%;max-width:780px;box-sizing:border-box}
+.ops-bar{display:flex;flex-direction:column;gap:4px;padding:4px 12px;margin:0 auto;width:100%;max-width:780px;box-sizing:border-box}
 .ops-bar .ops-row{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px}
-.ops-bar .action-btn{width:auto;min-width:92px;height:38px;padding:0 12px 0 9px;border-radius:9px;justify-content:center}
-.ops-bar .mode-toggle{width:auto;min-width:132px;padding:8px 12px;font-size:12.5px;border-radius:9px}
+.ops-bar .action-btn{width:auto;min-width:92px;height:28px;padding:0 11px 0 8px;border-radius:8px;justify-content:center}
+.ops-bar .mode-toggle{width:auto;min-width:132px;padding:3px 10px;font-size:12.5px;border-radius:8px}
 .ops-bar .mode-hint{font-size:12px}
 .ops-bar .ops-timer{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:15px;font-weight:700;color:var(--text);padding:0 6px}
 .ops-bar .ops-timer b{font-weight:700}
@@ -738,7 +738,7 @@ kbd{
 .game-ab .game-main{padding:0;gap:20px;align-items:flex-start}
 .game-ab .board-col{min-width:0;align-items:center}
 /* 控制列已取消，左右内边距收窄，宽度全给棋盘 */
-.game-ab .game-main{padding:20px 24px 48px}
+.game-ab .game-main{padding:0 24px 48px}
 /* 棋盘在中间列里居中，不再贴着左边缘、右边留一大块黑 */
 .game-ab .board-wrap{margin:0 auto}
 .game-ab .board-mount{display:flex;justify-content:center;width:100%}
@@ -1044,12 +1044,12 @@ body.variant-killer .notes{padding:15px 6px 6px 16px;font-size:10px}
 .hex-legend { display: flex; justify-content: space-between; max-width: 540px; margin: 8px auto 0; font-size: 12px; color: var(--text-3, #8A93A6); }
 
 /* 三栏外壳内棋盘尺寸：左右栏定宽后，把中间剩余宽度全给棋盘（不再有 280px 控制列） */
-.game-ab.game-mode .board-wrap{--b:clamp(260px, min(calc(100vw - 500px), calc(100vh - 380px)), 700px)}
+.game-ab.game-mode .board-wrap{--b:clamp(280px, min(calc(100vw - 470px), calc(100vh - 264px)), 760px)}
 /* 棋盘宽度跟随 --b，格子字号同比缩放，避免大棋盘配小字 */
 .game-mode .sudoku-board{width:100%}
 .game-mode .sudoku-board .cell{font-size:calc(var(--b,540px) * 0.0556)}
 .game-mode .sudoku-board .notes{font-size:calc(var(--b,540px) * 0.0204)}
-body.variant-outside .game-ab.game-mode .board-wrap{--b:clamp(220px, min(calc(100vw - 604px), calc(100vh - 390px)), 660px)}
+body.variant-outside .game-ab.game-mode .board-wrap{--b:clamp(220px, min(calc(100vw - 574px), calc(100vh - 320px)), 700px)}
 
 /* ===== 备案号（工信部要求：网站底部展示并链接至 beian.miit.gov.cn） ===== */
 .beian{color:var(--text-3);text-decoration:none;white-space:nowrap}
@@ -1058,3 +1058,24 @@ body.variant-outside .game-ab.game-mode .board-wrap{--b:clamp(220px, min(calc(10
 .site-beian{text-align:center;padding:16px 16px 28px;font-size:12px;color:var(--text-3);line-height:1.8}
 .site-beian a{color:var(--text-3);text-decoration:none}
 .site-beian a:hover{color:var(--accent);text-decoration:underline}
+
+/* ============================================================
+   首页「数谜大集合」拆成两块：数谜（大卡）+ 数独（紧凑小卡，一行 7 个）
+   目的：所有数独 / 数谜游戏一屏览尽，点一下直达该游戏（不再先进大厅二次跳转）
+   ============================================================ */
+.games-sub{margin-top:34px;padding-top:24px;border-top:1px solid var(--line)}
+.sudoku-grid{grid-template-columns:repeat(7,1fr);gap:10px}
+.sudoku-grid .game-card{padding:8px 8px 10px;border-radius:12px;gap:6px}
+.sudoku-grid .thumb{height:66px;border-radius:8px}
+.sudoku-grid .game-card h3{font-size:12.5px;font-weight:600}
+.sudoku-grid .game-card .meta{font-size:11px}
+@media(max-width:1280px){.sudoku-grid{grid-template-columns:repeat(5,1fr)}}
+@media(max-width:1100px){.sudoku-grid{grid-template-columns:repeat(4,1fr)}}
+@media(max-width:760px){.sudoku-grid{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:520px){.sudoku-grid{grid-template-columns:repeat(2,1fr)}}
+/* 子分区标题条：「数谜 · 7 款」/「数独 · 14 款」 */
+.games-sub{display:flex;align-items:baseline;gap:10px;margin:26px 0 14px;flex-wrap:wrap;padding-top:0;border-top:0}
+.games-sub.first{margin-top:20px}
+.games-sub .sub-pill{display:inline-flex;align-items:center;font-size:15px;font-weight:700;color:var(--text)}
+.games-sub .sub-pill::before{content:'';width:3px;height:15px;border-radius:2px;background:var(--accent);margin-right:8px}
+.games-sub .sub-note{font-size:12.5px;color:var(--text-3);line-height:1.6}

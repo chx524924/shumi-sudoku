@@ -38,6 +38,7 @@
     timerId: null,
     mistakes: 0,
     controller: null,
+    rankTab: 'day',   // 最快榜单：日榜 / 周榜 / 月榜
 
     init(config) {
       this.cfg = config;
@@ -110,6 +111,19 @@
       if (this.el.backBtn) this.el.backBtn.onclick = () => location.href = 'index.html#games';
       const quit = document.getElementById('quit-btn');
       if (quit) quit.onclick = () => this.backToLobby();
+      // 最快榜单：日榜 / 周榜 / 月榜 切换（与数独家族一致）
+      const tabs = document.getElementById('rank-tabs');
+      if (tabs) {
+        Array.prototype.forEach.call(tabs.querySelectorAll('.rank-tab'), (b) => {
+          b.onclick = () => {
+            const t = b.dataset.tab || 'day';
+            if (this.rankTab === t) return;
+            this.rankTab = t;
+            Array.prototype.forEach.call(tabs.querySelectorAll('.rank-tab'), (x) => x.classList.toggle('active', x === b));
+            this.loadRank();
+          };
+        });
+      }
       this.refreshIdentity();
     },
 
@@ -300,10 +314,13 @@
     },
 
     async loadRank() {
+      // 通关后顺带刷新「已通关 / 荣誉」（成绩上传完成会再次调用本方法）
+      if (window.__SHUMI_STATS_REFRESH__) window.__SHUMI_STATS_REFRESH__();
       // 按当前难度过滤（此前所有难度混在一榜）；每日/每周/每月再按期号过滤
       const lvName = (this.diff && this.diff.name) || '';
       const pk = this._periodKey || '';
-      const qs = 'period=day&game=' + encodeURIComponent(this.cfg.gameId) + '&level=' + encodeURIComponent(lvName) + '&clientId=' + encodeURIComponent(getClientId()) + (pk ? '&periodKey=' + encodeURIComponent(pk) : '');
+      const tab = this.rankTab || 'day';
+      const qs = 'period=' + encodeURIComponent(tab) + '&game=' + encodeURIComponent(this.cfg.gameId) + '&level=' + encodeURIComponent(lvName) + '&clientId=' + encodeURIComponent(getClientId()) + (pk ? '&periodKey=' + encodeURIComponent(pk) : '');
       let list = [], cheatList = [];
       try {
         const [r1, r2] = await Promise.all([

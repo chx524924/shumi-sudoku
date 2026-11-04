@@ -14,6 +14,60 @@
 (function () {
   'use strict';
 
+  // ===== 荣誉等级：跟随「已通关」总次数升级（数独家族 / 数谜家族共用同一套）=====
+  var HONOR_TIERS = [
+    [501, '闪耀金星', '#FFE066'],
+    [201, '金星', '#FFD700'],
+    [101, '银星', '#C0C0C0'],
+    [51,  '铜星', '#CD9B5A'],
+    [21,  '金牌', '#FFD700'],
+    [11,  '银牌', '#C0C0C0'],
+    [0,   '铜牌', '#CD7F32'],
+  ];
+  function honorOf(n) {
+    for (var i = 0; i < HONOR_TIERS.length; i++) {
+      if (n >= HONOR_TIERS[i][0]) {
+        return { name: HONOR_TIERS[i][1], color: HONOR_TIERS[i][2], glow: HONOR_TIERS[i][0] === 501 };
+      }
+    }
+    return { name: '铜牌', color: '#CD7F32', glow: false };
+  }
+
+  // 已通关总数（服务端 profile.completedGames），数谜页的「已通关 / 荣誉」用它
+  var completedTotal = 0;
+  var completedLoaded = false;
+
+  function paintHonor(box) {
+    if (!box) box = document.querySelector('.ops-stats');
+    if (!box) return;
+    var t = box.querySelector('#ph-total');
+    if (t && t.textContent !== String(completedTotal)) t.textContent = String(completedTotal);
+    var h = box.querySelector('#ph-honor');
+    if (h) {
+      var tier = honorOf(completedTotal);
+      if (h.textContent !== tier.name) h.textContent = tier.name;
+      h.style.color = tier.color;
+      h.style.textShadow = tier.glow ? '0 0 8px rgba(255,215,0,.85)' : 'none';
+    }
+  }
+
+  function refreshCompleted() {
+    var cid = (window.Auth && Auth.clientId) ? Auth.clientId() : (localStorage.getItem('shumi_client_id') || '');
+    if (!cid) { completedLoaded = true; return Promise.resolve(); }
+    return fetch('/api/me?clientId=' + encodeURIComponent(cid))
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        completedLoaded = true;
+        if (d && d.ok && d.profile) {
+          completedTotal = d.profile.completedGames || 0;
+          paintHonor(document.querySelector('.ops-stats'));
+        }
+      })
+      .catch(function () { completedLoaded = true; });
+  }
+  // 供各引擎在通关后调用（数谜通关会走 loadRank，那里会顺带刷新）
+  window.__SHUMI_STATS_REFRESH__ = refreshCompleted;
+
   function ready(fn) {
     if (document.readyState !== 'loading') fn();
     else document.addEventListener('DOMContentLoaded', fn);
@@ -239,14 +293,10 @@
         }
       }
 
-      // ===== 清掉旧控制列：快捷键卡搬去 D 区，其余（空的旧卡片）删除，把宽度让给棋盘 =====
+      // ===== 清掉旧控制列：整列（含「快捷键」卡）直接删除，把宽度让给棋盘 =====
+      // 「快捷键」卡不再搬去 D 区（用户要求整个删掉，榜单下面保持清爽）
       var controlCol = ab.querySelector('.control-col');
-      var sideExtra = ab.querySelector('#side-extra');
-      if (controlCol) {
-        var sc = controlCol.querySelector('.shortcuts-card');
-        if (sc && sideExtra) sideExtra.appendChild(sc);
-        controlCol.remove();
-      }
+      if (controlCol) controlCol.remove();
     })();
 
     // —— 把「本局用时 / 已通关 / 荣誉」搬到操作栏右侧，排成同一行（所有游戏统一）——
@@ -267,13 +317,19 @@
           });
           return;
         }
-        // 没有统计栏的游戏（数和 / 逻辑谜题）：补一个「本局用时」，让横栏左右平衡
+        // 没有统计栏的游戏（数织/温度计/数和等数谜）：补一整排
+        // 「本局用时 / 已通关 / 荣誉」，与数独家族完全一致
         var box = head.querySelector('.ops-stats');
         if (!box) {
           box = document.createElement('div');
           box.className = 'stats ops-stats';
-          box.innerHTML = '<div class="stat score"><span class="l">本局用时</span>' +
-                          '<span class="v mono" id="ph-time">00:00</span></div>';
+          box.innerHTML =
+            '<div class="stat score"><span class="l">本局用时</span>' +
+              '<span class="v mono" id="ph-time">00:00</span></div>' +
+            '<div class="stat score"><span class="l">已通关</span>' +
+              '<span class="v mono" id="ph-total">0</span></div>' +
+            '<div class="stat honor"><span class="l">荣誉</span>' +
+              '<span class="v mono" id="ph-honor">&mdash;</span></div>';
           head.appendChild(box);
         }
         var out = head.querySelector('#ph-time');
@@ -282,6 +338,7 @@
           var v = (src.textContent || '').trim();
           if (v && out.textContent !== v) out.textContent = v;
         }
+        paintHonor(head);
       }
 
       function ensure() {
@@ -492,29 +549,20 @@
       var total = document.getElementById('score-total');
       var honor = document.getElementById('honor');
       if (!total || !honor) return;
-      var TIERS = [
-        [501, '闪耀金星', '#FFE066'],
-        [201, '金星', '#FFD700'],
-        [101, '银星', '#C0C0C0'],
-        [51,  '铜星', '#CD9B5A'],
-        [21,  '金牌', '#FFD700'],
-        [11,  '银牌', '#C0C0C0'],
-        [0,   '铜牌', '#CD7F32'],
-      ];
       function sync() {
         var n = parseInt(total.textContent, 10) || 0;
-        for (var i = 0; i < TIERS.length; i++) {
-          if (n >= TIERS[i][0]) {
-            honor.textContent = TIERS[i][1];
-            honor.style.color = TIERS[i][2];
-            honor.style.textShadow = TIERS[i][0] === 501 ? '0 0 8px rgba(255,215,0,.85)' : 'none';
-            break;
-          }
-        }
+        var tier = honorOf(n);
+        honor.textContent = tier.name;
+        honor.style.color = tier.color;
+        honor.style.textShadow = tier.glow ? '0 0 8px rgba(255,215,0,.85)' : 'none';
       }
       sync();
       new MutationObserver(sync).observe(total, { childList: true, characterData: true, subtree: true });
     })();
+
+    // 数谜页（无 .stats 统计栏）：初始拉一次「已通关」总数，并在重回页面/通关后刷新
+    refreshCompleted();
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) refreshCompleted(); });
 
     // —— 每日/每周/每月：棋盘下方日期选择（所有游戏页统一）——
     (function setupPeriodPicker() {

@@ -775,7 +775,8 @@
     // 两位数靠字号比例 0.50 装进单格，见 .nm-*-clue span.wide）
     // 格子尺寸：window 宽 ≥1400 时 50x50 用 16px（两位数更好认），窄屏回退 15px 防横向溢出
     const wideScreen = (window.innerWidth || 1440) >= 1400;
-    const cell = C <= 5 ? 52 : C <= 10 ? 40 : C <= 15 ? 33 : C <= 20 ? 27 : C <= 25 ? 23 : C <= 30 ? 20 : (wideScreen ? 16 : 15);
+    // 按需求定尺寸：5/10/15 → 25px；20 → 27px；25/30（25x25、每日、每周）→ 18px；50（每月）→ 16/15px
+    const cell = C <= 15 ? 25 : C <= 20 ? 27 : C <= 30 ? 18 : (wideScreen ? 16 : 15);
 
     let state = Array.from({ length: R }, () => new Array(C).fill(0)); // 0未知 1黑 2叉
     const rowDone = rowClues.map(cl => new Array(cl.length).fill(false));
@@ -1176,7 +1177,7 @@
   global.PuzzleGames['nonogram'] = {
     gameId: 'nonogram',
     title: '数织 Nonogram',
-    desc: '游戏棋盘中的每个格子都需要涂成黑色或标记为X。棋盘每一行或每一列的提示数和该行或该列上每一组相邻的黑色方格的长度以相同顺序一一对应。游戏目标是要找出所有的黑色方格。左击一个方格以涂黑，右击以打叉。按住并拖动来标记多个方格。快捷键：Ctrl+Z 撤销（最多 10 步）。',
+    desc: '游戏棋盘中的每个格子都需要涂成黑色或标记为X。棋盘每一行或每一列的提示数和该行或该列上每一组相邻的黑色方格的长度以相同顺序一一对应。游戏目标是要找出所有的黑色方格。左击一个方格以涂黑，右击以打叉。按住并拖动来标记多个方格。快捷键：Ctrl+Z 撤销。',
     difficulties: [
       { key: '5x5', name: '5x5', R: 5, C: 5 },
       { key: '10x10', name: '10x10', R: 10, C: 10 },

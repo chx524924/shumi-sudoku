@@ -2272,8 +2272,22 @@
     const runList = rebuilt.runs;        // [{type:'H'|'V', cells:[{r,c}], sum, len}]
     const cellRun = rebuilt.cellInfo;    // cellRun[r][c] = {h, hp, v, vp}（-1 表示无）
 
-    // 格子尺寸上限 38px（6×6 放宽到 46px），再大就按棋盘区宽度自动缩，保证整盘不超出可视宽度
-    const cell = size <= 6 ? 46 : 38;
+    // 格子尺寸：6×6 放宽到 46px，其余最大 38px；大盘（30/40/50/60）按棋盘区可用宽度自动缩，
+    // 保证整盘宽度撑满中间列且不横向溢出（可用宽 ≈ 视口宽 − 三栏与内边距 490）
+    const hostW = (function () {
+      try {
+        const host = (boardEl && boardEl.closest && boardEl.closest('.board-mount')) || boardEl;
+        const w = host ? host.clientWidth : 0;
+        if (w > 200) return w;
+      } catch (e) { /* 忽略 */ }
+      return (window.innerWidth || 1440) - 490;
+    })();
+    const availW = Math.max(320, Math.min(hostW - 20, 1200));
+    // 数和棋盘外圈还有 1 格黑框，实际列数 = size + 2
+    const cellsPerSide = size + 2;
+    // 用 0.1px 精度取整（向下），让大盘真正"撑满"棋盘区；纯整数取整会白扔最多一整格宽度
+    const rawCell = (availW - cellsPerSide) / cellsPerSide;
+    const cell = size <= 6 ? 46 : Math.max(12, Math.min(38, Math.floor(rawCell * 10) / 10));
 
     injectCss();
 
@@ -2547,7 +2561,7 @@
 
     const hintLine = document.createElement('div');
     hintLine.className = 'kk-hint';
-    hintLine.textContent = '点选白格后按键盘 1-9 填入；空格/P 切换笔记模式；右键标记笔记；Backspace 擦除；Ctrl+Z 撤销（最多 10 步）。点操作栏的「设置」可开关 5 个辅助标记。';
+    hintLine.textContent = '点选白格后按键盘 1-9 填入；空格/P 切换笔记模式；右键标记笔记；Backspace 擦除；Ctrl+Z 撤销。点操作栏的「设置」可开关 5 个辅助标记。';
     wrap.appendChild(hintLine);
 
     function setPencil(on) {
@@ -2966,7 +2980,7 @@
   global.PuzzleGames['kakuro'] = {
     gameId: 'kakuro',
     title: '数和 Kakuro',
-    desc: '在白格填入 1-9，使每个连续白格段的和等于提示数且段内数字不重复。每个提示数都是至少两格相加。快捷键：空格切换笔记模式；Ctrl+Z 撤销（最多 10 步）。',
+    desc: '在白格填入 1-9，使每个连续白格段的和等于提示数且段内数字不重复。每个提示数都是至少两格相加。快捷键：空格切换笔记模式；Ctrl+Z 撤销。',
     difficulties: [
       // 难度只用两个杠杆：① 数字整体大小（mode = 目标数字均值）② 内部黑格密度（ratio，越大白格越少、段越短）
       // 实测参考站：简单解的数字均值 2.9 / 提示均值 7.7，中等 4.4 / 12.0，困难 4.5 / 12.9-14.3。

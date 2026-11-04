@@ -89,9 +89,10 @@ const CONFIGS = {
       { level: '15x15 弯曲', gen: { maxLen: 12, turnProb: .15, maxMs: 60000 } },
     ],
     periodic: {
-      daily: { gen: { size: 10, maxLen: 5, turnProb: .5 }, replay: 30 },
-      weekly: { gen: { size: 15, maxLen: 12, turnProb: .15, maxMs: 60000 }, replay: 15 },
-      monthly: { gen: { size: 15, maxLen: 12, turnProb: .15, maxMs: 60000 }, replay: 6 },
+      // 与参考站 cn.puzzle-thermometers.com 对齐：每日 20x20 / 每周 25x25 / 每月 30x30
+      daily: { gen: { size: 20, lineMode: true }, replay: 30 },
+      weekly: { gen: { size: 25, lineMode: true }, replay: 15 },
+      monthly: { gen: { size: 30, lineMode: true }, replay: 6 },
     },
     practiceN: DRY ? 2 : 40,
     // 只收「纯逻辑可推完整盘」的题（deduce 与原解一致 ⇒ 天然唯一）。签名 (clues, thermos, R, C)
@@ -149,9 +150,10 @@ const CONFIGS = {
       { level: '25x25 困难', gen: { blackProb: .38, requireLogic: true } },
     ],
     periodic: {
-      daily: { gen: { size: 10, blackProb: .36, requireLogic: true }, replay: 30 },
-      weekly: { gen: { size: 14, blackProb: .38, requireLogic: true }, replay: 15 },
-      monthly: { gen: { size: 25, blackProb: .42, requireLogic: true }, replay: 6 },
+      // 与参考站 cn.puzzle-light-up.com 对齐：每日 30x30 / 每周 30x40 / 每月 40x50
+      daily: { gen: { size: 30, rows: 30, cols: 30, blackProb: .36, requireLogic: true, maxMs: 60000 }, replay: 30 },
+      weekly: { gen: { size: 30, rows: 40, cols: 30, blackProb: .38, requireLogic: true, maxMs: 90000 }, replay: 15 },
+      monthly: { gen: { size: 40, rows: 50, cols: 40, blackProb: .42, requireLogic: true, maxMs: 150000 }, replay: 6 },
     },
     practiceN: DRY ? 2 : 40,
     // 只收纯逻辑可解题：applyDeduce 从空盘推出全部白格（⇒ 天然唯一）

@@ -317,11 +317,12 @@
   // opts.acceptUnique：true 时（困难档）找到「已验证唯一解」即返回，不强求纯逻辑可解
   function generate(size, opts) {
     opts = opts || {};
-    const R = size, C = size;
+    const R = opts.rows || size, C = opts.cols || size;
     const prob = typeof opts.blackProb === 'number' ? opts.blackProb : 0.40;
     const t0 = Date.now();
     const MAX_ATTEMPTS = 20000;
-    const MAX_TIME = size >= 25 ? 8000 : size >= 14 ? 5000 : 3000;
+    const AREA = R * C;
+    const MAX_TIME = opts.maxMs || (AREA >= 900 ? 60000 : AREA >= 400 ? 15000 : AREA >= 150 ? 6000 : 3000);
     let last = null, lastGood = null, uniqueFallback = null;
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
       if (Date.now() - t0 > MAX_TIME) break;
@@ -404,7 +405,10 @@
     const { R, C, black, num, segs, solution } = puzzle;
     injectStyle();
 
-    const cell = size <= 7 ? 34 : size <= 10 ? 28 : size <= 14 ? 24 : 18;
+    // 格子尺寸：按盘面列数自适应（周期档也走这里），保证不横向溢出
+    const availW = Math.max(320, Math.min((window.innerWidth || 1440) - 490, 1200));
+    let cell = C <= 7 ? 34 : C <= 10 ? 28 : C <= 14 ? 24 : 18;
+    if (C * cell > availW) cell = Math.max(10, Math.floor(availW / C));
     const state = make2D(R, C, 0); // 0 空, 1 灯, 2 叉
     let done = false;
 
