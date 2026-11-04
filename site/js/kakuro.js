@@ -2607,7 +2607,7 @@
 .kk-white:hover{background:#eef4ff;}
 /* 选中格：数独同款的「细蓝线」贴边框（1.5px 内环），不挤占内容空间 */
 /* 选中格：黄底（与数统一致 #FFE9A8）+ 蓝色 1.5px 细环，不压数字 */
-.kk-white.selected{background:#FFE9A8;box-shadow:inset 0 0 0 1.5px #3E8BFF;}
+.kk-white.selected{background:#FFE9A8;box-shadow:inset 0 0 0 1px #3E8BFF;}
 /* ③ 当前行和列：选中格所在的横向段 + 纵向段（不跨越到别的笼子） */
 .kk-white.kk-peer{background:#FFD966;}
 /* 填入的确认数字：与「标准数独」玩家数字同色（浅色盘 #1A73E8 / 加粗） */
@@ -2618,7 +2618,8 @@
 /* 笔记模式开：把蓝色细环换成红色细虚线环（单层，不再叠加双框） */
 /* 笔记模式开：单层红色细虚线框（替换蓝色实心环），底色仍是黄色 */
 .kk-white.nm-on{outline:none;}
-.kk-white.nm-on.selected{background:#FFE9A8;box-shadow:none;outline:2px dashed #EF4444;outline-offset:-2px;}
+/* 笔记模式：1px 细虚线，offset -1px → 只占格子最外 1px，候选数（inset:1px）完整不被压 */
+.kk-white.nm-on.selected{background:#FFE9A8;box-shadow:none;outline:1px dashed #EF4444;outline-offset:-1px;}
 /* 提示格：黑底白字（对齐参考站） */
 .kk-black{background:#20293a;color:#eef3fa;}
 /* 无提示数的纯墙：更深，不画斜线 */

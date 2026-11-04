@@ -479,8 +479,13 @@
       if (settings.same && sv !== 0) {
         for (let i = 0; i < N; i++) if (i !== selected && board[i] === sv) cellEls[i]?.classList.add('same');
       }
-      cellEls[selected]?.classList.add('sel');
-      if (notesMode) cellEls[selected]?.classList.add('nm-on');
+      const selEl = cellEls[selected];
+      if (selEl) {
+        selEl.classList.add('sel');
+        // 选中格置顶：六边形共用边，后绘制的会盖住前面的边框，导致选中框缺边
+        if (selEl.parentNode) selEl.parentNode.appendChild(selEl);
+      }
+      if (notesMode) selEl?.classList.add('nm-on');
     }
 
     function updateStats() {
