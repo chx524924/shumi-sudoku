@@ -380,7 +380,7 @@
   }
 
   // ===== 回溯解数器（验证唯一性）=====
-  function countSolutions(clues, thermos, R, C) {
+  function countSolutions(clues, thermos, R, C, nodeLimit) {
     const rowCounts = clues.rowCounts, colCounts = clues.colCounts;
     const Tn = thermos.length;
     const lo = new Array(Tn).fill(0);
@@ -423,7 +423,7 @@
     let count = 0;
     let nodes = 0;
     const LIMIT = 2;
-    const NODE_LIMIT = 4000; // 分支节点上限：超过视为「多解/过难」直接淘汰，防止解数器卡死
+    const NODE_LIMIT = nodeLimit || 4000; // 分支节点上限：超过视为「多解/过难」直接淘汰，防止解数器卡死
 
     function snapshot() {
       return { lo: lo.slice(), hi: hi.slice() };
@@ -516,11 +516,77 @@
     return null;
   }
 
+  // 构造式「弯曲档」出题（蛇形长管）：
+  // 每 2 行一个带，带内走一条「右→下→左」的蛇形长路径把该带铺满，再随机切成 2~3 支温度计。
+  // 关键点：温度计数量必须远少于「行数+列数」的约束数，否则行/列和方程欠定 → 必然多解。
+  // 直管构造只有 ~R 支（对 20x20 就是 20 支 vs 40 个约束）才拿得到唯一解；
+  // 短 U 形/钩形会瞬间膨胀到 40~60 支，怎么调参都是多解。
+  function generateBentPuzzle(R, C, opt) {
+    opt = opt || {};
+    const maxTry = opt.maxTry || 60;
+    const extreme = typeof opt.extreme === 'number' ? opt.extreme : 0.5;
+    const maxParts = opt.maxParts || 3;
+    for (let attempt = 0; attempt < maxTry; attempt++) {
+      const thermos = [];
+      let r = 0;
+      while (r < R) {
+        // 带高 3 行（不足 3 行退化为 2/1），带内蛇形：右 → 左 → 右，天然有两个拐角
+        const h = (R - r >= 3) ? 3 : ((R - r === 2) ? 2 : 1);
+        const path = [];
+        for (let i = 0; i < h; i++) {
+          const row = r + i, l2r = (i % 2 === 0);
+          for (let k = 0; k < C; k++) path.push([row, l2r ? k : C - 1 - k]);
+        }
+        if (Math.random() < 0.5) path.reverse();     // 一半的带反向 → 圆泡落在另一端
+        const corners = [];
+        for (let i = 0; i < h - 1; i++) corners.push(i * C + C - 1);
+        // 切成 2~3 段，每段 >= 3 格；切点避开拐角（切在拐角上会把一条弯管劈成两条直管）
+        let parts = Math.min(1 + h - 1, maxParts);
+        parts = Math.max(2, Math.min(parts, Math.floor(path.length / 3)));
+        const cuts = [];
+        for (let i = 1; i < parts; i++) {
+          const mid = Math.floor(path.length * i / parts);
+          const jit = Math.floor((Math.random() - 0.5) * path.length * 0.22);
+          let cut = mid + jit;
+          for (const cn of corners) {
+            if (Math.abs(cut - cn) <= 2) { cut = cn + 4; break; }
+          }
+          cut = Math.max(3, Math.min(path.length - 3, cut));
+          if (cuts.length && cut - cuts[cuts.length - 1] < 3) cut = cuts[cuts.length - 1] + 3;
+          if (cut < path.length - 2) cuts.push(cut);
+        }
+        let at = 0;
+        for (const cut of cuts) { thermos.push(path.slice(at, cut)); at = cut; }
+        if (path.length - at >= 1) thermos.push(path.slice(at));
+        r += h;
+      }
+      const sol = Array.from({ length: R }, () => new Array(C).fill(0));
+      for (const t of thermos) {
+        const rnd = Math.random();
+        const k = rnd < extreme / 2 ? 0 : rnd < extreme ? t.length : Math.round(Math.random() * t.length);
+        for (let i = 0; i < k; i++) sol[t[i][0]][t[i][1]] = 1;
+      }
+      const { rowCounts, colCounts } = computeClues(sol, R, C);
+      const clues = { rowCounts, colCounts };
+      if (countSolutions(clues, thermos, R, C, opt.nodeLimit || 60000) !== 1) { if (opt.stats) opt.stats.multi++; continue; }
+      const d = deduce(clues, thermos, R, C);
+      if (!d) { if (opt.stats) opt.stats.noLogic++; continue; }
+      let match = true;
+      for (let rr = 0; rr < R && match; rr++) for (let cc = 0; cc < C; cc++) {
+        if (!!d[rr][cc] !== !!sol[rr][cc]) { match = false; break; }
+      }
+      if (!match) { if (opt.stats) opt.stats.mismatch++; continue; }
+      return { R, C, thermos, rowCounts, colCounts, clues, solution: sol };
+    }
+    return null;
+  }
+
   // opt: { maxLen, turnProb, lineMode } —— 由难度档位传入，控制温度计长度/拐弯率
   function generate(size, opt) {
     const R = size, C = size;
     opt = opt || {};
     if (opt.lineMode) return generateLinePuzzle(R, C, opt);
+    if (opt.bentMode) return generateBentPuzzle(R, C, opt);
     // 难度递进：温度计更长、更易拐弯 → 跨越多行多列 → 交叉约束更强 → 更难
     const maxLen = opt.maxLen || (size <= 6 ? 3 : size <= 8 ? 4 : 5);
     const turnProb = typeof opt.turnProb === 'number' ? opt.turnProb : (size <= 6 ? 0.15 : size <= 8 ? 0.35 : 0.55);
@@ -605,7 +671,7 @@
 /* 玻璃高光：管内左侧一条白色细线 */
 .th-tube-hl{fill:none;stroke:#ffffff;opacity:.5;stroke-linecap:round;stroke-linejoin:round;}
 /* 格界刻度线（居中短线） */
-.th-tick{stroke:#1f2937;stroke-width:1.6;stroke-linecap:round;}
+.th-tick{stroke:#6b7280;stroke-width:1.2;stroke-linecap:round;opacity:.85;}
 .th-bulb{fill:#fff;stroke:#1f2937;}
 .th-bulb-core{fill:#c9d0d6;stroke:none;}
 /* 圆泡高光 */
@@ -627,6 +693,8 @@
     const genOpt = {};
     if (diff && typeof diff.maxLen === 'number') genOpt.maxLen = diff.maxLen;
     if (diff && typeof diff.turnProb === 'number') genOpt.turnProb = diff.turnProb;
+    if (diff && diff.lineMode) genOpt.lineMode = true;
+    if (diff && diff.bentMode) genOpt.bentMode = true;
     // 优先题库同步抽题（每日/每周/每月按日期锁题），失败退回实时生成
     let puzzle = (opts && opts.puzzle) || null;
     if (!puzzle && window.Bank) {
@@ -641,7 +709,15 @@
     const { R, C, thermos, rowCounts, colCounts, solution } = puzzle;
     // 格子尺寸：小盘放宽到 46/40/36，大盘按「棋盘区可用宽高」自动缩，保证不横向溢出
     const baseCell = size <= 5 ? 46 : size <= 7 ? 40 : size <= 9 ? 36 : 32;
-    const availW = Math.max(320, Math.min((window.innerWidth || 1440) - 470, 1200));
+    // 可用宽度量卡片（含行/列线索的自适应留白），左栏收窄后棋盘跟着变大
+    const cardW = (function () {
+      try {
+        const c = document.querySelector('.game-ab .board-wrap');
+        if (c && c.clientWidth > 200) return c.clientWidth - 6;
+      } catch (e) { /* 忽略 */ }
+      return (window.innerWidth || 1440) - 437;
+    })();
+    const availW = Math.max(320, Math.min(cardW, 1600));
     const availH = Math.max(320, (window.innerHeight || 900) - 300);
     const cell = Math.max(14, Math.min(baseCell, Math.floor(Math.min((availW - 96) / C, (availH - 40) / R))));
     const Tn = thermos.length;
@@ -663,9 +739,14 @@
       return e;
     }
     // 格子中心坐标（相对棋盘左上角）
-    const cx = (c) => c * cell + cell / 2;
-    const cy = (r) => r * cell + cell / 2;
-    const W = C * cell, H = R * cell;
+    // 注意：.th-grid 是 1px 缝隙 + 1px 内边距的网格，格距实际是 cell+1、起点偏移 1px。
+    // 之前这里按 cell 当格距算，导致第 c 格的管子整体偏移 1+c 像素（20 列末格偏 20px），
+    // 看起来就是「温度计没放在格子中间」。
+    const PITCH = cell + 1;              // 格子节距（含 1px 网格缝）
+    const PAD = 1;                       // .th-grid 的 1px 内边距
+    const cx = (c) => PAD + c * PITCH + cell / 2;
+    const cy = (r) => PAD + r * PITCH + cell / 2;
+    const W = C * PITCH + 1, H = R * PITCH + 1;
 
     // 折线端点延展：首端向后延伸 backExt、尾端向前延伸 fwdExt（沿两端线段方向）
     // 管身几何（参考站截图比例）：黑描边 → 白玻璃壁 → 浅灰内芯 三层
@@ -674,8 +755,10 @@
     const TUBE_GLASS = TUBE_OUT - TUBE_EDGE * 2;  // 白玻璃层宽度
     const TUBE_W = cell * 0.23;          // 浅灰内芯宽度（水银注这里）
     const RB = cell * 0.27;              // 圆泡半径（直径 0.54 格）
-    // 尾端圆头（帽半径 = TUBE_OUT/2）：延展到「格边 - 帽半径」，圆头顶点恰好停在末格边缘
-    const TAIL_EXT = Math.max(0, cell * 0.5 - TUBE_OUT / 2);
+    // 尾端圆头：管身画到「末格中心」为止，round 线帽的圆弧正好落在格子中间起笔
+    const TAIL_EXT = 0;
+    // 水银注到「末格中心」为止；未注满时注到格边再收圆头（圆头切于格边，不出格）
+    const MERC_EXT = Math.max(0, cell * 0.5 - TUBE_W / 2);
     function extendPoly(pts, backExt, fwdExt) {
       const p = pts.map(q => [q[0], q[1]]);
       if (p.length >= 2) {
@@ -800,7 +883,7 @@
         const l = Math.hypot(dx, dy) || 1;
         // 垂直方向
         const px = -dy / l, py = dx / l;
-        const half = TUBE_W * 0.42;   // 居中短线（只在内芯里，不压管壁）
+        const half = TUBE_W * 0.32;   // 一小段刻度（不横贯管身）
         ticks.push([mx - px * half, my - py * half, mx + px * half, my + py * half]);
       }
       return ticks;
@@ -916,13 +999,13 @@
           const pts = th.slice(0, k).map(([r, c]) => [cx(c), cy(r)]);
           const n = pts.length - 1;
           let dx = pts[n][0] - pts[n - 1][0], dy = pts[n][1] - pts[n - 1][1];
-          let ext = TAIL_EXT, turn = null;
+          let ext = (k >= th.length) ? 0 : MERC_EXT, turn = null;
           if (k < th.length) {
             const [nr, nc] = th[k];
             const ndx = cx(nc) - pts[n][0], ndy = cy(nr) - pts[n][1];
             if (Math.abs(ndx - dx) > 0.5 || Math.abs(ndy - dy) > 0.5) {
               const l = Math.hypot(ndx, ndy) || 1;
-              turn = [ndx / l * cell * 0.5, ndy / l * cell * 0.5];
+              turn = [ndx / l * (cell * 0.5 - TUBE_W / 2), ndy / l * (cell * 0.5 - TUBE_W / 2)];
             }
           }
           if (turn) pts.push([pts[n][0] + turn[0], pts[n][1] + turn[1]]);
@@ -1094,9 +1177,12 @@
       { key: '10b',     name: '10x10 弯曲',  size: 10, maxLen: 5, turnProb: 0.5 },
       { key: '15',      name: '15x15',      size: 15, maxLen: 15, turnProb: 0 },
       { key: '15b',     name: '15x15 弯曲',  size: 15, maxLen: 6, turnProb: 0.5 },
-      { key: 'daily',   name: '每日谜题',     size: 10, maxLen: 5, turnProb: 0.5 },
-      { key: 'weekly',  name: '每周谜题',     size: 15, maxLen: 6, turnProb: 0.5 },
-      { key: 'monthly', name: '每月谜题',     size: 15, maxLen: 6, turnProb: 0.5 },
+      { key: 'daily',   name: '每日谜题',       size: 20, lineMode: true },
+      { key: 'dailyb',  name: '每日谜题 弯曲',  size: 20, bentMode: true },
+      { key: 'weekly',  name: '每周谜题',       size: 25, lineMode: true },
+      { key: 'weeklyb', name: '每周谜题 弯曲',  size: 25, bentMode: true },
+      { key: 'monthly', name: '每月谜题',       size: 30, lineMode: true },
+      { key: 'monthlyb',name: '每月谜题 弯曲',  size: 30, bentMode: true },
     ],
     buildGame: (diff, board, hooks, opts) => Thermometers.render(board, diff, hooks, opts),
   };

@@ -406,7 +406,15 @@
     injectStyle();
 
     // 格子尺寸：按盘面列数自适应（周期档也走这里），保证不横向溢出
-    const availW = Math.max(320, Math.min((window.innerWidth || 1440) - 490, 1200));
+    // 可用宽度直接量棋盘卡片（与视口/上一个棋盘都无关），左栏收窄后自动跟着变大
+    const cardW = (function () {
+      try {
+        const c = document.querySelector('.game-ab .board-wrap');
+        if (c && c.clientWidth > 200) return c.clientWidth - 6;
+      } catch (e) { /* 忽略 */ }
+      return (window.innerWidth || 1440) - 457;
+    })();
+    const availW = Math.max(320, Math.min(cardW, 1600));
     let cell = C <= 7 ? 34 : C <= 10 ? 28 : C <= 14 ? 24 : 18;
     if (C * cell > availW) cell = Math.max(10, Math.floor(availW / C));
     const state = make2D(R, C, 0); // 0 空, 1 灯, 2 叉

@@ -53,8 +53,7 @@ body { margin: 0; background: var(--bg); color: var(--text);
 
 .board-wrap { background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
   padding: 20px; min-height: 420px; display: flex; flex-direction: column; align-items: center; }
-/* 对局中：卡片上内边距归零，棋盘上沿距操作栏统一 20px（与数独页对齐） */
-.game-ab.game-mode .board-wrap { padding-top: 0; }
+/* 对局中：卡片内边距见 style.css（与广告条同宽、四周 2px） */
 .gamebar { width: 100%; display: flex; align-items: center; gap: 22px;
   padding-bottom: 14px; border-bottom: 1px solid var(--line); margin-bottom: 16px; color: var(--text-2); }
 .gamebar b { color: var(--text); font-family: "Noto Sans Mono", monospace; }

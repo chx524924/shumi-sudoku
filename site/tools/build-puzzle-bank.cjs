@@ -90,9 +90,13 @@ const CONFIGS = {
     ],
     periodic: {
       // 与参考站 cn.puzzle-thermometers.com 对齐：每日 20x20 / 每周 25x25 / 每月 30x30
+      // 参考站每档有「直管 / 弯曲」两种，弯曲档用蛇形长管构造（bentMode）
       daily: { gen: { size: 20, lineMode: true }, replay: 30 },
       weekly: { gen: { size: 25, lineMode: true }, replay: 15 },
       monthly: { gen: { size: 30, lineMode: true }, replay: 6 },
+      'daily-bent': { gen: { size: 20, bentMode: true }, replay: 30 },
+      'weekly-bent': { gen: { size: 25, bentMode: true }, replay: 15 },
+      'monthly-bent': { gen: { size: 30, bentMode: true }, replay: 6 },
     },
     practiceN: DRY ? 2 : 40,
     // 只收「纯逻辑可推完整盘」的题（deduce 与原解一致 ⇒ 天然唯一）。签名 (clues, thermos, R, C)
@@ -303,13 +307,14 @@ for (const item of cfg.practice) {
 // 前瞻缓冲：保证「明天/下周/下月」打开网站时题目已存在（题库是静态文件，需提前铺）
 const AHEAD = { daily: 14, weekly: 4, monthly: 2 };
 for (const [mode, pc] of Object.entries(cfg.periodic)) {
+  const base = mode.split('-')[0];           // daily-bent → daily
   const f = mode + '.json';
   const obj = readJSON(f) || {};
   const before = Object.keys(obj).length;
   const now = new Date();
-  for (let k = -AHEAD[mode]; k <= pc.replay; k++) {
-    const d = addPeriod(mode, now, -k);
-    const key = mode === 'daily' ? dayKey(d) : mode === 'weekly' ? weekKey(d) : monthKey(d);
+  for (let k = -AHEAD[base]; k <= pc.replay; k++) {
+    const d = addPeriod(base, now, -k);
+    const key = base === 'daily' ? dayKey(d) : base === 'weekly' ? weekKey(d) : monthKey(d);
     if (obj[key]) continue;
     const p = genVerified(Object.assign({}, pc.gen, { size: pc.gen.size, cols: pc.gen.cols }));
     if (!p) { fail++; continue; }

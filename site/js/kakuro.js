@@ -2273,16 +2273,21 @@
     const cellRun = rebuilt.cellInfo;    // cellRun[r][c] = {h, hp, v, vp}（-1 表示无）
 
     // 格子尺寸：6×6 放宽到 46px，其余最大 38px；大盘（30/40/50/60）按棋盘区可用宽度自动缩，
-    // 保证整盘宽度撑满中间列且不横向溢出（可用宽 ≈ 视口宽 − 三栏与内边距 490）
+    // 保证整盘宽度撑满中间列且不横向溢出。
+    // 关键：可用宽度必须取自「与棋盘内容无关」的容器（操作栏 / 棋盘卡片），
+    // 之前取 .board-mount 的 clientWidth，而该容器宽度由上一局的棋盘撑开，
+    // 于是「先点每日再点每周」和「先点每月再点每周」算出来的格子尺寸不一样。
     const hostW = (function () {
       try {
-        const host = (boardEl && boardEl.closest && boardEl.closest('.board-mount')) || boardEl;
-        const w = host ? host.clientWidth : 0;
+        const card = document.querySelector('.game-ab .board-wrap');
+        const head = document.querySelector('.game-ab .play-head');
+        const w = (card && card.clientWidth) || (head && head.clientWidth) || 0;
         if (w > 200) return w;
       } catch (e) { /* 忽略 */ }
       return (window.innerWidth || 1440) - 490;
     })();
-    const availW = Math.max(320, Math.min(hostW - 20, 1200));
+    // 卡片四周只有 2px 内边距 + 1px 边框
+    const availW = Math.max(320, Math.min(hostW - 6, 1600));
     // 数和棋盘外圈还有 1 格黑框，实际列数 = size + 2
     const cellsPerSide = size + 2;
     // 用 0.1px 精度取整（向下），让大盘真正"撑满"棋盘区；纯整数取整会白扔最多一整格宽度

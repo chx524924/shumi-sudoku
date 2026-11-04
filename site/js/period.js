@@ -71,7 +71,7 @@
     if (!m || !global.Bank) return null;
     var k = key(level);
     try {
-      var p = global.Bank.getByKey(gameId || state.gameId, m, k);
+      var p = global.Bank.getByKey(gameId || state.gameId, level, k);
       if (p) return p;
       // 题库未加载完时退回 pickSync（当期）
       return global.Bank.pickSync(gameId || state.gameId, level, m, new Date());
@@ -204,8 +204,10 @@
 
   // 题库该关是否已经加载完成（用于「等题库加载再开局」，避免同一天有人拿到随机兜底题）
   function isReady(gameId, level) {
-    if (!global.Bank || !global.Bank._cache) return false;
-    return global.Bank._cache[(gameId || state.gameId) + '/' + level] !== undefined;
+    if (!global.Bank) return false;
+    var ck = global.Bank.cacheKey ? global.Bank.cacheKey(gameId || state.gameId, level) : (gameId || state.gameId) + '/' + level;
+    var c = global.Bank._cache;
+    return !!(c && c[ck] !== undefined);
   }
 
   global.Period = {

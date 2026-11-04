@@ -731,7 +731,7 @@ kbd{
    控制器 DOM 由 game-shell.js 重组
    ============================================================ */
 .game-ab{display:flex;gap:24px;padding:24px 0 60px 0;align-items:flex-start;flex-wrap:wrap}
-.game-ab .zone-a{width:213px;flex-shrink:0;display:flex;flex-direction:column;gap:14px}
+.game-ab .zone-a{width:180px;flex-shrink:0;display:flex;flex-direction:column;gap:14px}
 .game-ab .zone-c{flex:1;min-width:0;display:flex;flex-direction:column;gap:20px}
 .game-ab .zone-d{width:160px;flex-shrink:0;display:flex;flex-direction:column;gap:14px;position:sticky;top:12px;align-self:flex-start}
 /* 三栏外壳内的棋盘区：去掉原页面的大边距，给「操作」栏留足宽度（否则按钮会被挤成竖排文字） */
@@ -741,6 +741,8 @@ kbd{
 .game-ab .game-main{padding:0 24px 48px}
 /* 棋盘在中间列里居中，不再贴着左边缘、右边留一大块黑 */
 .game-ab .board-wrap{margin:0 auto}
+/* 数谜页的棋盘卡片：与广告条/操作栏同宽，内边距只留 2px（棋盘尽量大） */
+.game-ab.game-mode .board-wrap:has(.board-mount){width:100%;margin:0;padding:2px;overflow:hidden}
 .game-ab .board-mount{display:flex;justify-content:center;width:100%}
 .game-ab .control-col{width:280px;flex:0 0 280px;min-width:280px}
 .game-ab .control-col .card{padding:12px}

@@ -16,7 +16,7 @@
     { id: 'nonogram',     name: '数织',     icon: '▦',  href: 'puzzle.html?g=nonogram',  levels: ['5x5', '10x10', '15x15', '20x20', '25x25', '每日谜题', '每周谜题', '每月谜题'] },
     { id: 'sudoku',       name: '标准数独', icon: '9',  href: 'sudoku.html',             levels: ['简单', '中等', '困难', '每日数独', '每周数独', '每月数独'] },
     { id: 'genius',       name: '九联数独', icon: '✦',  href: 'genius.html',             levels: ['简单', '中等', '困难', '每日数独', '每周数独', '每月数独'] },
-    { id: 'thermometers', name: '温度计',   icon: '🌡', href: 'puzzle.html?g=thermometers', levels: ['4x4', '4x4 弯曲', '6x6', '6x6 弯曲', '10x10', '10x10 弯曲', '15x15', '15x15 弯曲', '每日谜题', '每周谜题', '每月谜题'] },
+    { id: 'thermometers', name: '温度计',   icon: '🌡', href: 'puzzle.html?g=thermometers', levels: ['4x4', '4x4 弯曲', '6x6', '6x6 弯曲', '10x10', '10x10 弯曲', '15x15', '15x15 弯曲', '每日谜题', '每日谜题 弯曲', '每周谜题', '每周谜题 弯曲', '每月谜题', '每月谜题 弯曲'] },
     { id: 'slant',        name: '划斜线',   icon: '╱',  href: 'puzzle.html?g=slant',     levels: ['5x5 简单', '5x5 普通', '7x7 简单', '7x7 普通', '10x10 简单', '10x10 普通', '15x15 简单', '15x15 普通', '20x20 简单', '20x20 普通', '每日谜题', '每周谜题', '每月谜题'] },
     { id: 'lightup',      name: '点灯',     icon: '💡', href: 'puzzle.html?g=lightup',   levels: ['7x7 简单', '7x7 普通', '7x7 困难', '10x10 简单', '10x10 普通', '10x10 困难', '14x14 简单', '14x14 普通', '14x14 困难', '25x25 简单', '25x25 普通', '25x25 困难', '每日谜题', '每周谜题', '每月谜题'] },
     { id: 'slitherlink',  name: '数回',     icon: '⟲',  href: 'puzzle.html?g=slitherlink', levels: ['5x5 普通', '5x5 困难', '7x7 普通', '7x7 困难', '10x10 普通', '10x10 困难', '15x15 普通', '15x15 困难', '20x20 普通', '20x20 困难', '25x30 普通', '25x30 困难', '每日谜题', '每周谜题', '每月谜题'] },

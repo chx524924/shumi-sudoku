@@ -31,7 +31,8 @@
   }
   function fileKey(level) {
     var m = modeOf(level);
-    if (m) return m;                       // 每日/每周/每月 → daily/weekly/monthly
+    // 每日/每周/每月 → daily/weekly/monthly；带「弯曲」的是另一套题库 → daily-bent / weekly-bent / monthly-bent
+    if (m) return level.indexOf('弯曲') >= 0 ? m + '-bent' : m;
     if (level === '简单') return 'easy';
     if (level === '中等') return 'medium';
     if (level === '困难') return 'hard';
@@ -116,8 +117,8 @@
   }
 
   // 按确切日期键直接取题（重玩列表用，避免日期字符串重新解析的时区/补零歧义）
-  function getByKey(game, mode, key) {
-    var data = cache[ckey(game, mode)];
+  function getByKey(game, level, key) {
+    var data = cache[ckey(game, level)];
     if (data && typeof data === 'object' && data[key]) return data[key];
     return null;
   }
@@ -171,6 +172,7 @@
     pick: pick,
     pickSync: pickSync,
     getByKey: getByKey,
+    cacheKey: ckey,
     listPast: listPast,
     preload: preload,
     size: function (game, level) {
