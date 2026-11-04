@@ -664,21 +664,19 @@
 .th-cell{box-sizing:border-box;cursor:pointer;background:#ffffff;position:relative;z-index:1;display:flex;align-items:center;justify-content:center;}
 .th-cell.hl{background:#fff3f3;}
 .th-svg{position:absolute;inset:0;z-index:2;pointer-events:none;}
-/* 管身描边（深）与内芯（浅灰玻璃管）；圆头尾端 */
-.th-tube-out{fill:none;stroke:#1f2937;stroke-linecap:round;stroke-linejoin:round;}
-.th-tube-glass{fill:none;stroke:#fff;stroke-linecap:round;stroke-linejoin:round;}
-.th-tube-in{fill:none;stroke:#c9d0d6;stroke-linecap:round;stroke-linejoin:round;}
-/* 玻璃高光：管内左侧一条白色细线 */
-.th-tube-hl{fill:none;stroke:#ffffff;opacity:.5;stroke-linecap:round;stroke-linejoin:round;}
-/* 格界刻度线（居中短线） */
-.th-tick{stroke:#6b7280;stroke-width:1.2;stroke-linecap:round;opacity:.85;}
-.th-bulb{fill:#fff;stroke:#1f2937;}
-.th-bulb-core{fill:#c9d0d6;stroke:none;}
-/* 圆泡高光 */
-.th-bulb-hl{fill:#ffffff;opacity:.45;stroke:none;}
-/* 水银：红色，填满内芯（圆头尾端） */
-.th-merc{fill:none;stroke:#e03131;stroke-linecap:round;stroke-linejoin:round;}
-.th-merc-bulb{fill:#e03131;stroke:none;}
+/* 管身描边（黑）与内芯（白玻璃壁 / 浅灰液柱） */
+.th-tube-out{fill:none;stroke:#111111;stroke-linecap:round;stroke-linejoin:round;}
+.th-tube-glass{fill:none;stroke:#ffffff;stroke-linecap:round;stroke-linejoin:round;}
+.th-tube-in{fill:none;stroke:#cfcfcf;stroke-linecap:round;stroke-linejoin:round;}
+/* 格界刻度线（居中短线）：未填充段深灰，填充段白 */
+.th-tick{stroke:#333333;stroke-width:1.2;stroke-linecap:round;opacity:.95;}
+.th-tick-on{stroke:#ffffff;stroke-width:1.4;opacity:.95;}
+/* 圆泡：黑色外轮廓块，球腔由 th-bulb-core 覆盖出来 → 与管腔连成「灯泡」 */
+.th-bulb{fill:#111111;stroke:none;}
+.th-bulb-core{fill:#cfcfcf;stroke:none;}
+/* 水银：暗红，填满内芯（圆头尾端） */
+.th-merc{fill:none;stroke:#a30000;stroke-linecap:round;stroke-linejoin:round;}
+.th-merc-bulb{fill:#a30000;stroke:none;}
 .th-x{stroke:#e03131;stroke-width:2.2;stroke-linecap:round;fill:none;opacity:.8;}
 .th-cell.done{box-shadow:inset 0 0 0 2px #2f9e44;}
 `;
@@ -749,12 +747,13 @@
     const W = C * PITCH + 1, H = R * PITCH + 1;
 
     // 折线端点延展：首端向后延伸 backExt、尾端向前延伸 fwdExt（沿两端线段方向）
-    // 管身几何（参考站截图比例）：黑描边 → 白玻璃壁 → 浅灰内芯 三层
-    const TUBE_OUT = cell * 0.42;        // 管外宽（含黑边）
-    const TUBE_EDGE = cell * 0.06;       // 黑描边厚度
+    // 管身几何（照参考站截图比例）：黑描边 → 白玻璃壁 → 浅灰液柱 三层，
+    // 球泡比管身明显粗（直径约 1.7 倍管宽），与管腔连成一个「灯泡」形。
+    const TUBE_OUT = cell * 0.38;        // 管外宽（含黑边）
+    const TUBE_EDGE = cell * 0.05;       // 黑描边厚度
     const TUBE_GLASS = TUBE_OUT - TUBE_EDGE * 2;  // 白玻璃层宽度
-    const TUBE_W = cell * 0.23;          // 浅灰内芯宽度（水银注这里）
-    const RB = cell * 0.27;              // 圆泡半径（直径 0.54 格）
+    const TUBE_W = cell * 0.20;          // 浅灰内芯宽度（水银注这里）
+    const RB = cell * 0.35;              // 圆泡外半径（球径 = 1.84 倍管宽）
     // 尾端圆头：管身画到「末格中心」为止，round 线帽的圆弧正好落在格子中间起笔
     const TAIL_EXT = 0;
     // 水银注到「末格中心」为止；未注满时注到格边再收圆头（圆头切于格边，不出格）
@@ -883,13 +882,18 @@
         const l = Math.hypot(dx, dy) || 1;
         // 垂直方向
         const px = -dy / l, py = dx / l;
-        const half = TUBE_W * 0.32;   // 一小段刻度（不横贯管身）
-        ticks.push([mx - px * half, my - py * half, mx + px * half, my + py * half]);
+        const half = TUBE_W * 0.34;   // 一小段刻度（不横贯管身）
+        // i = 该刻度所在的格界序号；i <= 已填充格数 → 刻度落在水银上 → 画成白色
+        ticks.push({ i, x1: mx - px * half, y1: my - py * half, x2: mx + px * half, y2: my + py * half });
       }
       return ticks;
     }
     for (const t of thermos) {
-      // ① 先画管身（黑边 / 白玻璃 / 灰内芯 三层），尾端圆头停在末格边缘
+      const [br, bc] = t[0];
+      const BX = cx(bc), BY = cy(br);
+      // ① 圆泡先铺一整块黑（外轮廓）
+      tubeSvg.appendChild(svgEl('circle', { cx: BX.toFixed(2), cy: BY.toFixed(2), r: RB.toFixed(2), class: 'th-bulb' }));
+      // ② 管身：黑边 / 白玻璃壁（尾端圆头停在末格中心）
       if (t.length >= 2) {
         const ext = t.map(([r, c]) => [cx(c), cy(r)]);
         const n = ext.length - 1;
@@ -901,29 +905,24 @@
         const pts = ext.map(q => q[0].toFixed(2) + ',' + q[1].toFixed(2)).join(' ');
         tubeSvg.appendChild(svgEl('polyline', { points: pts, class: 'th-tube-out', 'stroke-width': TUBE_OUT.toFixed(2) }));
         tubeSvg.appendChild(svgEl('polyline', { points: pts, class: 'th-tube-glass', 'stroke-width': TUBE_GLASS.toFixed(2) }));
-        tubeSvg.appendChild(svgEl('polyline', { points: pts, class: 'th-tube-in', 'stroke-width': TUBE_W.toFixed(2) }));
-        // 玻璃高光：沿管身一侧偏移的白色细线
-        const hl = offsetPoly(ext, -TUBE_W * 0.22)
-          .map(q => q[0].toFixed(2) + ',' + q[1].toFixed(2)).join(' ');
-        tubeSvg.appendChild(svgEl('polyline', { points: hl, class: 'th-tube-hl', 'stroke-width': (TUBE_W * 0.22).toFixed(2) }));
       }
-      // ② 圆泡盖在管端之上：完整圆球（黑边 + 白玻璃 + 灰芯），管从球边伸出，视觉一笔画
-      const [br, bc] = t[0];
+      // ③ 内腔覆盖：球腔（灰圆）盖住球内黑块，再叠管腔（灰线）→ 球腔与管腔连通，
+      //    肩部剩下的黑色自然成为「灯泡颈部」一圈黑边
       tubeSvg.appendChild(svgEl('circle', {
-        cx: cx(bc).toFixed(2), cy: cy(br).toFixed(2), r: RB.toFixed(2),
-        class: 'th-bulb', 'stroke-width': TUBE_EDGE.toFixed(2),
+        cx: BX.toFixed(2), cy: BY.toFixed(2),
+        r: (RB - TUBE_EDGE).toFixed(2), class: 'th-bulb-core',
       }));
-      tubeSvg.appendChild(svgEl('circle', {
-        cx: cx(bc).toFixed(2), cy: cy(br).toFixed(2),
-        r: (RB - TUBE_EDGE - cell * 0.012).toFixed(2), class: 'th-bulb-core',
-      }));
-      // 圆泡高光：偏左上小椭圆
-      const hl2 = svgEl('ellipse', {
-        cx: (cx(bc) - RB * 0.34).toFixed(2), cy: (cy(br) - RB * 0.34).toFixed(2),
-        rx: (RB * 0.24).toFixed(2), ry: (RB * 0.16).toFixed(2), class: 'th-bulb-hl',
-      });
-      hl2.setAttribute('transform', `rotate(-35 ${cx(bc).toFixed(2)} ${cy(br).toFixed(2)})`);
-      tubeSvg.appendChild(hl2);
+      if (t.length >= 2) {
+        const ext2 = t.map(([r, c]) => [cx(c), cy(r)]);
+        const n2 = ext2.length - 1;
+        {
+          const dx = ext2[n2][0] - ext2[n2 - 1][0], dy = ext2[n2][1] - ext2[n2 - 1][1];
+          const l = Math.hypot(dx, dy) || 1;
+          ext2[n2] = [ext2[n2][0] + dx / l * TAIL_EXT, ext2[n2][1] + dy / l * TAIL_EXT];
+        }
+        const pts2 = ext2.map(q => q[0].toFixed(2) + ',' + q[1].toFixed(2)).join(' ');
+        tubeSvg.appendChild(svgEl('polyline', { points: pts2, class: 'th-tube-in', 'stroke-width': TUBE_W.toFixed(2) }));
+      }
     }
     // 动态层：水银 + 打叉（每次重绘整个动态层，最简且不会错位）
     const dynSvg = svgEl('svg', { class: 'th-svg', viewBox: `0 0 ${W} ${H}`, width: W, height: H });
@@ -986,10 +985,10 @@
       for (let t = 0; t < Tn; t++) {
         const th = thermos[t], k = fill[t];
         if (k > 0) {
-          // 圆泡整颗涂红（比描边圆泡略小，保留深色轮廓）
+          // 圆泡整颗涂红（半径 = 球腔，保留外侧黑边）
           const [br, bc] = th[0];
           dynSvg.appendChild(svgEl('circle', {
-            cx: cx(bc), cy: cy(br), r: (RB - TUBE_EDGE - cell * 0.012).toFixed(2), class: 'th-merc-bulb',
+            cx: cx(bc), cy: cy(br), r: (RB - TUBE_EDGE).toFixed(2), class: 'th-merc-bulb',
           }));
         }
         if (k >= 2) {
@@ -1018,10 +1017,13 @@
             class: 'th-merc', 'stroke-width': (TUBE_W + 0.4).toFixed(2),
           }));
         }
-        // 格界刻度线画在水银之上（参考站刻度始终可见）
+        // 格界刻度线画在水银之上（参考站刻度始终可见）：落在水银上画白、空气段画深灰
         if (th.length >= 2) {
-          for (const [x1, y1, x2, y2] of tickGeom(th)) {
-            dynSvg.appendChild(svgEl('line', { x1, y1, x2, y2, class: 'th-tick' }));
+          for (const tk of tickGeom(th)) {
+            dynSvg.appendChild(svgEl('line', {
+              x1: tk.x1, y1: tk.y1, x2: tk.x2, y2: tk.y2,
+              class: tk.i <= k ? 'th-tick th-tick-on' : 'th-tick',
+            }));
           }
         }
         // 打叉：位置 ≥ cap[t] 的格子全是空气

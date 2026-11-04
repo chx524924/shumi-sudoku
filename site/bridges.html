@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>搭桥 Bridges 在线玩 — 数谜 ShuMi</title>
+<meta name="description" content="在数字岛之间搭 1 座或 2 座桥，桥只能横竖走、不能交叉，最后所有岛连成一片。7×7 到 25×25、四档难度、每日/每周/每月谜题免费在线玩。">
+<meta name="keywords" content="搭桥,Bridges,Hashiwokakero,连岛谜题,逻辑游戏,在线解谜">
+<link rel="canonical" href="https://51congming.com/bridges.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="搭桥 Bridges — 数谜 ShuMi">
+<meta property="og:description" content="在数字岛之间搭 1 座或 2 座桥，桥只能横竖走、不能交叉，最后所有岛连成一片。7×7 到 25×25、四档难度、每日/每周/每月谜题免费在线玩。">
+<meta property="og:url" content="https://51congming.com/bridges.html">
+<meta property="og:site_name" content="数谜 ShuMi">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Sans+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/puzzle.css">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0e1116">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="icon.svg">
+</head>
+<body>
+
+<nav class="nav">
+  <a class="logo" href="index.html">
+    <span class="logo-mark">数</span>
+    <span class="logo-text">数谜</span>
+  </a>
+  <div class="nav-links">
+    <a href="index.html#games">游戏库</a>
+    <a href="index.html#games">数谜大集合</a>
+  </div>
+  <button class="btn btn-ghost" id="back-btn">返回游戏库</button>
+</nav>
+
+<main class="play">
+  <section id="lobby" class="lobby">
+    <h1 id="game-title" class="ptitle">搭桥 Bridges</h1>
+    <p id="game-desc" class="pdesc">在数字岛之间搭 1 座或 2 座桥，桥只能横竖走、不能交叉，最后所有岛连成一片。7×7 到 25×25、四档难度、每日/每周/每月谜题免费在线玩。</p>
+    <div id="lobby-pills" class="pills"></div>
+    <button id="start-btn" class="btn btn-primary big">开始挑战</button>
+    <div class="account-line">
+      <span id="player-tag"></span>
+      <button id="switch-acc" class="link-btn">切换账号</button>
+    </div>
+    <div class="playlog" id="playlog-mount"></div>
+  </section>
+
+  <section id="board-wrap" class="board-wrap">
+    <div class="gamebar">
+      <span class="g-time">⏱ <b id="timer">00:00</b></span>
+      <button id="quit-btn" class="link-btn">退出本局</button>
+    </div>
+    <div id="board" class="board-mount"></div>
+  </section>
+
+  <aside class="rank-panel">
+    <div class="sp-header"><span class="sp-title"><span class="sp-icon">🏆</span> 今日榜单</span></div>
+    <div class="rank-tabs" id="rank-tabs">
+      <button class="rank-tab active" type="button" data-tab="day">日榜</button>
+      <button class="rank-tab" type="button" data-tab="week">周榜</button>
+      <button class="rank-tab" type="button" data-tab="month">月榜</button>
+    </div>
+    <div id="rank-list" class="rank-list"></div>
+    <p class="rank-hint">成绩按难度与用时实时排名，越快越靠前</p>
+  </aside>
+</main>
+
+<div id="overlay" class="overlay"></div>
+
+<script src="js/auth.js"></script>
+<script src="js/checklimit.js"></script>
+<script src="js/playlog.js"></script>
+  <script src="js/level.js"></script>
+<script src="js/puzzle-bank.js"></script>
+  <script src="js/bank.js"></script>
+<script src="js/puzzle-core.js"></script>
+  <script src="js/bridges.js"></script>
+<script>window.__PUZZLE_G__ = 'bridges';</script>
+<script src="js/games.js"></script>
+
+<script src="js/game-grid.js"></script>
+<script src="js/winbar.js"></script>
+<script src="js/period.js"></script>
+<script src="js/seed.js"></script>
+<script src="js/game-shell.js"></script>
+  <script>
+  if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){});});}
+  </script>
+
+<!-- 备案号（底部展示） -->
+<div class="site-beian"><a class="beian" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">沪ICP备2026058405号</a></div>
+
+<script>
+var _hmt = _hmt || [];
+(function() {
+  var hm = document.createElement("script");
+  hm.src = "https://hm.baidu.com/hm.js?ceb12cb996d08f4579398e67719d16f7";
+  var s = document.getElementsByTagName("script")[0];
+  s.parentNode.insertBefore(hm, s);
+})();
+</script>
+</body>
+</html>
