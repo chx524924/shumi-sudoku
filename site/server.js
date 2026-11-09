@@ -899,6 +899,26 @@ async function handleApi(req, res, url) {
     return sendJSON(res, 200, result);
   }
 
+  // 退出登录：解绑「当前设备号 ↔ 账号」。
+  // 只清 localStorage 是不够的 —— /api/me、/api/profile 都靠 uidOfClient(clientId) 判定身份，
+  // 服务端仍记着绑定关系时，刷新后依旧显示已登录。成绩按 uid 归档，解绑不会丢；其他设备不受影响。
+  if (route === '/api/logout' && req.method === 'POST') {
+    const b = await readBody(req);
+    const cid = String(b.clientId || '').slice(0, 64);
+    if (cid) {
+      let changed = false;
+      for (const k of Object.keys(users.byUid)) {
+        const u = users.byUid[k];
+        if (!u.linkedClients) continue;
+        const i = u.linkedClients.indexOf(cid);
+        if (i >= 0) { u.linkedClients.splice(i, 1); changed = true; }
+      }
+      if (changed) { rebuildClientIndex(); saveUsers(); }
+      else delete users.byClient[cid];
+    }
+    return sendJSON(res, 200, { ok: true });
+  }
+
   // 开始一局：写入游玩日志（开始时间、难度），通关前 completed=false
   if (route === '/api/playlog/start' && req.method === 'POST') {
     const b = await readBody(req);

@@ -56,6 +56,13 @@
 .pf-input:focus{outline:none;border-color:var(--accent,#3E8BFF)}
 .pf-btn{flex:0 0 auto;padding:9px 18px;border-radius:10px;border:1px solid var(--accent,#3E8BFF);background:var(--accent,#3E8BFF);color:#fff;font-size:13px;font-weight:600;cursor:pointer}
 .pf-btn:hover{filter:brightness(1.08)}
+.pf-btn:disabled{opacity:.55;cursor:default}
+/* 退出登录：描边危险按钮 + 说明小字 */
+.pf-btn-danger{background:transparent;border-color:#FF6B6B;color:#FF6B6B}
+.pf-btn-danger:hover{background:rgba(255,107,107,.10);filter:none}
+.pf-logout-row{margin-top:14px;padding-top:12px;border-top:1px solid var(--line,#222a36)}
+.pf-logout-row[hidden]{display:none}
+.pf-logout-note{font-size:12px;color:var(--text-3,#5b6675);align-self:center;line-height:1.5}
 .pf-redeem-msg{font-size:12px;margin-top:8px;min-height:16px;color:var(--text-3,#5b6675)}
 .pf-redeem-msg.ok{color:#3DDC97}
 .pf-redeem-msg.err{color:#FF6B6B}

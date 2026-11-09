@@ -155,6 +155,25 @@
     var u = (state.data && state.data.user) || {};
     box.hidden = isGuest();          // 游客不显示（没有账号可绑）
     if (now) now.textContent = u.email ? u.email : '未绑定';
+    // 退出登录只在「看自己的档案 + 本机确实登录」时出现；查看他人主页不能出现
+    var row = document.getElementById('pf-logout-row');
+    if (row) row.hidden = !(!wantU && window.Auth && Auth.isLoggedIn());
+  }
+
+  /* ---------- 退出登录 ---------- */
+  function bindLogout() {
+    var btn = document.getElementById('pf-logout-btn');
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      btn.disabled = true;
+      btn.textContent = '正在退出…';
+      var done = function () { location.replace('index.html'); };
+      // 等服务端解绑完成再跳，避免首页 /api/me 又把这台设备认成已登录
+      var p = (window.Auth && Auth.logout) ? Auth.logout() : Promise.resolve();
+      var guard = setTimeout(done, 1500);   // 网络异常也不卡在档案页
+      Promise.resolve(p).then(function () { clearTimeout(guard); done(); },
+        function () { clearTimeout(guard); done(); });
+    });
   }
 
   function bindEmail() {
@@ -263,6 +282,7 @@
     renderTable();
     renderTotals();
     renderAccount();
+    bindLogout();
     bindEmail();
     renderTiers();     // 会员权益面板暂时隐藏（#pf-member hidden），逻辑保留，去掉 hidden 即恢复
     bindRedeem();

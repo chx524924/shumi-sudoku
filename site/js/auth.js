@@ -39,10 +39,23 @@
     notifyAuthChange();
   }
   function logout() {
+    const cid = clientId();          // 设备号保留，只解绑账号
+    // 本地状态先同步清掉并广播，UI 立即变成「游客」；服务端解绑异步进行。
     localStorage.removeItem(LS_NAME);
     localStorage.removeItem(LS_LOGIN);
     localStorage.removeItem(LS_UID);
     notifyAuthChange();
+    // 不通知服务端的话，/api/me 仍会把该设备认成已登录（uidOfClient 走内存索引）。
+    // 返回 Promise，档案页可 await 后再跳转；首页徽标不 await 也能即时刷新。
+    try {
+      return fetch('/api/logout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clientId: cid }),
+        keepalive: true,
+      }).then(function (r) { return r.ok ? r.json() : { ok: false }; })
+        .catch(function () { return { ok: false }; });
+    } catch (e) { return Promise.resolve({ ok: false }); }
   }
   // 登录/退出后广播，页面各处（左上角玩家卡、身份标签等）即时刷新
   function notifyAuthChange() {

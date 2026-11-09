@@ -79,6 +79,15 @@
         </div>
       </div>
       <div class="pf-redeem-msg" id="pf-email-msg"></div>
+
+      <!-- 退出登录：仅「自己的档案 + 已登录」时显示（查看他人主页时不显示） -->
+      <div class="pf-field pf-logout-row" id="pf-logout-row" hidden>
+        <span class="pf-label">退出登录</span>
+        <div class="pf-field-main">
+          <button id="pf-logout-btn" class="pf-btn pf-btn-danger" type="button">退出登录</button>
+          <span class="pf-logout-note">退出后仍可以游客身份游玩，成绩保留在账号里</span>
+        </div>
+      </div>
     </div>
 
     <!-- 会员权益：暂时隐藏（等爱发电主页与档位最终确认后再打开，去掉 hidden 即可） -->

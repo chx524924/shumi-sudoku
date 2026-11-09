@@ -100,7 +100,9 @@ const CONFIGS = {
     },
     practiceN: DRY ? 2 : 40,
     // 只收「纯逻辑可推完整盘」的题（deduce 与原解一致 ⇒ 天然唯一）。签名 (clues, thermos, R, C)
+    // 另加硬闸门：行/列提示数不得为 0 或满（开局一眼看穿的送分行列一律不收）
     verify: (p) => {
+      if (ENG.hasExtremeClues(p.rowCounts, p.colCounts, p.R, p.C)) return false;
       const d = ENG.solve(p.clues, p.thermos, p.R, p.C);
       if (!d) return false;
       for (let r = 0; r < p.R; r++) for (let c = 0; c < p.C; c++) {

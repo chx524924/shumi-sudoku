@@ -118,22 +118,8 @@
     return thermos;
   }
 
-  // 随机填充长度 → 完整解
-  // extremeFill：以该概率把整支温度计填满或清空（产生 0/满 行列线索，约束更强，
-  // 大棋盘直管档唯一解命中率显著提高）
-  function buildSolution(thermos, R, C, extremeFill) {
-    const sol = Array.from({ length: R }, () => new Array(C).fill(0));
-    for (const t of thermos) {
-      let k;
-      if (extremeFill && Math.random() < extremeFill) {
-        k = Math.random() < 0.5 ? 0 : t.length;
-      } else {
-        k = Math.floor(Math.random() * (t.length + 1));
-      }
-      for (let i = 0; i < k; i++) sol[t[i][0]][t[i][1]] = 1;
-    }
-    return sol;
-  }
+  // 注水方案统一由 buildSolutionClamped 生成：保留整支空/满的强约束，
+  // 但通过局部调整 k 保证所有行列线索都不是 0 / 满。
 
   function computeClues(sol, R, C) {
     const rowCounts = new Array(R).fill(0);
@@ -142,6 +128,51 @@
       if (sol[r][c]) { rowCounts[r]++; colCounts[c]++; }
     }
     return { rowCounts, colCounts };
+  }
+
+  /* 提示数合法性：行线索 ∈ [1, C-1]、列线索 ∈ [1, R-1]。
+   * 0 = 整行/整列全空、N = 整行/整列全满，开局一眼看穿，等于白送一行/一列。
+   * 出题器、题库构建、取题三层都用它把关，杜绝「开局就有 0 或满」。 */
+  function hasExtremeClues(rowCounts, colCounts, R, C) {
+    if (!rowCounts || !colCounts) return true;
+    for (let r = 0; r < R; r++) if (rowCounts[r] <= 0 || rowCounts[r] >= C) return true;
+    for (let c = 0; c < C; c++) if (colCounts[c] <= 0 || colCounts[c] >= R) return true;
+    return false;
+  }
+
+  /* 单支若独占某整行（该行 C 个格子全在本支内、且在管内连续），
+   * k 必须落进 (a, b) 才能让这一行既不全空也不全满；其余支不受限制。
+   * 返回限幅后的 k；-1 表示该支无论如何都会造出 0/满 行（本次布局作废）。 */
+  function clampFullRowK(t, k, C) {
+    const rows = new Map();
+    for (let i = 0; i < t.length; i++) {
+      const r = t[i][0];
+      if (!rows.has(r)) rows.set(r, []);
+      rows.get(r).push(i);
+    }
+    let lo = 0, hi = t.length;
+    for (const idx of rows.values()) {
+      if (idx.length !== C) continue;
+      const a = idx[0], b = idx[idx.length - 1];
+      if (b - a + 1 === C) { lo = Math.max(lo, a + 1); hi = Math.min(hi, b); }
+    }
+    if (lo > hi) return -1;
+    return Math.max(lo, Math.min(hi, k));
+  }
+
+  /* 生成注水方案：每支取前 k 格（kPicker 决定，允许整支空/满以保留强约束），
+   * 并对「独占整行」的支限幅；最后统一校验行列线索，不合规返回 null 换一次随机。
+   * 不做「局部修解」——实测修解会破坏唯一解与纯逻辑可解性。 */
+  function buildSolutionClamped(thermos, R, C, kPicker) {
+    const sol = Array.from({ length: R }, () => new Array(C).fill(0));
+    for (const t of thermos) {
+      const k = clampFullRowK(t, kPicker(t), C);
+      if (k < 0) return null;
+      for (let i = 0; i < k; i++) sol[t[i][0]][t[i][1]] = 1;
+    }
+    const { rowCounts, colCounts } = computeClues(sol, R, C);
+    if (hasExtremeClues(rowCounts, colCounts, R, C)) return null;
+    return { sol, rowCounts, colCounts };
   }
 
   /* ===== 线（行/列）计数推理 =====
@@ -477,7 +508,8 @@
   function generateLinePuzzle(R, C, opt) {
     opt = opt || {};
     const splitProb = typeof opt.splitProb === 'number' ? opt.splitProb : 0.55;
-    const maxTry = opt.maxTry || 80;
+    const maxTry = opt.maxTry || 200;
+    const solTry = opt.solTry || 16;   // 同一布局内换注水方案（比重建布局便宜得多）
     for (let attempt = 0; attempt < maxTry; attempt++) {
       const thermos = [];
       for (let r = 0; r < R; r++) {
@@ -495,23 +527,25 @@
           thermos.push(a, b);
         }
       }
-      const sol = Array.from({ length: R }, () => new Array(C).fill(0));
-      for (const t of thermos) {
-        const rnd = Math.random();
-        const k = rnd < 0.25 ? 0 : rnd < 0.5 ? t.length : Math.round(Math.random() * t.length);
-        for (let i = 0; i < k; i++) sol[t[i][0]][t[i][1]] = 1;
+      for (let s = 0; s < solTry; s++) {
+        const built = buildSolutionClamped(thermos, R, C, t => {
+          const rnd = Math.random();
+          return rnd < 0.25 ? 0 : rnd < 0.5 ? t.length : Math.round(Math.random() * t.length);
+        });
+        if (!built) { if (opt.stats) opt.stats.extreme++; continue; }
+        const sol = built.sol;
+        const { rowCounts, colCounts } = computeClues(sol, R, C);
+        const clues = { rowCounts, colCounts };
+        if (countSolutions(clues, thermos, R, C) !== 1) continue;
+        const d = deduce(clues, thermos, R, C);
+        if (!d) continue;
+        let match = true;
+        for (let r = 0; r < R && match; r++) for (let c = 0; c < C; c++) {
+          if (!!d[r][c] !== !!sol[r][c]) { match = false; break; }
+        }
+        if (!match) continue;
+        return { R, C, thermos, rowCounts, colCounts, clues, solution: sol };
       }
-      const { rowCounts, colCounts } = computeClues(sol, R, C);
-      const clues = { rowCounts, colCounts };
-      if (countSolutions(clues, thermos, R, C) !== 1) continue;
-      const d = deduce(clues, thermos, R, C);
-      if (!d) continue;
-      let match = true;
-      for (let r = 0; r < R && match; r++) for (let c = 0; c < C; c++) {
-        if (!!d[r][c] !== !!sol[r][c]) { match = false; break; }
-      }
-      if (!match) continue;
-      return { R, C, thermos, rowCounts, colCounts, clues, solution: sol };
     }
     return null;
   }
@@ -523,7 +557,8 @@
   // 短 U 形/钩形会瞬间膨胀到 40~60 支，怎么调参都是多解。
   function generateBentPuzzle(R, C, opt) {
     opt = opt || {};
-    const maxTry = opt.maxTry || 60;
+    const maxTry = opt.maxTry || 200;
+    const solTry = opt.solTry || 16;
     const extreme = typeof opt.extreme === 'number' ? opt.extreme : 0.5;
     const maxParts = opt.maxParts || 3;
     for (let attempt = 0; attempt < maxTry; attempt++) {
@@ -560,23 +595,25 @@
         if (path.length - at >= 1) thermos.push(path.slice(at));
         r += h;
       }
-      const sol = Array.from({ length: R }, () => new Array(C).fill(0));
-      for (const t of thermos) {
-        const rnd = Math.random();
-        const k = rnd < extreme / 2 ? 0 : rnd < extreme ? t.length : Math.round(Math.random() * t.length);
-        for (let i = 0; i < k; i++) sol[t[i][0]][t[i][1]] = 1;
+      for (let s = 0; s < solTry; s++) {
+        const built = buildSolutionClamped(thermos, R, C, t => {
+          const rnd = Math.random();
+          return rnd < extreme / 2 ? 0 : rnd < extreme ? t.length : Math.round(Math.random() * t.length);
+        });
+        if (!built) { if (opt.stats) opt.stats.extreme++; continue; }
+        const sol = built.sol;
+        const { rowCounts, colCounts } = computeClues(sol, R, C);
+        const clues = { rowCounts, colCounts };
+        if (countSolutions(clues, thermos, R, C, opt.nodeLimit || 60000) !== 1) { if (opt.stats) opt.stats.multi++; continue; }
+        const d = deduce(clues, thermos, R, C);
+        if (!d) { if (opt.stats) opt.stats.noLogic++; continue; }
+        let match = true;
+        for (let rr = 0; rr < R && match; rr++) for (let cc = 0; cc < C; cc++) {
+          if (!!d[rr][cc] !== !!sol[rr][cc]) { match = false; break; }
+        }
+        if (!match) { if (opt.stats) opt.stats.mismatch++; continue; }
+        return { R, C, thermos, rowCounts, colCounts, clues, solution: sol };
       }
-      const { rowCounts, colCounts } = computeClues(sol, R, C);
-      const clues = { rowCounts, colCounts };
-      if (countSolutions(clues, thermos, R, C, opt.nodeLimit || 60000) !== 1) { if (opt.stats) opt.stats.multi++; continue; }
-      const d = deduce(clues, thermos, R, C);
-      if (!d) { if (opt.stats) opt.stats.noLogic++; continue; }
-      let match = true;
-      for (let rr = 0; rr < R && match; rr++) for (let cc = 0; cc < C; cc++) {
-        if (!!d[rr][cc] !== !!sol[rr][cc]) { match = false; break; }
-      }
-      if (!match) { if (opt.stats) opt.stats.mismatch++; continue; }
-      return { R, C, thermos, rowCounts, colCounts, clues, solution: sol };
     }
     return null;
   }
@@ -590,6 +627,10 @@
     // 难度递进：温度计更长、更易拐弯 → 跨越多行多列 → 交叉约束更强 → 更难
     const maxLen = opt.maxLen || (size <= 6 ? 3 : size <= 8 ? 4 : 5);
     const turnProb = typeof opt.turnProb === 'number' ? opt.turnProb : (size <= 6 ? 0.15 : size <= 8 ? 0.35 : 0.55);
+    // 15x15 及以上「直管档」：随机布局里每行常被一支整行独占，禁 0/满 后
+    // k 只能取 1..C-1 ⇒ 约束过弱，实测 60s 也拿不到纯逻辑可解题。
+    // 改用构造式整行布局（仍是全直管），稳定秒出且提示数全部合规。
+    if (size >= 15 && turnProb <= 0) return generateLinePuzzle(R, C, opt);
     // 极端填充概率（0/满 整支），大棋盘直管档提高唯一解与纯逻辑命中率
     const extremeFill = typeof opt.extremeFill === 'number' ? opt.extremeFill : (size >= 10 ? 0.45 : 0);
     const start = Date.now();
@@ -600,12 +641,20 @@
     let last = null;
 
     let uniqueFallback = null;   // 已验证「解唯一」但纯逻辑推不出来的兜底题
+    const st = opt.stats || null;
+    if (st) { st.attempts = 0; st.extreme = 0; st.multi = 0; st.noLogic = 0; st.mismatch = 0; }
 
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
       if (Date.now() - start > MAX_TIME) break;
+      if (st) st.attempts++;
       const thermos = makeThermometers(R, C, { maxLen, turnProb });
       if (!thermos) continue; // 布局作废（有落单格无法并入），换下一次
-      const sol = buildSolution(thermos, R, C, extremeFill);
+      const built = buildSolutionClamped(thermos, R, C, t => {
+        if (extremeFill && Math.random() < extremeFill) return Math.random() < 0.5 ? 0 : t.length;
+        return Math.floor(Math.random() * (t.length + 1));
+      });
+      if (!built) { if (st) st.extreme++; continue; }
+      const sol = built.sol;
       const { rowCounts, colCounts } = computeClues(sol, R, C);
       const clues = { rowCounts, colCounts };
       last = { R, C, thermos, rowCounts, colCounts, clues, solution: sol };
@@ -618,11 +667,12 @@
           if (!!deduced[r][c] !== !!sol[r][c]) { match = false; break; }
         }
         if (match) return last;
-      }
+        if (st) st.mismatch++;
+      } else if (st) st.noLogic++;
       // 唯一解兜底（已验证解唯一但需更深的推理）。题库构建传 requireLogic 时不收——题库只收纯逻辑题。
       if (!opt.requireLogic && !uniqueFallback && countSolutions(clues, thermos, R, C) === 1) {
         uniqueFallback = last;
-      }
+      } else if (st && !opt.requireLogic) st.multi++;
     }
     // 兜底：宁可不出题也不给多解题
     return uniqueFallback || null;
@@ -699,6 +749,17 @@
       try { puzzle = Bank.pickSync('thermometers', (diff && diff.name) || String(size)); } catch (e) {}
     }
     if (!puzzle) puzzle = generate(size, genOpt);
+    // 运行时闸门：旧 SW 缓存 / 历史题库可能还带着「0 或满」提示数，一律不许开局。
+    // 先多抽几次同档题库，仍不合规就现场生成（生成器内建同一约束）。
+    if (puzzle && puzzle.rowCounts && puzzle.colCounts &&
+        hasExtremeClues(puzzle.rowCounts, puzzle.colCounts, puzzle.R || size, puzzle.C || size)) {
+      let retry = null;
+      for (let i = 0; i < 6 && !retry; i++) {
+        try { retry = window.Bank ? Bank.pickSync('thermometers', (diff && diff.name) || String(size)) : null; } catch (e) { /* 忽略 */ }
+        if (retry && hasExtremeClues(retry.rowCounts, retry.colCounts, retry.R || size, retry.C || size)) retry = null;
+      }
+      puzzle = retry || generate(size, genOpt);
+    }
     if (window.PuzzleBank) PuzzleBank.register('thermometers', (diff && diff.name) || String(size), puzzle);
     if (!puzzle || !puzzle.solution) {
       boardEl.textContent = '生成失败，请重试';
@@ -1155,7 +1216,7 @@
     return { puzzle, destroy() { document.removeEventListener('mouseup', endDrag); boardEl.innerHTML = ''; } };
   }
 
-  global.Thermometers = { generate, solve: deduce, countSolutions, render };
+  global.Thermometers = { generate, solve: deduce, countSolutions, hasExtremeClues, render };
 
   global.PuzzleGames = global.PuzzleGames || {};
   global.PuzzleGames['thermometers'] = {
