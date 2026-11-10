@@ -1159,6 +1159,14 @@ async function handleApi(req, res, url) {
 function serveStatic(req, res, url) {
   const full = safePath(url.pathname);
   if (!full) { res.writeHead(403); return res.end('Forbidden'); }
+  // 私密数据目录：users.json 含邮箱/密码哈希/设备号，scores.json、puzzles.json 与 .bak 备份
+  // 也不该被公网直接下载。前端只需要下面两份清单，其余一律 403。
+  // 用 safePath 归一化后的真实路径判断，避免 %2f 之类的编码绕过。
+  const rel = full.slice(ROOT.length).replace(/\\/g, '/');
+  if (/^\/data\//i.test(rel) && !/^\/data\/(levels|sudoku-bank)\.json$/i.test(rel)) {
+    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+    return res.end('Forbidden');
+  }
   fs.stat(full, (err, st) => {
     if (err || !st.isFile()) {
       // SPA 兜底：找不到就回 index.html

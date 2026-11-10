@@ -807,7 +807,10 @@ body.game-page{background-image:linear-gradient(to right,transparent calc(100% -
 /* 游戏页响应式：窄屏竖向堆叠（同首页） */
 @media(max-width:1100px){
   .game-ab{flex-direction:column}
-  .game-ab .zone-a,.game-ab .zone-d{width:100%}
+  /* 竖向堆叠时 align-items:flex-start 会让中间列按内容收缩到 ~769px，
+     视口越宽右侧空白越大。显式给 100% 让棋盘区始终占满页宽。 */
+  .game-ab .zone-a,.game-ab .zone-c,.game-ab .zone-d{width:100%}
+  .game-ab .zone-c{max-width:100%}
   .game-ab .zone-d{position:static}
   .games-bottom{flex:0 0 100%}
   body.game-page{background-image:none}

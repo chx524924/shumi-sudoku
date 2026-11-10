@@ -2615,11 +2615,12 @@
 /* ① 同一笼内重复数字标红 */
 .kk-white.kk-dup{color:#DC2626;}
 .kk-white.done{background:#e8f7ee;color:#1a7f43;}
-/* 笔记模式开：把蓝色细环换成红色细虚线环（单层，不再叠加双框） */
-/* 笔记模式开：单层红色细虚线框（替换蓝色实心环），底色仍是黄色 */
+/* 笔记模式开：关掉蓝色实环，改用「覆盖格线本身」的红色细虚线框 */
 .kk-white.nm-on{outline:none;}
-/* 笔记模式：1px 细虚线，offset -1px → 只占格子最外 1px，候选数（inset:1px）完整不被压 */
-.kk-white.nm-on.selected{background:#FFE9A8;box-shadow:none;outline:1px dashed #EF4444;outline-offset:-1px;}
+/* 虚线用绝对定位伪元素贴在格子最外沿（与格线重合），完全不占格子内部空间；
+   z-index 保证虚线压在候选数之上，但只在最外 1px，不遮数字 */
+.kk-white.nm-on.selected{background:#FFE9A8;box-shadow:none;outline:none;}
+.kk-white.nm-on.selected::after{content:'';position:absolute;inset:0;box-sizing:border-box;border:1px dashed #EF4444;pointer-events:none;z-index:2;}
 /* 提示格：黑底白字（对齐参考站） */
 .kk-black{background:#20293a;color:#eef3fa;}
 /* 无提示数的纯墙：更深，不画斜线 */
@@ -2632,9 +2633,10 @@
 .kk-right.kk-clue-hl,.kk-down.kk-clue-hl{color:#FBBF24;}
 .kk-right.kk-clue-done,.kk-down.kk-clue-done{color:#34D399;}
 .kk-right.kk-clue-bad,.kk-down.kk-clue-bad{color:#F87171;}
-/* 候选数 3×3：minmax(0,1fr) 关掉「行最小内容高度」，配合 line-height:1，
-   第三行不会把格子撑破跑到格外（旧写法 repeat(3,1fr) 在小格子上会溢出） */
-.kk-cand{position:absolute;inset:1px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));font-size:calc(var(--kk) * 0.2);font-weight:600;color:#5A6880;line-height:1;overflow:hidden;pointer-events:none;}
+/* 候选数 3×3：inset:0 占满整格（虚线框已改为覆盖格线，不再需要让位）。
+   字号 0.26 格 ≈ 比原来大 30%；3×3 单元宽 = 1/3 格，数字宽约 0.15 格、高约 0.19 格，
+   仍有余量，不会互相重叠或撑破格子。minmax(0,1fr) 关掉行最小内容高度。 */
+.kk-cand{position:absolute;inset:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));font-size:calc(var(--kk) * 0.26);font-weight:600;color:#5A6880;line-height:1;overflow:hidden;pointer-events:none;}
 .kk-cand span{display:flex;align-items:center;justify-content:center;line-height:1;min-width:0;min-height:0;}
 /* ① 候选数与同段里已确认的数字重复 → 该候选数标红 */
 .kk-cand span.kk-cand-bad{color:#DC2626;font-weight:800;}
