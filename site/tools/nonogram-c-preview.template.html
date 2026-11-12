@@ -53,7 +53,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--panel2);
 <body>
 <div class="wrap">
   <h1>数织 C 档难度验收 · 样题试玩</h1>
-  <p class="sub">每个难度 5 道 C 档样题 · 数据为本地生成，<b>未写入正式题库</b>，不影响线上玩家 · 生成时间见构建脚本</p>
+  <p class="sub">每个难度 5 道按指定首轮比例重做的样题 · <b>未写入正式题库</b>，不影响线上玩家 · 首轮确定格比例已按档位目标逐题校准</p>
 
   <div class="bar">
     <label>难度 <select id="tier"></select></label>
@@ -74,12 +74,13 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--panel2);
   <div class="tip">左键涂黑 / 再点取消 · 右键打叉 · 按住拖动可连续标记 · 每 5 格有加深分隔线 · 「检查答案」只比对黑格是否正确</div>
 
   <div class="note">
-    <b>C 档验收标准（精确可复算）</b><br>
+    <b>本轮验收标准（精确可复算，取代旧的一刀切「首轮 ≤ 40%」）</b><br>
     1. <code>白拿线 = 0</code>：没有任何一行/列看一眼提示就能整行填死（合法摆放数 = 1 的线为 0 条）。<br>
-    2. <code>首轮确定格 ≤ 40%</code>（5×5 放宽到 60%）：开局第一轮推理不能涂掉一大片。<br>
+    2. <code>首轮确定格</code>按你指定的档位目标逐题校准：5×5 <b>23-25%</b>、10×10 <b>20-25%</b>、15×15 <b>≈15%</b>、20×20 <b>8-9%</b>、25×25 <b>6-7%</b>、每日 <b>5%</b>、每周 <b>3-4%</b>、每月 <b>2%</b>。<br>
     3. <code>推理轮数 ≥ 4</code>（5×5 为 3）：必须多轮行列交替推敲才收敛。<br>
-    4. <code>纯逻辑可解 + 唯一解</code>：全程不需要猜，且答案唯一（已用求解器独立复核）。<br>
-    「每轮推进」是每一轮新确定的格子数序列 —— 数字越小、轮数越多，越需要一步步推。
+    4. <code>纯逻辑可解 + 唯一解</code>：全程不需要猜，答案唯一（已用求解器独立复核）。<br>
+    5. <code>10×10 线索中「1」占比 ≤ 45%</code>：本轮针对「提示数全是 1」加的约束，同时尽量压低其他档位的孤立单格。<br>
+    首轮确定格 = 逐轮交叉约束传播第一轮新确定的格数 ÷ 总格数；提示数是答案图案算出的连续块长度，不能像数独那样单独抠数字。
   </div>
 </div>
 
@@ -109,22 +110,27 @@ var SAMPLES = /*__SAMPLES__*/;
     idxSel.disabled=cur.base;
   }
   function renderMetrics(p){
-    var m=p.metrics||{},out=[];
+    var m=p.metrics||{},out=[],T=SAMPLES.tiers[cur.tier]||{},t=T.target||[0,0.4];
     function chip(label,val,cls){out.push('<span class="chip '+(cls||'')+'">'+label+'<b>'+val+'</b></span>')}
+    var first=m.firstPassPct==null?'—':(m.firstPassPct*100).toFixed(1)+'%';
     chip('尺寸',p.R+'×'+p.C);
     chip('白拿线',(m.freeLines==null?'—':m.freeLines+' / '+m.lines),m.freeLines===0?'good':'bad');
-    chip('首轮确定格',(m.firstPassPct==null?'—':Math.round(m.firstPassPct*100)+'%'),(m.firstPassPct<=0.4?'good':'bad'));
+    chip('首轮确定格',first,m.firstHit?'good':'bad');
+    chip('本档目标',(t[0]*100).toFixed(0)+'-'+(t[1]*100).toFixed(0)+'%');
+    chip('目标命中',cur.base?'对照题':(m.firstHit?'命中':'未命中'),cur.base?'':(m.firstHit?'good':'bad'));
     chip('推理轮数',m.rounds==null?'—':m.rounds,(m.rounds>=4?'good':'warn'));
+    chip('线索「1」占比',(m.onePct==null?'—':Math.round(m.onePct*100)+'%'),(m.onePct!=null&&m.onePct<=0.45?'good':'warn'));
+    chip('平均块长',m.avgRun==null?'—':m.avgRun.toFixed(2));
     chip('唯一解','已复核','good');
     chip('纯逻辑可解',m.converged?'是':'否',m.converged?'good':'bad');
-    chip('C 档',m.pass?'达标':(cur.base?'不适用':'未达标'),m.pass?'good':'warn');
     $('metrics').innerHTML=out.join('');
-    var b=SAMPLES.tiers[cur.tier].baselineMetrics;
+    var b=T.baselineMetrics;
+    var hitN=(T.list||[]).filter(function(x){return x.metrics&&x.metrics.firstHit}).length;
     $('cmp').innerHTML=cur.base
-      ? '当前是<b>现有正式题库</b>的第 1 题，用于和 C 档样题对比。'
-      : (b?'<b>同档现有题（对照）</b>：白拿线 '+b.freeLines+' / '+b.lines+
-          ' ｜ 首轮确定 '+Math.round(b.firstPassPct*100)+'% ｜ 推理轮数 '+b.rounds+
-          '　→　C 档样题把「开局白拿」压到 0、把首轮压到 10% 上下、轮数拉长。':'');
+      ? '当前是<b>现有正式题库</b>的第 1 题，用于和本轮样题对比；它不参与首轮比例目标。'
+      : '<b>本档命中 '+hitN+' / '+(T.list||[]).length+' 题</b>（首轮确定格落在 '+Math.round(t[0]*100)+'-'+Math.round(t[1]*100)+'% 内）'+
+        (b?'　｜　<b>现有正式题对照</b>：白拿线 '+b.freeLines+' / '+b.lines+
+          ' ｜ 首轮确定 '+(b.firstPassPct*100).toFixed(1)+'% ｜ 推理轮数 '+b.rounds+' ｜ 线索「1」占比 '+Math.round(b.onePct*100)+'%':'');
   }
   function render(){
     var p=current();

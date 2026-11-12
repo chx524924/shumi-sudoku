@@ -1,15 +1,22 @@
 #!/usr/bin/env node
 /*
- * gen-nonogram-c.cjs — 按「C 档难度」生成数织样题（只写 site/tmp/，绝不覆盖正式题库）
+ * gen-nonogram-c.cjs — 生成「按档位指定首轮确定格比例」的数织 C 档样题
  *
- * 为什么不用线上 Nonogram.generate()：它偏好长块、且小尺寸几乎只返回「单线一遍可解」的题，
- * 换 fill 参数也去不掉白拿线（实测 5x5 六次全有 4~7 条白拿线）。所以这里：
- *   1) 自造短块图案（密度 ~50%，打散长块）→ 行列提示天然多解摆放；
- *   2) 用线上 N.findSecond 做唯一解精炼（找第二解→翻转差异格，优先不引入白拿线的格子）；
- *   3) 用 nonogram-c-metrics 逐轮传播度量，按 C 档闸门验收。
- * 全程不修改 site/js/nonogram.js，也不写 site/bank/** 正式题库。
+ * 只写 site/tmp/，绝不覆盖正式题库；不改线上 js/nonogram.js。
  *
- * 用法：node site/tools/gen-nonogram-c.cjs [输出路径] [每档题数]
+ * 为什么不能用线上 N.generate() 直接出题（均为本机实测，非估算）：
+ *   5x5/10x10 首轮确定格 77~100% 且有 4~7 条白拿线；
+ *   15x15 以上即便把 fill 压到 0.22，首轮仍 10~27%（唯一解精炼会把图案拉回高密度），
+ *   都够不到用户指定的低区间。纯随机图案又几乎不「纯逻辑可解」（monthly 0/24 收敛）。
+ *
+ * 方案：先从「已可解且唯一」的图案出发，再局部翻转爬山精确调到目标比例。
+ *   1) 小棋盘：自造散点/成块图案，筛「天然纯逻辑收敛 + 零白拿线」的作种子；
+ *   2) 大棋盘：N.generate 产出的可解唯一题作种子（按 fill 取最接近目标的一档）；
+ *   3) 爬山保持 零白拿线 / 轮数下限 / 纯逻辑可解，把首轮比例压进目标区间；
+ *      10x10 额外压低线索中「1」的占比（用户反馈原样题充斥 1）；
+ *   4) 命中后用 N.countSolutions 独立复核唯一解，防止传播内核误判。
+ *
+ * 用法：node site/tools/gen-nonogram-c.cjs [输出路径] [每档题数] [档位逗号分隔]
  */
 'use strict';
 const fs = require('fs');
@@ -20,161 +27,236 @@ global.window = global;
 require(path.join(ROOT, 'js', 'nonogram.js'));
 const N = global.Nonogram;
 
+/* 用户 2026-11-13 指定的首轮确定格比例目标（闭区间） */
 const TIERS = [
-  { key: '5x5',     R: 5,  C: 5,  budgetMs: 30000,  relaxed: true  },
-  { key: '10x10',   R: 10, C: 10, budgetMs: 90000,  relaxed: false },
-  { key: '15x15',   R: 15, C: 15, budgetMs: 240000, relaxed: false },
-  { key: '20x20',   R: 20, C: 20, budgetMs: 150000, relaxed: false },
-  { key: '25x25',   R: 25, C: 25, budgetMs: 180000, relaxed: false },
-  { key: 'daily',   R: 25, C: 30, budgetMs: 180000, relaxed: false },
-  { key: 'weekly',  R: 30, C: 30, budgetMs: 210000, relaxed: false },
-  { key: 'monthly', R: 50, C: 50, budgetMs: 300000, relaxed: false },
+  { key: '5x5',     R: 5,  C: 5,  target: [0.23, 0.25],  minR: 3, maxOne: null, mode: 'pattern',  budgetMs: 60000  },
+  { key: '10x10',   R: 10, C: 10, target: [0.20, 0.25],  minR: 4, maxOne: 0.45, mode: 'pattern',  budgetMs: 90000  },
+  { key: '15x15',   R: 15, C: 15, target: [0.14, 0.16],  minR: 4, maxOne: null, mode: 'generate', budgetMs: 150000 },
+  { key: '20x20',   R: 20, C: 20, target: [0.08, 0.09],  minR: 4, maxOne: null, mode: 'generate', budgetMs: 180000 },
+  { key: '25x25',   R: 25, C: 25, target: [0.06, 0.07],  minR: 4, maxOne: null, mode: 'generate', budgetMs: 180000 },
+  { key: 'daily',   R: 25, C: 30, target: [0.045, 0.055], minR: 4, maxOne: null, mode: 'generate', budgetMs: 210000 },
+  { key: 'weekly',  R: 30, C: 30, target: [0.03, 0.04],  minR: 4, maxOne: null, mode: 'generate', budgetMs: 240000 },
+  { key: 'monthly', R: 50, C: 50, target: [0.015, 0.025], minR: 4, maxOne: null, mode: 'generate', budgetMs: 300000 },
 ];
+/* 中小棋盘可用低密度压首轮；50x50 低密度会让 N.generate 的唯一解精炼几乎跑不出结果，
+   实测 315s 未产出，因此超大棋盘改用高密度快速拿种子，再靠爬山降密度。 */
+const FILLS_SMALL = [0.22, 0.26, 0.30, 0.34, 0.38, 0.42];
+const FILLS_HUGE = [0.46, 0.52, 0.56];
+function fillsFor(tier) { return tier.R * tier.C >= 2000 ? FILLS_HUGE : FILLS_SMALL; }
+const rand = n => (Math.random() * n) | 0;
 
-function lineClue(line) {
-  const out = [];
-  let n = 0;
-  for (const v of line) { if (v) n++; else if (n) { out.push(n); n = 0; } }
-  if (n) out.push(n);
-  return out.length ? out : [0];
-}
-function rand(n) { return (Math.random() * n) | 0; }
-
-/** 随机短块图案：密度 ~50%，把过长的连续黑块随机打断一格 */
+/* ---------- 图案 ---------- */
 function randomGrid(R, C, density) {
-  const g = [];
-  for (let r = 0; r < R; r++) {
-    const row = [];
-    for (let c = 0; c < C; c++) row.push(Math.random() < density ? 1 : 0);
-    g.push(row);
-  }
-  const breakRuns = (line, maxRun) => {
-    let run = 0;
-    for (let i = 0; i < line.length; i++) {
-      if (line[i]) {
-        run++;
-        if (run > maxRun) { line[i - 1 - rand(Math.min(run - 1, 3))] = 0; run = 0; }
-      } else run = 0;
+  return Array.from({ length: R }, () =>
+    Array.from({ length: C }, () => Math.random() < density ? 1 : 0));
+}
+/** 成块图案：随机撒 2~maxLen 长的水平/竖直小条，行列都出现连续块，减少孤立 1 */
+function clusteredGrid(R, C, density, maxLen) {
+  const g = Array.from({ length: R }, () => new Array(C).fill(0));
+  const target = Math.round(R * C * density);
+  let filled = 0, guard = 0;
+  while (filled < target && guard++ < R * C * 12) {
+    const horizontal = Math.random() < 0.5;
+    const len = 2 + rand(Math.max(1, maxLen - 1));
+    const r = rand(R), c = rand(C);
+    for (let i = 0; i < len && filled < target; i++) {
+      const rr = horizontal ? r : r + i, cc = horizontal ? c + i : c;
+      if (rr < R && cc < C && !g[rr][cc]) { g[rr][cc] = 1; filled++; }
     }
-  };
-  const maxRun = Math.max(2, Math.round(Math.max(R, C) * 0.16));
-  for (let r = 0; r < R; r++) breakRuns(g[r], maxRun);
-  for (let c = 0; c < C; c++) {
-    const col = [];
-    for (let r = 0; r < R; r++) col.push(g[r][c]);
-    breakRuns(col, maxRun);
-    for (let r = 0; r < R; r++) g[r][c] = col[r];
+  }
+  while (filled > target) {
+    const r = rand(R), c = rand(C);
+    if (g[r][c]) { g[r][c] = 0; filled--; }
   }
   return g;
 }
-
-function freeLineCount(rowClues, colClues, R, C) {
-  const ns = rowClues.map(c => M.placements(c, C)).concat(colClues.map(c => M.placements(c, R)));
-  return ns.filter(n => n <= 1).length;
+function evaluate(g, R, C) {
+  const { rowClues, colClues } = M.clueOf(g, R, C);
+  const m = M.measure(rowClues, colClues, R, C);
+  const shape = M.clueShape(rowClues, colClues);
+  return { rowClues, colClues, m, one: shape.onePct, avgRun: shape.avgRun };
 }
 
-/** 唯一解精炼：找第二解 → 翻转一个差异格；优先选翻转后该行/列仍非白拿的格子 */
-function refineUnique(grid, R, C, deadline) {
-  const sol = grid.map(r => r.slice());
-  const budget = Math.max(R * C * 40, 30000);
-  const sz = Math.max(R, C);
-  const callCap = sz >= 40 ? 9000 : sz >= 28 ? 5000 : sz >= 20 ? 2500 : 1200;
-  for (let it = 0; it < 50 && Date.now() < deadline; it++) {
-    const { rowClues, colClues } = M.clueOf(sol, R, C);
-    const alt = N.findSecond(rowClues, colClues, R, C, sol, budget, Date.now() + callCap);
-    if (!alt) return { sol, rowClues, colClues };
-    const diffs = [];
-    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) if (sol[r][c] !== alt[r][c]) diffs.push([r, c]);
-    if (!diffs.length) return null;
-    const good = [];
-    for (const [r, c] of diffs.slice(0, 60)) {
-      const row = sol[r].slice(); row[c] = row[c] ? 0 : 1;
-      const col = sol.map(x => x[c]); col[r] = col[r] ? 0 : 1;
-      if (M.placements(lineClue(row), C) > 1 && M.placements(lineClue(col), R) > 1) good.push([r, c]);
-    }
-    const [pr, pc] = (good.length ? good : diffs)[rand((good.length ? good : diffs).length)];
-    sol[pr][pc] = sol[pr][pc] ? 0 : 1;
+/* ---------- 打分 / 闸门 ---------- */
+function costOf(e, tier) {
+  const mid = (tier.target[0] + tier.target[1]) / 2;
+  const span = Math.max(0.01, (tier.target[1] - tier.target[0]) / 2);
+  let x = Math.abs(e.m.firstPassPct - mid) / span;   // 主项：离目标区间中心多远
+  x += e.m.freeLines * 0.35;                          // 白拿线必须清掉
+  x += Math.max(0, tier.minR - e.m.rounds) * 0.5;     // 轮数下限
+  if (tier.maxOne != null) {
+    x += Math.max(0, e.one - tier.maxOne) * 10 + e.one * 0.3;  // 10x10：持续压低孤立 1
+  } else {
+    x += e.one * 0.15;   // 其他档软偏好：同等条件下挑孤立 1 更少的图案（不做硬闸门）
   }
-  return null;
+  return x;
 }
-
-function scoreOf(m, pass) {
-  return (pass ? 10000 : 0) + (m.converged ? 500 : 0) - m.freeLines * 30 -
-    m.firstPassPct * 300 + m.rounds * 12;
+function hit(e, tier) {
+  return M.gradeTarget(e.m, tier.target, tier.minR, tier.maxOne, e.one);
 }
-
-/** 候选图案来源：
- *  小棋盘 → 自造短块 + 唯一解精炼（线上 generate 在小尺寸只出「长块白拿」题，实测 6/6 不合格）；
- *  大棋盘 → 线上 generate 已内建优化过的唯一解流水线，速度快得多，再用 C 档闸门外置筛选。 */
-function candidate(tier, deadline) {
+function verifyUnique(e, g, tier) {
   const { R, C } = tier;
-  if (R * C >= 225) {
-    const p = N.generate({ R, C, fill: 0.46 + Math.random() * 0.12, budgetMs: 25000 });
-    if (!p || !p.rowClues) return null;
-    return { sol: p.solution.map(row => row.map(v => v ? 1 : 0)), rowClues: p.rowClues, colClues: p.colClues };
-  }
-  const grid = randomGrid(R, C, 0.44 + Math.random() * 0.14);
-  return refineUnique(grid, R, C, deadline);
+  const vbudget = Math.max(R * C * 40, 30000);
+  const cap = Math.max(3000, Math.min(20000, R * C * 10));
+  return N.countSolutions(e.rowClues, e.colClues, R, C, 2, g, vbudget, Date.now() + cap) === 1;
 }
 
-function buildOne(tier, deadline) {
-  const { R, C, relaxed } = tier;
-  let best = null, bestScore = -Infinity, attempts = 0;
-  const perAttempt = Math.max(1500, Math.min(12000, R * C * 5));
-  const vbudget = Math.max(R * C * 40, 30000);
-  const vCap = Math.max(3000, Math.min(20000, R * C * 10));
-  while (Date.now() < deadline && attempts < 900) {
-    attempts++;
-    const r = candidate(tier, Date.now() + perAttempt);
-    if (!r) continue;
-    if (freeLineCount(r.rowClues, r.colClues, R, C) > 0) continue;
-    // findSecond 超时也会返回 null，必须独立复核唯一解，绝不能把多解题当成品。
-    const uniq = N.countSolutions(r.rowClues, r.colClues, R, C, 2, r.sol, vbudget, Date.now() + vCap);
-    if (uniq !== 1) continue;
-    const m = M.measure(r.rowClues, r.colClues, R, C);
-    const pass = M.gradeC(m, relaxed);
-    const score = scoreOf(m, pass);
-    const cand = {
-      R, C, rowClues: r.rowClues, colClues: r.colClues,
-      solution: r.sol.map(row => row.map(v => !!v)),
-      diff: 'C', nodes: 0, src: 'genC',
-      metrics: {
-        freeLines: m.freeLines, lines: m.lines, firstPassPct: +m.firstPassPct.toFixed(3),
-        rounds: m.rounds, gains: m.gains, solvedPct: +m.solvedPct.toFixed(3),
-        converged: m.converged, minPlacements: m.minPlacements,
-        avgPlacements: +m.avgPlacements.toFixed(1), pass, relaxed: !!relaxed,
-      },
-    };
-    if (score > bestScore) { bestScore = score; best = cand; }
-    if (pass) return { puzzle: cand, attempts, exact: true };
+/* ---------- 种子 ---------- */
+function findSeedPattern(tier, deadline) {
+  const { R, C } = tier;
+  let best = null, bestCost = Infinity, tries = 0;
+  while (Date.now() < deadline && tries < 2000) {
+    tries++;
+    const density = 0.34 + Math.random() * 0.18;
+    const g = Math.random() < 0.5
+      ? randomGrid(R, C, density)
+      : clusteredGrid(R, C, density, 3 + rand(2));
+    const e = evaluate(g, R, C);
+    if (!e.m.converged || e.m.freeLines > 0 || e.m.rounds < tier.minR) continue;
+    const c = costOf(e, tier);
+    if (c < bestCost) { bestCost = c; best = { g, e }; }
+    if (c < 0.4) break;
   }
-  return best ? { puzzle: best, attempts, exact: false } : { puzzle: null, attempts, exact: false };
+  return best;
+}
+/** 上一轮 C 档样题（site/tmp/c-<tier>.json）都是已复核唯一解、纯逻辑可解的题，
+ *  拿来当爬山种子比重新 generate 更快、起点更接近目标。全量产物写 ct- 前缀，不会覆盖它们。 */
+function previousSeeds(tier) {
+  const f = path.join(ROOT, 'tmp', 'c-' + tier.key + '.json');
+  if (!fs.existsSync(f)) return [];
+  const out = [];
+  try {
+    const d = JSON.parse(fs.readFileSync(f, 'utf8'));
+    const list = (d.tiers && d.tiers[tier.key] && d.tiers[tier.key].list) || [];
+    for (const p of list) {
+      if (!p.solution) continue;
+      const g = p.solution.map(row => row.map(v => v ? 1 : 0));
+      const e = evaluate(g, tier.R, tier.C);
+      if (e.m.converged && e.m.rounds >= tier.minR) out.push({ g, e });
+    }
+  } catch (err) { /* 旧文件缺失/损坏就忽略 */ }
+  return out;
+}
+function findSeedGenerate(tier, deadline, variant) {
+  const { R, C } = tier;
+  const fills = fillsFor(tier);
+  // 旧样题已验证唯一解 + 纯逻辑可解，是又快又稳的起点；按题号轮转让 5 题图案各不相同。
+  const prev = previousSeeds(tier).sort((a, b) => costOf(a.e, tier) - costOf(b.e, tier));
+  if (prev.length) return prev[(variant || 0) % prev.length];
+  // 没有旧样题时才回退到 N.generate（超大棋盘低密度会卡，用高密度快速拿种子）
+  let best = null, bestCost = Infinity, tries = 0;
+  while (Date.now() < deadline && tries < 10) {
+    const fill = fills[tries % fills.length];
+    tries++;
+    let p;
+    try { p = N.generate({ R, C, fill, budgetMs: 12000 }); } catch (err) { continue; }
+    if (!p || !p.rowClues || !p.solution) continue;
+    const g = p.solution.map(row => row.map(v => v ? 1 : 0));
+    const e = evaluate(g, R, C);
+    if (!e.m.converged || e.m.rounds < tier.minR) continue;
+    const c = costOf(e, tier);
+    if (c < bestCost) { bestCost = c; best = { g, e }; }
+  }
+  return best;
+}
+
+/* ---------- 爬山 ---------- */
+function neighbor(g, R, C, e, tier) {
+  const n = g.map(row => row.slice());
+  const k = Math.random() < 0.8 ? 1 : 2;
+  // 首轮偏高时偏向把黑格翻白（降密度 → 线索更松 → 公共格更少），反之偏向补黑格。
+  const mid = (tier.target[0] + tier.target[1]) / 2;
+  const wantFewer = e.m.firstPassPct > mid;
+  for (let i = 0; i < k; i++) {
+    let r = rand(R), c = rand(C);
+    if (Math.random() < 0.6) {
+      for (let t = 0; t < 8; t++) {
+        const rr = rand(R), cc = rand(C);
+        if ((wantFewer && n[rr][cc] === 1) || (!wantFewer && n[rr][cc] === 0)) { r = rr; c = cc; break; }
+      }
+    }
+    n[r][c] = n[r][c] ? 0 : 1;
+  }
+  return n;
+}
+function hill(tier, seed, deadline) {
+  const { R, C } = tier;
+  let cur = seed, curCost = costOf(seed.e, tier);
+  let best = seed, bestCost = curCost;
+  let steps = 0;
+  while (Date.now() < deadline && steps < 8000) {
+    steps++;
+    if (hit(cur.e, tier) && verifyUnique(cur.e, cur.g, tier)) {
+      return { res: cur, exact: true, steps };
+    }
+    const g2 = neighbor(cur.g, R, C, cur.e, tier);
+    const e2 = evaluate(g2, R, C);
+    if (!e2.m.converged || e2.m.rounds < tier.minR) continue;
+    const c2 = costOf(e2, tier);
+    if (c2 <= curCost || Math.random() < 0.06) { cur = { g: g2, e: e2 }; curCost = c2; }
+    if (c2 < bestCost) { bestCost = c2; best = { g: g2, e: e2 }; }
+  }
+  return { res: best, exact: false, steps };
+}
+
+function pack(tier, res, exact) {
+  const { g, e } = res, m = e.m;
+  return {
+    R: tier.R, C: tier.C, rowClues: e.rowClues, colClues: e.colClues,
+    solution: g.map(row => row.map(v => !!v)),
+    diff: 'C', nodes: 0, src: 'genC-target',
+    metrics: {
+      freeLines: m.freeLines, lines: m.lines,
+      firstPassPct: +m.firstPassPct.toFixed(4), rounds: m.rounds,
+      gains: m.gains, solvedPct: +m.solvedPct.toFixed(3),
+      converged: m.converged, minPlacements: m.minPlacements,
+      avgPlacements: +m.avgPlacements.toFixed(1),
+      onePct: +e.one.toFixed(3), avgRun: +e.avgRun.toFixed(2),
+      target: tier.target, firstHit: hit(e, tier), pass: exact, relaxed: false,
+    },
+  };
+}
+function buildOne(tier, deadline, variant) {
+  const now = Date.now();
+  const seedEnd = Math.min(deadline, now + Math.max(3000, Math.ceil((deadline - now) * 0.35)));
+  const seed = tier.mode === 'pattern'
+    ? findSeedPattern(tier, seedEnd)
+    : findSeedGenerate(tier, seedEnd, variant);
+  if (!seed) return { puzzle: null, attempts: 0, exact: false };
+  const h = hill(tier, seed, deadline);
+  return { puzzle: pack(tier, h.res, h.exact), attempts: h.steps, exact: h.exact };
 }
 
 function main() {
   const outPath = process.argv[2] || path.join(ROOT, 'tmp', 'nonogram-c-samples.json');
   const perTier = Math.max(1, Number(process.argv[3] || 5));
   const only = process.argv[4] ? process.argv[4].split(',') : null;
-  const out = { generatedAt: Date.now(), perTier, tiers: {} };
+  const out = { generatedAt: Date.now(), perTier, mode: 'target-first-pass', tiers: {} };
   for (const tier of TIERS) {
     if (only && only.indexOf(tier.key) < 0) continue;
     const t0 = Date.now();
     const list = [];
     const end = Date.now() + tier.budgetMs;
     for (let i = 0; i < perTier && Date.now() < end; i++) {
-      const res = buildOne(tier, Math.min(end, Date.now() + Math.ceil(tier.budgetMs / perTier)));
-      if (res.puzzle) { list.push({ ...res.puzzle, attempts: res.attempts, exact: res.exact }); }
+      const slot = Math.min(end, Date.now() + Math.ceil(tier.budgetMs / perTier));
+      // 并行出单题时可用 SEED_VARIANT 指定不同的旧样题起点，避免 5 个进程同起点
+      const variant = process.env.SEED_VARIANT != null ? Number(process.env.SEED_VARIANT) : i;
+      const res = buildOne(tier, slot, variant);
+      if (res.puzzle) list.push({ ...res.puzzle, attempts: res.attempts, exact: res.exact });
       process.stdout.write(`  ${tier.key} ${list.length}/${perTier} ` +
-        `(第${i + 1}题: ${res.puzzle ? (res.exact ? 'C档达标' : '近似C档') : '未产出'}, 尝试 ${res.attempts})\n`);
-      // 单题预算内没出结果不代表整档没戏，继续用剩余时间重试，不要一题失败就放弃整档。
-      if (!res.puzzle && Date.now() >= end) break;
+        `(第${i + 1}题: ${res.puzzle ? (res.exact ? '命中目标' : '近似') : '未产出'}, 爬山 ${res.attempts} 步, ` +
+        `首轮 ${res.puzzle ? (res.puzzle.metrics.firstPassPct * 100).toFixed(1) + '%' : '—'})\n`);
+      if (!res.exact && Date.now() >= end) break;
     }
-    const passed = list.filter(p => p.metrics.pass).length;
-    out.tiers[tier.key] = { R: tier.R, C: tier.C, list, passed, sec: +((Date.now() - t0) / 1000).toFixed(1) };
-    console.log(`=== ${tier.key} (${tier.R}x${tier.C}) 产出 ${list.length} 题，C档达标 ${passed} 题，耗时 ${out.tiers[tier.key].sec}s`);
+    const passed = list.filter(p => p.exact).length;
+    out.tiers[tier.key] = { R: tier.R, C: tier.C, target: tier.target,
+      list, passed, sec: +((Date.now() - t0) / 1000).toFixed(1) };
+    console.log(`=== ${tier.key} (${tier.R}x${tier.C}) 目标 ${(tier.target[0] * 100).toFixed(0)}-${(tier.target[1] * 100).toFixed(0)}% ` +
+      `产出 ${list.length} 题，命中 ${passed} 题，耗时 ${out.tiers[tier.key].sec}s`);
   }
   fs.mkdirSync(path.dirname(outPath), { recursive: true });
   fs.writeFileSync(outPath, JSON.stringify(out));
   console.log('写入:', outPath);
 }
-main();
+if (require.main === module) main();
+module.exports = { TIERS, evaluate, costOf, hit, hill, findSeedPattern, findSeedGenerate, previousSeeds, pack };

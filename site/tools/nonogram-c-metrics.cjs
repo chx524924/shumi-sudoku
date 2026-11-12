@@ -177,4 +177,29 @@ function gradeC(m, relaxed) {
     m.firstPassPct <= maxFirst && m.rounds >= minRounds;
 }
 
-module.exports = { placements, clueOf, linePossibilities, propagateRounds, measure, gradeC };
+/** 线索里数值 = 1 的占比、平均块长（用于约束「提示数全是 1」的观感） */
+function clueShape(rowClues, colClues) {
+  let ones = 0, nums = 0, sum = 0;
+  for (const clue of rowClues.concat(colClues)) {
+    for (const v of clue) {
+      if (!v) continue;
+      nums++; sum += v; if (v === 1) ones++;
+    }
+  }
+  return { onePct: nums ? ones / nums : 0, nums, avgRun: nums ? sum / nums : 0 };
+}
+
+/**
+ * 按「用户指定的首轮比例区间」验收（本轮新增，取代旧的一刀切 <=40%）。
+ * target: [lo, hi]；minRounds: 推理轮数下限；maxOne: 线索中 1 占比上限（可为 null）。
+ * 口径：首轮确定格 = 逐轮交叉传播第一轮新确定的格子数 / 总格数，精确可复算。
+ */
+function gradeTarget(m, target, minRounds, maxOne, onePct) {
+  const lo = target[0] - 1e-9, hi = target[1] + 1e-9;
+  return m.freeLines === 0 && m.converged && !m.contradiction &&
+    m.firstPassPct >= lo && m.firstPassPct <= hi &&
+    m.rounds >= (minRounds || 4) &&
+    (maxOne == null || onePct == null || onePct <= maxOne);
+}
+
+module.exports = { placements, clueOf, linePossibilities, propagateRounds, measure, gradeC, clueShape, gradeTarget };
