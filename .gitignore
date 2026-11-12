@@ -21,6 +21,8 @@ Thumbs.db
 .deploy_key*
 .push_*
 site/deploy.secret
+site/admin.secret
+site/admin.secret.tmp
 
 # 会话/构建过程残留（非部署源码）
 /*.png

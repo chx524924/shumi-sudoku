@@ -865,12 +865,172 @@ function restartService() {
   }
 }
 
+/* ============ 超级管理员（在线经营看板 /admin.html） ============
+ * 会话：HttpOnly + SameSite=Strict Cookie，HMAC-SHA256 签名，7 天有效。
+ * 签名密钥只存在于进程内存（不写文件、不入库、不依赖 deploy.secret）：
+ * 服务重启或改密后旧会话立即失效，需重新登录 —— 安全优先。
+ * 初始凭据在代码里只存 scrypt 盐+哈希（明文不在仓库）；首次登录后请立即改密，
+ * 改密结果写入 site/admin.secret（.gitignore 排除），内置凭据随即永久失效。
+ */
+const ADMIN_FILE = path.join(ROOT, 'admin.secret');
+const ADMIN_COOKIE = 'shumi_admin';
+const ADMIN_TTL = 7 * 24 * 3600 * 1000;
+const BUILTIN_ADMIN = {
+  user: 'admin',
+  salt: 'c504081ab26125d942b8b811a77cb990',
+  hash: 'cfd5a984483c7c6b263005be3e014a3ac86801a527c6932278002742301e5d8b32bc622357513f3694c207e5e59d54789438eca70fdcc7a7db699df105d1cfdb',
+};
+const ADMIN_SESSION_KEY = crypto.randomBytes(32);
+const ReportCore = require(path.join(ROOT, 'tools', 'report-core.cjs'));
+
+function loadAdminState() {
+  try {
+    const a = JSON.parse(fs.readFileSync(ADMIN_FILE, 'utf8'));
+    if (a && a.user && a.salt && a.hash) return {
+      user: String(a.user).slice(0, 32), salt: String(a.salt), hash: String(a.hash),
+      ver: Math.max(1, Number(a.ver) || 1), custom: true,
+    };
+  } catch {}
+  return { user: BUILTIN_ADMIN.user, salt: BUILTIN_ADMIN.salt, hash: BUILTIN_ADMIN.hash, ver: 1, custom: false };
+}
+let adminState = loadAdminState();
+
+function adminSign(p) { return crypto.createHmac('sha256', ADMIN_SESSION_KEY).update(p).digest('base64url'); }
+function adminToken() {
+  const p = Buffer.from(JSON.stringify({ u: adminState.user, v: adminState.ver, exp: Date.now() + ADMIN_TTL })).toString('base64url');
+  return p + '.' + adminSign(p);
+}
+function adminSession(req) {
+  const raw = String(req.headers.cookie || '');
+  const m = raw.match(new RegExp('(?:^|;\\s*)' + ADMIN_COOKIE + '=([^;]+)'));
+  if (!m) return null;
+  const parts = m[1].split('.');
+  if (parts.length !== 2) return null;
+  const a = Buffer.from(parts[1]), b = Buffer.from(adminSign(parts[0]));
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const p = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8'));
+    if (p.u !== adminState.user || p.v !== adminState.ver || !(p.exp > Date.now())) return null;
+    return p.u;
+  } catch { return null; }
+}
+function adminSetCookie(req, token, maxAge) {
+  const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+  const secure = (proto === 'https' || req.socket.encrypted) ? '; Secure' : '';
+  return `${ADMIN_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure}`;
+}
+function safeEqual(a, b) {
+  const x = Buffer.from(String(a)), y = Buffer.from(String(b));
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+}
+const adminFails = new Map();   // 登录失败限速：同 IP 5 次锁 10 分钟
+function adminClientIp(req) {
+  const ra = String(req.socket.remoteAddress || '');
+  // 只有请求确实来自本机反代时才采信 X-Forwarded-For，避免直连攻击者伪造头绕过限速
+  if (ra === '127.0.0.1' || ra === '::1' || ra === '::ffff:127.0.0.1') {
+    const xf = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+    if (xf) return 'xf:' + xf;
+  }
+  return ra || '?';
+}
+function adminBlockSec(ip) {
+  const r = adminFails.get(ip);
+  if (!r) return 0;
+  // until 只在触发锁定后才有值；计数未满 5 次时 until=0，不能当成「已过期」把计数清掉
+  if (r.until && Date.now() > r.until) { adminFails.delete(ip); return 0; }
+  if (r.until && r.n >= 5) return Math.ceil((r.until - Date.now()) / 1000);
+  return 0;
+}
+function adminRecordFail(ip) {
+  const r = adminFails.get(ip) || { n: 0, until: 0 };
+  r.n += 1;
+  if (r.n >= 5) r.until = Date.now() + 10 * 60 * 1000;
+  adminFails.set(ip, r);
+}
+function sendAdmin(res, code, obj, cookie) {
+  const headers = {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store, no-cache, must-revalidate',
+    'X-Content-Type-Options': 'nosniff',
+  };
+  if (cookie) headers['Set-Cookie'] = cookie;
+  res.writeHead(code, headers);
+  res.end(JSON.stringify(obj));
+}
+
+async function handleAdminApi(req, res, url, route) {
+  // 登录（唯一免鉴权接口）
+  if (route === '/api/admin/login' && req.method === 'POST') {
+    const ip = adminClientIp(req);
+    const blocked = adminBlockSec(ip);
+    if (blocked) return sendAdmin(res, 429, { ok: false, error: `尝试过多，请 ${blocked} 秒后再试` });
+    const b = await readBody(req);
+    const u = String(b.user || '').trim().slice(0, 32);
+    const p = String(b.password || '');
+    const ok = safeEqual(u, adminState.user) && safeEqual(hashPassword(p, adminState.salt), adminState.hash);
+    if (!ok) { adminRecordFail(ip); return sendAdmin(res, 401, { ok: false, error: '账号或密码错误' }); }
+    adminFails.delete(ip);
+    return sendAdmin(res, 200, { ok: true, user: adminState.user, mustChange: !adminState.custom },
+      adminSetCookie(req, adminToken(), Math.floor(ADMIN_TTL / 1000)));
+  }
+
+  // 以下全部要求有效会话
+  const sess = adminSession(req);
+  if (!sess) return sendAdmin(res, 401, { ok: false, error: '未登录或会话已过期' });
+
+  if (route === '/api/admin/me' && req.method === 'GET') {
+    return sendAdmin(res, 200, { ok: true, user: sess, mustChange: !adminState.custom, ver: adminState.ver });
+  }
+  if (route === '/api/admin/logout' && req.method === 'POST') {
+    return sendAdmin(res, 200, { ok: true }, adminSetCookie(req, '', 0));
+  }
+  if (route === '/api/admin/password' && req.method === 'POST') {
+    const b = await readBody(req);
+    const oldP = String(b.oldPassword || ''), newP = String(b.newPassword || '');
+    if (!safeEqual(hashPassword(oldP, adminState.salt), adminState.hash)) return sendAdmin(res, 401, { ok: false, error: '原密码错误' });
+    if (newP.length < 10 || newP.length > 128) return sendAdmin(res, 400, { ok: false, error: '新密码需 10~128 位' });
+    if (newP === oldP) return sendAdmin(res, 400, { ok: false, error: '新密码不能与原密码相同' });
+    const salt = makeSalt();
+    const next = { user: adminState.user, salt, hash: hashPassword(newP, salt), ver: adminState.ver + 1, updatedAt: Date.now() };
+    try {
+      const tmp = ADMIN_FILE + '.tmp';
+      fs.writeFileSync(tmp, JSON.stringify(next, null, 2), { mode: 0o600 });
+      fs.renameSync(tmp, ADMIN_FILE);
+    } catch (e) { return sendAdmin(res, 500, { ok: false, error: '写入失败：' + e.message }); }
+    adminState = { user: next.user, salt: next.salt, hash: next.hash, ver: next.ver, custom: true };
+    return sendAdmin(res, 200, { ok: true }, adminSetCookie(req, adminToken(), Math.floor(ADMIN_TTL / 1000)));
+  }
+  if (route === '/api/admin/report' && req.method === 'GET') {
+    const days = Math.min(366, Math.max(1, Number(url.searchParams.get('days')) || 30));
+    const r = ReportCore.build(DATA_DIR);
+    return sendAdmin(res, 200, {
+      ok: true, generatedAt: r.generatedAt, snapshots: r.snapshots, totals: r.totals,
+      days: r.dayRows.slice(0, days), gameRows: r.gameRows, lastLogin: r.lastLogin,
+      users: r.users, errors: r.errors,
+    });
+  }
+  if (route === '/api/admin/report.csv' && req.method === 'GET') {
+    const days = Math.min(366, Math.max(1, Number(url.searchParams.get('days')) || 30));
+    const r = ReportCore.build(DATA_DIR);
+    res.writeHead(200, {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="shumi-daily-${new Date().toISOString().slice(0, 10)}.csv"`,
+      'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
+    });
+    return res.end(ReportCore.toCSV(r.dayRows.slice(0, days)));
+  }
+  return sendAdmin(res, 404, { ok: false, error: 'not found' });
+}
+
 /* ============ API 路由 ============ */
 async function handleApi(req, res, url) {
   const route = url.pathname;
 
   // 健康检查
   if (route === '/api/health') return sendJSON(res, 200, { ok: true, players: Object.keys(data.players).length });
+
+  // 超级管理员看板：统一鉴权入口（登录接口除外，其余都必须持有效会话）
+  if (route.startsWith('/api/admin/')) return handleAdminApi(req, res, url, route);
 
   // 自动部署（Gitee WebHook）：校验令牌后拉取最新代码并重载
   if (route === '/api/deploy' && req.method === 'POST') {
@@ -1167,6 +1327,13 @@ function serveStatic(req, res, url) {
     res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
     return res.end('Forbidden');
   }
+  // 密钥文件（deploy.secret / admin.secret 及其 .tmp）、服务端工具脚本、点文件一律禁止静态访问。
+  // 特别重要：deploy.secret 是 Gitee WebHook 令牌，曾可被公网直接下载。
+  if (/\.secret(\.tmp)?$/i.test(rel) || /^\/tools\//i.test(rel) ||
+      (/^\/\./i.test(rel) && !/^\/\.well-known\//i.test(rel))) {
+    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+    return res.end('Forbidden');
+  }
   fs.stat(full, (err, st) => {
     if (err || !st.isFile()) {
       // SPA 兜底：找不到就回 index.html
@@ -1187,6 +1354,8 @@ function serveStatic(req, res, url) {
         'Content-Type': MIME[ext] || 'application/octet-stream',
         'Cache-Control': noCache ? 'no-cache, must-revalidate' : 'public, max-age=86400',
       };
+      // 管理后台页面本身也禁止任何缓存（其中不含数据，但避免登录态残留）
+      if (rel === '/admin.html') headers['Cache-Control'] = 'no-store, no-cache, must-revalidate';
       res.writeHead(200, headers);
       res.end(buf);
     });

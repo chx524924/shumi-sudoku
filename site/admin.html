@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="theme-color" content="#0B0E14">
+<title>经营看板 — 数谜 ShuMi</title>
+<!-- 管理后台刻意不注册 Service Worker：所有请求直达服务器，管理员数据不进任何共享缓存 -->
+<style>
+:root{
+  --bg:#0B0E14;--surface:#131822;--surface-2:#0F141D;--surface-3:#1B2230;
+  --line:#232C3B;--accent:#3E8BFF;--success:#34D399;--warn:#FBBF24;--danger:#F87171;
+  --text:#E8ECF4;--text-2:#97A2B3;--text-3:#6B7686;
+  --font:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--bg);color:var(--text);line-height:1.55;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1280px;margin:0 auto;padding:26px 20px 70px}
+h1{font-size:23px;font-weight:700;letter-spacing:.5px}
+h2{font-size:16px;margin:28px 0 12px;padding-left:10px;border-left:3px solid var(--accent)}
+.sub{color:var(--text-3);font-size:12px}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.top .spacer{flex:1}
+button,.btn{font-family:inherit;font-size:13px;padding:8px 14px;border-radius:9px;border:1px solid var(--line);
+  background:var(--surface-3);color:var(--text);cursor:pointer;text-decoration:none;display:inline-block}
+button:hover,.btn:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button.primary:hover{filter:brightness(1.1)}
+button:disabled{opacity:.5;cursor:not-allowed}
+button.ghost{background:transparent}
+button.danger{color:var(--danger)}
+input,select{font-family:inherit;font-size:14px;padding:10px 12px;border-radius:9px;border:1px solid var(--line);
+  background:var(--surface-2);color:var(--text);outline:none;width:100%}
+input:focus,select:focus{border-color:var(--accent)}
+label{display:block;font-size:12px;color:var(--text-2);margin:0 0 6px}
+.field{margin-bottom:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin-bottom:8px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}
+.kpi .n{font-size:26px;font-weight:700;font-family:var(--mono);line-height:1.2}
+.kpi .l{font-size:12px;color:var(--text-3);margin-top:6px}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:10px;margin-right:5px}
+.t-real{background:rgba(52,211,153,.15);color:var(--success)}
+.t-calc{background:rgba(62,139,255,.15);color:var(--accent)}
+.t-miss{background:rgba(248,113,113,.15);color:var(--danger)}
+.note{background:rgba(251,191,36,.07);border:1px solid rgba(251,191,36,.3);border-radius:14px;padding:14px 18px;margin-bottom:18px;font-size:13px;color:var(--text-2)}
+.note b{color:var(--warn)}.note ul{margin:8px 0 0;padding-left:20px}.note li{margin:4px 0}
+.alert{background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.4);border-radius:12px;padding:12px 16px;margin-bottom:16px;font-size:13px;color:#FCA5A5}
+.scroll{overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{background:var(--surface-3);color:var(--text-2);font-weight:600;position:sticky;top:0;font-size:12px}
+th:first-child,td:first-child,th.l,td.l{text-align:left}
+tbody tr:hover td{background:rgba(62,139,255,.06)}
+td.dim,span.dim{color:var(--text-3)}
+td.ok{color:var(--success);font-weight:600}
+details{margin:8px 0;border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:0 16px}
+summary{cursor:pointer;padding:11px 0;font-size:13px;color:var(--text-2)}
+details[open] summary{border-bottom:1px solid var(--line);color:var(--accent)}
+details .scroll{border:0;border-radius:0;margin-bottom:12px}
+.small{font-size:12px;color:var(--text-3);margin-top:8px}
+code{font-family:var(--mono);font-size:12px;background:var(--surface-3);padding:1px 5px;border-radius:4px}
+/* 登录 */
+.login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.login{width:100%;max-width:390px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:28px}
+.login h1{font-size:20px;margin-bottom:6px}
+.login .sub{margin-bottom:22px}
+.err{color:var(--danger);font-size:13px;min-height:20px;margin-top:8px}
+/* 弹窗 */
+.mask{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50}
+.mask .card{width:100%;max-width:400px}
+.mask h3{font-size:17px;margin-bottom:16px}
+.row{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
+.hidden{display:none!important}
+@media(max-width:640px){.wrap{padding:18px 12px 50px}.kpi .n{font-size:22px}th,td{padding:7px 8px}}
+</style>
+</head>
+<body>
+
+<!-- 登录 -->
+<div id="login-view" class="login-wrap hidden">
+  <div class="login">
+    <h1>数谜 ShuMi · 经营看板</h1>
+    <div class="sub">超级管理员登录 · 数据实时读取服务器</div>
+    <div class="field"><label for="lg-user">管理员账号</label><input id="lg-user" autocomplete="username" value="admin"></div>
+    <div class="field"><label for="lg-pass">密码</label><input id="lg-pass" type="password" autocomplete="current-password" placeholder="请输入密码"></div>
+    <button class="primary" id="lg-btn" style="width:100%">登 录</button>
+    <div class="err" id="lg-err"></div>
+    <div class="small" style="margin-top:14px">连续输错 5 次将锁定 10 分钟。会话 7 天有效，服务重启后需重新登录。</div>
+  </div>
+</div>
+
+<!-- 看板 -->
+<div id="app" class="wrap hidden">
+  <div class="top">
+    <div><h1>经营看板</h1><div class="sub" id="meta"></div></div>
+    <div class="spacer"></div>
+    <select id="range" style="width:auto">
+      <option value="7">最近 7 天</option>
+      <option value="30" selected>最近 30 天</option>
+      <option value="90">最近 90 天</option>
+      <option value="366">全部</option>
+    </select>
+    <button id="btn-refresh">刷新</button>
+    <button id="btn-csv">导出 CSV</button>
+    <button id="btn-pass" class="ghost">修改密码</button>
+    <button id="btn-logout" class="ghost danger">退出</button>
+  </div>
+
+  <div id="must-change" class="alert hidden">⚠ 当前仍是<b>初始密码</b>，请立刻点右上角「修改密码」。改完后初始凭据立即失效。</div>
+  <div id="err" class="alert hidden"></div>
+
+  <div class="note"><b>数据可信度声明</b>
+    <ul>
+      <li><span class="tag t-real">实测</span>注册时间、开局时间、游戏、难度、是否通关、通关用时、错误数 —— 均直接取自落盘字段，精确可溯源。</li>
+      <li><span class="tag t-calc">换算</span>「活跃设备」按 clientId 去重、「活跃注册账号」按非 g_ 开头的 uid 去重；一台设备可换账号、一个账号可多设备，<b>不等于注册数，也不等于登录数</b>。</li>
+      <li><span class="tag t-miss">缺失</span>系统没有登录事件流（只有最后一次登录时间），所以「每天有多少人登录」暂时无法统计；未通关局没有结束时间，其时长无法计算；站内「积分」是榜单相对分，<b>不是单局绝对得分</b>，本看板用「用时 + 错误数」作为成绩口径。</li>
+      <li>所有日期按<b>北京时间 UTC+8</b> 分桶；耗时仅统计已通关且上报用时的对局。</li>
+    </ul>
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <h2>每日汇总</h2>
+  <div class="scroll" style="max-height:520px"><table>
+    <thead><tr><th class="l">日期(北京)</th><th class="l">新注册账号</th><th>开局</th><th>通关</th><th>通关率</th>
+      <th>活跃设备</th><th>活跃账号</th><th>已完成总时长</th><th>平均用时</th><th>最快</th><th>最慢</th><th>平均错误</th></tr></thead>
+    <tbody id="day-body"></tbody>
+  </table></div>
+  <div class="small">点下方某天可展开「玩家 × 游戏 × 难度」明细；未通关局计入开局数但不计时长。</div>
+
+  <h2>每日明细</h2>
+  <div id="details"></div>
+
+  <h2>各游戏累计表现</h2>
+  <div class="scroll"><table>
+    <thead><tr><th class="l">游戏</th><th class="l">ID</th><th>开局</th><th>通关</th><th>通关率</th><th>活跃设备</th><th>总时长</th><th>平均用时</th><th>平均错误</th></tr></thead>
+    <tbody id="game-body"></tbody>
+  </table></div>
+
+  <h2>注册账号</h2>
+  <div class="scroll"><table>
+    <thead><tr><th class="l">账号名</th><th class="l">注册时间(北京)</th><th class="l">最后登录(北京)</th><th>绑定设备</th><th>设密码</th><th>绑邮箱</th></tr></thead>
+    <tbody id="user-body"></tbody>
+  </table></div>
+
+  <div class="card" style="margin-top:24px">
+    <b style="font-size:14px">想完整回答「每天都有谁在玩」，还差 3 个埋点</b>
+    <div class="small" style="margin-top:8px;line-height:1.9">
+      1. 登录事件流（在 <code>handleLogin()</code> 落盘 uid / 时间 / 设备号）→ 才能统计每日登录人数；<br>
+      2. 页面离开/切后台上报「放弃」及结束时间 → 才能算未通关局的时长；<br>
+      3. 定义并落盘单局绝对得分 → 现有积分是榜单相对分，随参与人数变动。<br>
+      这三项需要改业务代码，本看板只读，不影响玩家端。
+    </div>
+  </div>
+</div>
+
+<!-- 改密弹窗 -->
+<div id="pass-mask" class="mask hidden">
+  <div class="card">
+    <h3>修改管理员密码</h3>
+    <div class="field"><label>原密码</label><input id="pw-old" type="password" autocomplete="current-password"></div>
+    <div class="field"><label>新密码（10~128 位）</label><input id="pw-new" type="password" autocomplete="new-password"></div>
+    <div class="field"><label>确认新密码</label><input id="pw-new2" type="password" autocomplete="new-password"></div>
+    <div class="err" id="pw-err"></div>
+    <div class="row"><button id="pw-cancel" class="ghost">取消</button><button id="pw-ok" class="primary">保存</button></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var TZ = 8 * 3600 * 1000;
+  function bj(ts) { var n = Number(ts); return n > 0 ? new Date(n + TZ).toISOString().replace('T', ' ').slice(0, 16) : '—'; }
+  function mmss(s) { s = Math.max(0, Math.round(Number(s) || 0)); return String((s / 60) | 0).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
+  function num(n) { return Number(n || 0).toLocaleString('zh-CN'); }
+  var state = { report: null, user: '', mustChange: false, days: 30 };
+
+  function api(url, opt) {
+    return fetch(url, Object.assign({ credentials: 'same-origin' }, opt || {}))
+      .then(function (r) { return r.json().then(function (j) { return { status: r.status, body: j }; }); });
+  }
+  function post(url, data) {
+    return api(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data || {}) });
+  }
+  function show(which) {
+    $('login-view').classList.toggle('hidden', which !== 'login');
+    $('app').classList.toggle('hidden', which !== 'app');
+  }
+  function err(msg) { $('err').textContent = msg || ''; $('err').classList.toggle('hidden', !msg); }
+
+  /* ---------- 登录 ---------- */
+  function doLogin() {
+    var u = $('lg-user').value.trim(), p = $('lg-pass').value;
+    $('lg-err').textContent = ''; $('lg-btn').disabled = true;
+    post('/api/admin/login', { user: u, password: p }).then(function (r) {
+      $('lg-btn').disabled = false;
+      if (!r.body.ok) { $('lg-err').textContent = r.body.error || '登录失败'; return; }
+      $('lg-pass').value = '';
+      state.user = r.body.user; state.mustChange = !!r.body.mustChange;
+      boot();
+    }).catch(function () { $('lg-btn').disabled = false; $('lg-err').textContent = '网络异常，请重试'; });
+  }
+  $('lg-btn').addEventListener('click', doLogin);
+  $('lg-pass').addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
+  $('lg-user').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('lg-pass').focus(); });
+
+  /* ---------- 启动 / 拉数据 ---------- */
+  function boot() {
+    api('/api/admin/me').then(function (r) {
+      if (r.status === 401 || !r.body.ok) { show('login'); $('lg-user').focus(); return; }
+      state.user = r.body.user; state.mustChange = !!r.body.mustChange;
+      $('must-change').classList.toggle('hidden', !state.mustChange);
+      show('app');
+      return load();
+    }).catch(function () { show('login'); });
+  }
+  function load() {
+    err(''); $('btn-refresh').disabled = true;
+    return api('/api/admin/report?days=' + state.days).then(function (r) {
+      $('btn-refresh').disabled = false;
+      if (r.status === 401) { show('login'); return; }
+      if (!r.body.ok) { err(r.body.error || '读取失败'); return; }
+      state.report = r.body; render(r.body);
+    }).catch(function (e) { $('btn-refresh').disabled = false; err('读取失败：' + e.message); });
+  }
+  $('btn-refresh').addEventListener('click', load);
+  $('range').addEventListener('change', function () { state.days = Number(this.value); load(); });
+  $('btn-csv').addEventListener('click', function () { location.href = '/api/admin/report.csv?days=' + state.days; });
+  $('btn-logout').addEventListener('click', function () {
+    post('/api/admin/logout').then(function () { state.report = null; show('login'); });
+  });
+
+  /* ---------- 渲染 ---------- */
+  function render(R) {
+    $('meta').textContent = '管理员：' + state.user + ' ｜ 数据快照 ' + bj(R.snapshots.scores) +
+      ' ｜ 生成 ' + bj(R.generatedAt) + '（北京时间）｜ 覆盖 ' + R.totals.days + ' 天';
+    if (R.errors && R.errors.length) err(R.errors.join('；'));
+
+    var t = R.totals;
+    var kpis = [
+      [num(t.users), '注册账号总数 [实测]'], [num(t.days), '有数据天数 [换算]'],
+      [num(t.starts), '累计开局数 [实测]'], [num(t.done), '累计通关数 [实测]'],
+      [t.rate.toFixed(1) + '%', '通关率 [换算]'], [num(t.games), '涉及游戏数 [换算]']
+    ];
+    $('kpis').innerHTML = kpis.map(function (k) {
+      return '<div class="kpi"><div class="n">' + esc(k[0]) + '</div><div class="l">' + esc(k[1]) + '</div></div>';
+    }).join('');
+
+    $('day-body').innerHTML = R.days.map(function (d) {
+      return '<tr><td class="l"><b>' + esc(d.day) + '</b></td>' +
+        '<td class="l">' + (d.regs.length ? '<span class="ok">' + d.regs.length + '</span> ' + esc(d.regs.join('、')) : '<span class="dim">0</span>') + '</td>' +
+        '<td>' + d.starts + '</td><td>' + d.done + '</td><td>' + (d.starts ? (d.done / d.starts * 100).toFixed(1) + '%' : '—') + '</td>' +
+        '<td>' + d.devices + '</td><td>' + d.accounts + '</td>' +
+        '<td>' + (d.timeTotal ? mmss(d.timeTotal) : '<span class="dim">—</span>') + '</td>' +
+        '<td>' + (d.timeAvg ? mmss(d.timeAvg) : '<span class="dim">—</span>') + '</td>' +
+        '<td>' + (d.timeMin ? mmss(d.timeMin) : '<span class="dim">—</span>') + '</td>' +
+        '<td>' + (d.timeMax ? mmss(d.timeMax) : '<span class="dim">—</span>') + '</td>' +
+        '<td>' + (d.done ? d.mistakesAvg.toFixed(2) : '<span class="dim">—</span>') + '</td></tr>';
+    }).join('') || '<tr><td colspan="12" class="l dim">暂无数据</td></tr>';
+
+    $('game-body').innerHTML = R.gameRows.map(function (g) {
+      return '<tr><td class="l"><b>' + esc(g.name) + '</b></td><td class="l dim">' + esc(g.game) + '</td>' +
+        '<td>' + g.starts + '</td><td>' + g.done + '</td><td>' + (g.starts ? (g.done / g.starts * 100).toFixed(1) + '%' : '—') + '</td>' +
+        '<td>' + g.devices + '</td><td>' + (g.timeTotal ? mmss(g.timeTotal) : '<span class="dim">—</span>') + '</td>' +
+        '<td>' + (g.timeAvg ? mmss(g.timeAvg) : '<span class="dim">—</span>') + '</td>' +
+        '<td>' + (g.done ? g.mistakesAvg.toFixed(2) : '<span class="dim">—</span>') + '</td></tr>';
+    }).join('') || '<tr><td colspan="9" class="l dim">暂无数据</td></tr>';
+
+    $('user-body').innerHTML = R.users.map(function (u) {
+      return '<tr><td class="l"><b>' + esc(u.name) + '</b></td><td class="l">' + bj(u.createdAt) + '</td>' +
+        '<td class="l">' + bj(u.lastLoginAt) + '</td><td>' + u.clients + '</td>' +
+        '<td>' + (u.hasPassword ? '<span class="ok">是</span>' : '<span class="dim">否</span>') + '</td>' +
+        '<td>' + (u.hasEmail ? '<span class="ok">是</span>' : '<span class="dim">否</span>') + '</td></tr>';
+    }).join('') || '<tr><td colspan="6" class="l dim">暂无数据</td></tr>';
+
+    $('details').innerHTML = R.days.filter(function (d) { return d.details && d.details.length; }).map(function (d) {
+      var rows = d.details.map(function (x) {
+        return '<tr><td class="l">' + esc(x.who) + '</td><td class="l">' + esc(gameName(x.game)) + '</td>' +
+          '<td class="l dim">' + esc(x.level) + '</td><td>' + x.starts + '</td><td>' + x.done + '</td>' +
+          '<td>' + (x.timeTotal ? mmss(x.timeTotal) : '<span class="dim">—</span>') + '</td>' +
+          '<td>' + (x.timeAvg ? mmss(x.timeAvg) : '<span class="dim">—</span>') + '</td>' +
+          '<td>' + (x.done ? x.mistakesAvg.toFixed(2) : '<span class="dim">—</span>') + '</td></tr>';
+      }).join('');
+      return '<details><summary>' + esc(d.day) + ' — ' + d.starts + ' 次开局 / ' + d.done +
+        ' 次通关 / ' + d.devices + ' 台设备</summary><div class="scroll"><table><thead><tr>' +
+        '<th class="l">玩家</th><th class="l">游戏</th><th class="l">难度</th><th>开局</th><th>通关</th><th>总时长</th><th>平均用时</th><th>平均错误</th>' +
+        '</tr></thead><tbody>' + rows + '</tbody></table></div></details>';
+    }).join('') || '<div class="small">暂无明细</div>';
+  }
+  var GAME_NAME = {
+    sudoku:'标准数独',genius:'九联数独',nonogram:'数织',thermometers:'温度计',slant:'划斜线',
+    lightup:'点灯',slitherlink:'数回',bridges:'搭桥',kakuro:'数和',killer:'杀手数独',vx:'VX 数独',
+    outside:'外提示数独',consecutive:'连续数独',nonconsecutive:'不连续数独',jigsaw:'锯齿数独',
+    diagonal:'对角线数独',pyramid:'金字塔数独','pyramid-diag':'金字塔对角线数独',honeycomb:'蜂巢数独',
+    windoku:'窗口数独','window-diag':'窗口对角线数独'
+  };
+  function gameName(id) { return GAME_NAME[id] || id || '(未标注)'; }
+
+  /* ---------- 改密 ---------- */
+  $('btn-pass').addEventListener('click', function () { $('pass-mask').classList.remove('hidden'); $('pw-err').textContent = ''; });
+  $('pw-cancel').addEventListener('click', function () { $('pass-mask').classList.add('hidden'); });
+  $('pw-ok').addEventListener('click', function () {
+    var o = $('pw-old').value, n = $('pw-new').value, n2 = $('pw-new2').value;
+    $('pw-err').textContent = '';
+    if (n !== n2) { $('pw-err').textContent = '两次输入的新密码不一致'; return; }
+    if (n.length < 10) { $('pw-err').textContent = '新密码至少 10 位'; return; }
+    $('pw-ok').disabled = true;
+    post('/api/admin/password', { oldPassword: o, newPassword: n }).then(function (r) {
+      $('pw-ok').disabled = false;
+      if (!r.body.ok) { $('pw-err').textContent = r.body.error || '修改失败'; return; }
+      $('pass-mask').classList.add('hidden');
+      ['pw-old', 'pw-new', 'pw-new2'].forEach(function (id) { $(id).value = ''; });
+      state.mustChange = false; $('must-change').classList.add('hidden');
+      err(''); alert('密码已修改，初始凭据已失效。请牢记新密码。');
+    }).catch(function () { $('pw-ok').disabled = false; $('pw-err').textContent = '网络异常'; });
+  });
+
+  boot();
+})();
+</script>
+</body>
+</html>
