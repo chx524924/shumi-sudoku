@@ -1446,6 +1446,11 @@ function serveStatic(req, res, url) {
   const isLimited = LIMITED_PAGES.has(relLower) ||
     (relLower === '/puzzle.html' && LIMITED_GAMES.has(gKey));
   if (isLimited && !isPilotReq(req)) return gateBlocked(res);
+  // 内测游戏题库也只给白名单：这些 JSON 带 solution 标准答案，公开下载等于提前泄露未来正式题。
+  // 数织 / 数和 是对全站开放的游戏，其题库绝不能 403 —— 否则 Bank.load 取空会退回实时随机生成，
+  // 每日/每周/每月谜题将「每人每题不同」，历史重玩与榜单全部失效。
+  if (/^\/bank\/(thermometers|slant|lightup|slitherlink|bridges)\//i.test(relLower) &&
+      !isPilotReq(req)) return forbidStatic(res);
   fs.stat(full, (err, st) => {
     if (err || !st.isFile()) {
       // SPA 兜底：找不到就回 index.html

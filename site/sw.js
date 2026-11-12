@@ -1,5 +1,5 @@
 /* 数谜 ShuMi — service worker：离线缓存，支持「添加到主屏幕」当 APP 用 */
-const CACHE = 'shumi-v54';
+const CACHE = 'shumi-v55';
 const CORE = [
   './',
   './index.html',
@@ -58,6 +58,11 @@ self.addEventListener('fetch', (e) => {
   // API 请求（榜单/成绩/登录）永不缓存：榜单必须实时反映最新成绩，
   // 否则会出现「打了 18 秒上榜记录却一直显示旧数据」的问题
   if (url.origin === location.origin && url.pathname.startsWith('/api/')) return;
+
+  // 内测游戏题库：与受限页面一样完全交给网络，绝不写入共享 CacheStorage。
+  // 否则白名单玩家访问过的题目会留在同一浏览器的缓存里，退出登录后离线仍可能被读到。
+  if (url.origin === location.origin &&
+      /^\/bank\/(thermometers|slant|lightup|slitherlink|bridges)\//.test(url.pathname)) return;
 
   // 题库（/bank/...）：网络优先。题库是会整体替换的数据文件，
   // 若走「缓存优先」会出现「题库已更新但玩家仍抽到旧题」的假象；

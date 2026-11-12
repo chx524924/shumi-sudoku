@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>数织 C 档难度验收 · 样题试玩</title>
+<style>
+:root{--bg:#0B0E14;--panel:#131822;--panel2:#1B2230;--line:#2A3342;--fg:#E8ECF4;--fg2:#97A2B3;--fg3:#6B7686;--ok:#34D399;--warn:#FBBF24;--bad:#F87171;--accent:#3E8BFF}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 "Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:24px 18px 60px}
+h1{font-size:21px;margin:0 0 4px;font-weight:600}
+.sub{color:var(--fg3);font-size:12.5px;margin:0 0 18px}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:14px}
+.bar label{font-size:12px;color:var(--fg2);display:flex;align-items:center;gap:6px}
+select,button{font:inherit;font-size:13px;background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:7px 11px;cursor:pointer}
+select{min-width:96px}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.toggle.on{background:var(--warn);border-color:var(--warn);color:#1A1206;font-weight:600}
+.spacer{flex:1}
+.metrics{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.chip{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:7px 11px;font-size:12px;color:var(--fg2)}
+.chip b{color:var(--fg);font-size:14px;font-family:ui-monospace,Menlo,Consolas,monospace;margin-left:5px}
+.chip.good b{color:var(--ok)}.chip.bad b{color:var(--bad)}.chip.warn b{color:var(--warn)}
+.cmp{font-size:12px;color:var(--fg3);margin:0 0 12px;line-height:1.8}
+.cmp b{color:var(--fg2)}
+.scroll{overflow:auto;max-width:100%;border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:14px}
+table.grid{border-collapse:collapse;table-layout:fixed;margin:0 auto;user-select:none;-webkit-user-select:none}
+table.grid td,table.grid th{padding:0;border:1px solid var(--line);text-align:center;vertical-align:middle}
+td.corner{background:var(--panel);border-color:transparent}
+td.cc{font-size:11px;color:var(--fg2);font-family:ui-monospace,Menlo,Consolas,monospace;display:table-cell;vertical-align:bottom}
+td.cc>div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:1px;padding-bottom:2px}
+td.cc span{line-height:1.1}
+td.rc{font-size:11px;color:var(--fg2);font-family:ui-monospace,Menlo,Consolas,monospace;text-align:right;padding:0 5px;white-space:nowrap;border-color:transparent}
+td.cell{background:#F4F6FA;cursor:crosshair;position:relative}
+td.cell.filled{background:#20293A}
+td.cell.cross{background:#F4F6FA}
+td.cell.cross::after{content:"×";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#94A0B2;font-size:1em}
+td.cell.wrong{box-shadow:inset 0 0 0 2px var(--bad)}
+td.cell.revealed{background:#33405A}
+td.cell.sep-r{border-right:2px solid #7A8698}
+td.cell.sep-b{border-bottom:2px solid #7A8698}
+.msg{min-height:24px;margin-top:12px;font-size:13px}
+.msg.ok{color:var(--ok)}.msg.bad{color:var(--bad)}
+.tip{color:var(--fg3);font-size:12px;margin-top:8px;line-height:1.9}
+.note{background:rgba(62,139,255,.08);border:1px solid rgba(62,139,255,.3);border-radius:12px;padding:12px 16px;font-size:12.5px;color:var(--fg2);margin-top:18px;line-height:1.9}
+.note b{color:var(--fg)}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--panel2);padding:1px 5px;border-radius:4px;font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>数织 C 档难度验收 · 样题试玩</h1>
+  <p class="sub">每个难度 5 道 C 档样题 · 数据为本地生成，<b>未写入正式题库</b>，不影响线上玩家 · 生成时间见构建脚本</p>
+
+  <div class="bar">
+    <label>难度 <select id="tier"></select></label>
+    <label>题号 <select id="idx"></select></label>
+    <button id="prev">上一题</button>
+    <button id="next">下一题</button>
+    <button id="baseline" class="toggle">对照：现有题库同档第 1 题</button>
+    <div class="spacer"></div>
+    <button id="check" class="primary">检查答案</button>
+    <button id="reveal">看答案</button>
+    <button id="reset">重来</button>
+  </div>
+
+  <div class="metrics" id="metrics"></div>
+  <div class="cmp" id="cmp"></div>
+  <div class="scroll"><table class="grid" id="grid"></table></div>
+  <div class="msg" id="msg"></div>
+  <div class="tip">左键涂黑 / 再点取消 · 右键打叉 · 按住拖动可连续标记 · 每 5 格有加深分隔线 · 「检查答案」只比对黑格是否正确</div>
+
+  <div class="note">
+    <b>C 档验收标准（精确可复算）</b><br>
+    1. <code>白拿线 = 0</code>：没有任何一行/列看一眼提示就能整行填死（合法摆放数 = 1 的线为 0 条）。<br>
+    2. <code>首轮确定格 ≤ 40%</code>（5×5 放宽到 60%）：开局第一轮推理不能涂掉一大片。<br>
+    3. <code>推理轮数 ≥ 4</code>（5×5 为 3）：必须多轮行列交替推敲才收敛。<br>
+    4. <code>纯逻辑可解 + 唯一解</code>：全程不需要猜，且答案唯一（已用求解器独立复核）。<br>
+    「每轮推进」是每一轮新确定的格子数序列 —— 数字越小、轮数越多，越需要一步步推。
+  </div>
+</div>
+
+<script>
+var SAMPLES = /*__SAMPLES__*/;
+(function(){
+  'use strict';
+  var $=function(id){return document.getElementById(id)};
+  var tierSel=$('tier'),idxSel=$('idx'),grid=$('grid'),msg=$('msg');
+  var cur={tier:null,idx:0,base:false},state=[],drag=null;
+
+  var keys=Object.keys(SAMPLES.tiers);
+  keys.forEach(function(k){var o=document.createElement('option');o.value=k;o.textContent=k+'  ('+SAMPLES.tiers[k].R+'×'+SAMPLES.tiers[k].C+')';tierSel.appendChild(o)});
+
+  function current(){
+    var t=SAMPLES.tiers[cur.tier];
+    if(cur.base) return t.baseline||null;
+    return t.list[cur.idx]||null;
+  }
+  function cellPx(C){return C<=15?28:C<=20?25:C<=30?20:14}
+  function clueH(C){return C<=15?4:C<=20?5:C<=30?7:12}
+  function syncIdx(){
+    var n=cur.base?1:SAMPLES.tiers[cur.tier].list.length;
+    idxSel.innerHTML='';
+    for(var i=0;i<n;i++){var o=document.createElement('option');o.value=i;o.textContent='第 '+(i+1)+' 题';idxSel.appendChild(o)}
+    idxSel.value=String(cur.base?0:cur.idx);
+    idxSel.disabled=cur.base;
+  }
+  function renderMetrics(p){
+    var m=p.metrics||{},out=[];
+    function chip(label,val,cls){out.push('<span class="chip '+(cls||'')+'">'+label+'<b>'+val+'</b></span>')}
+    chip('尺寸',p.R+'×'+p.C);
+    chip('白拿线',(m.freeLines==null?'—':m.freeLines+' / '+m.lines),m.freeLines===0?'good':'bad');
+    chip('首轮确定格',(m.firstPassPct==null?'—':Math.round(m.firstPassPct*100)+'%'),(m.firstPassPct<=0.4?'good':'bad'));
+    chip('推理轮数',m.rounds==null?'—':m.rounds,(m.rounds>=4?'good':'warn'));
+    chip('唯一解','已复核','good');
+    chip('纯逻辑可解',m.converged?'是':'否',m.converged?'good':'bad');
+    chip('C 档',m.pass?'达标':(cur.base?'不适用':'未达标'),m.pass?'good':'warn');
+    $('metrics').innerHTML=out.join('');
+    var b=SAMPLES.tiers[cur.tier].baselineMetrics;
+    $('cmp').innerHTML=cur.base
+      ? '当前是<b>现有正式题库</b>的第 1 题，用于和 C 档样题对比。'
+      : (b?'<b>同档现有题（对照）</b>：白拿线 '+b.freeLines+' / '+b.lines+
+          ' ｜ 首轮确定 '+Math.round(b.firstPassPct*100)+'% ｜ 推理轮数 '+b.rounds+
+          '　→　C 档样题把「开局白拿」压到 0、把首轮压到 10% 上下、轮数拉长。':'');
+  }
+  function render(){
+    var p=current();
+    if(!p){grid.innerHTML='<tr><td class="corner">该档暂无样题</td></tr>';$('metrics').innerHTML='';$('cmp').innerHTML='';return}
+    syncIdx();renderMetrics(p);
+    var R=p.R,C=p.C,px=cellPx(C),topH=clueH(C),leftW=Math.max.apply(null,p.rowClues.map(function(a){return a.length}))+1;
+    state=[];for(var r=0;r<R;r++){var row=[];for(var c=0;c<C;c++)row.push(0);state.push(row)}
+    var h='<tr><td class="corner" style="width:'+(leftW*17)+'px;height:'+(topH*15)+'px"></td>';
+    for(var c2=0;c2<C;c2++){
+      var cl=p.colClues[c2]||[0],sp='';
+      cl.forEach(function(v){sp+='<span>'+v+'</span>'});
+      h+='<td class="cc" style="width:'+px+'px;height:'+(topH*15)+'px;font-size:'+(px<=16?9:11)+'px"><div style="height:'+(topH*15-2)+'px">'+sp+'</div></td>';
+    }
+    h+='</tr>';
+    for(var r2=0;r2<R;r2++){
+      h+='<tr><td class="rc" style="height:'+px+'px;font-size:'+(px<=16?9:11)+'px">'+(p.rowClues[r2]||[0]).join(' ')+'</td>';
+      for(var c3=0;c3<C;c3++){
+        var sep=((c3+1)%5===0&&c3<C-1?' sep-r':'')+((r2+1)%5===0&&r2<R-1?' sep-b':'');
+        h+='<td class="cell'+sep+'" data-r="'+r2+'" data-c="'+c3+'" style="width:'+px+'px;height:'+px+'px"></td>';
+      }
+      h+='</tr>';
+    }
+    grid.innerHTML=h;
+    msg.textContent='';msg.className='msg';
+  }
+  function paint(r,c){
+    var td=grid.querySelector('[data-r="'+r+'"][data-c="'+c+'"]');
+    if(!td)return;
+    td.className='cell'+(td.dataset.sep||'');
+    if(state[r][c]===1)td.classList.add('filled');
+    else if(state[r][c]===2)td.classList.add('cross');
+    if(td.classList.contains('wrong')){}
+  }
+  function setCell(r,c,v,td){
+    state[r][c]=v;
+    var cls='cell'+(td.className.match(/sep-[rb]/g)||[]).map(function(s){return ' '+s}).join('');
+    td.className=cls+(v===1?' filled':v===2?' cross':'');
+  }
+  function apply(td,mode){
+    if(!td||!td.dataset||td.dataset.r===undefined)return;
+    var r=+td.dataset.r,c=+td.dataset.c;
+    setCell(r,c,mode,td);
+  }
+  grid.addEventListener('contextmenu',function(e){e.preventDefault()});
+  grid.addEventListener('mousedown',function(e){
+    var td=e.target.closest?e.target.closest('td.cell'):null;
+    if(!td)return;e.preventDefault();
+    var r=+td.dataset.r,c=+td.dataset.c;
+    var want=e.button===2?2:1;
+    var val=state[r][c]===want?0:want;
+    drag={mode:val};setCell(r,c,val,td);msg.textContent='';msg.className='msg';
+  });
+  grid.addEventListener('mouseover',function(e){
+    if(!drag)return;var td=e.target.closest?e.target.closest('td.cell'):null;if(td)apply(td,drag.mode);
+  });
+  window.addEventListener('mouseup',function(){drag=null});
+  grid.addEventListener('touchstart',function(e){
+    var td=e.target.closest?e.target.closest('td.cell'):null;if(!td)return;
+    var r=+td.dataset.r,c=+td.dataset.c;setCell(r,c,state[r][c]===1?0:1,td);
+  },{passive:true});
+
+  $('check').addEventListener('click',function(){
+    var p=current();if(!p)return;
+    var bad=0;
+    for(var r=0;r<p.R;r++)for(var c=0;c<p.C;c++){
+      var td=grid.querySelector('[data-r="'+r+'"][data-c="'+c+'"]');
+      var should=p.sol[r][c]==='1',isBlack=state[r][c]===1;
+      if(should!==isBlack){bad++;td.classList.add('wrong')}else td.classList.remove('wrong');
+    }
+    msg.textContent=bad?('还有 '+bad+' 格不对（已用红框标出）'):'全部正确，通关！';
+    msg.className='msg '+(bad?'bad':'ok');
+  });
+  $('reveal').addEventListener('click',function(){
+    var p=current();if(!p)return;
+    for(var r=0;r<p.R;r++)for(var c=0;c<p.C;c++){
+      var td=grid.querySelector('[data-r="'+r+'"][data-c="'+c+'"]');
+      setCell(r,c,p.sol[r][c]==='1'?1:0,td);td.classList.add('revealed');
+    }
+    msg.textContent='已显示答案（灰蓝格为涂黑格）';msg.className='msg';
+  });
+  $('reset').addEventListener('click',render);
+  $('prev').addEventListener('click',function(){if(cur.base)return;cur.idx=(cur.idx-1+SAMPLES.tiers[cur.tier].list.length)%SAMPLES.tiers[cur.tier].list.length;render()});
+  $('next').addEventListener('click',function(){if(cur.base)return;cur.idx=(cur.idx+1)%SAMPLES.tiers[cur.tier].list.length;render()});
+  idxSel.addEventListener('change',function(){cur.idx=+this.value;render()});
+  tierSel.addEventListener('change',function(){cur.tier=this.value;cur.idx=0;cur.base=false;$('baseline').classList.remove('on');render()});
+  $('baseline').addEventListener('click',function(){cur.base=!cur.base;this.classList.toggle('on',cur.base);render()});
+
+  cur.tier=keys[0];render();
+})();
+</script>
+</body>
+</html>
