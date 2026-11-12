@@ -35,5 +35,8 @@ site/deploy.secret
 /site/tmp/
 /tmp/
 
+# 经营日报产物（含账号名，只在本地/服务器生成，严禁入库或放进 site/ 静态目录）
+/reports/
+
 # 本地备份（题库/生成器的旧版本，不入库）
 *.bak-*
