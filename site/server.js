@@ -801,9 +801,10 @@ const MIME = {
   '.webmanifest': 'application/manifest+json',
 };
 
-function sendJSON(res, code, obj) {
+function sendJSON(res, code, obj, extraHeaders) {
   const body = JSON.stringify(obj);
-  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' });
+  const headers = Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, extraHeaders || {});
+  res.writeHead(code, headers);
   res.end(body);
 }
 
@@ -1059,7 +1060,10 @@ async function handleApi(req, res, url) {
   if (route === '/api/login' && req.method === 'POST') {
     const b = await readBody(req);
     const result = handleLogin(b.name, b.password, b.clientId);
-    return sendJSON(res, 200, result);
+    const hdr = {};
+    // 登录成功即签发玩家会话 Cookie，供内测游戏页面在服务端验身份
+    if (result.ok && b.clientId) hdr['Set-Cookie'] = playerCookie(req, String(b.clientId).slice(0, 64), PLAYER_TTL);
+    return sendJSON(res, 200, result, hdr);
   }
 
   // 退出登录：解绑「当前设备号 ↔ 账号」。
@@ -1079,7 +1083,23 @@ async function handleApi(req, res, url) {
       if (changed) { rebuildClientIndex(); saveUsers(); }
       else delete users.byClient[cid];
     }
-    return sendJSON(res, 200, { ok: true });
+    // 同步清掉玩家会话 Cookie，退出后立即失去内测游戏访问权
+    return sendJSON(res, 200, { ok: true }, { 'Set-Cookie': playerCookie(req, '', 0) });
+  }
+
+  // 内测门禁：把「已登录设备」换成 HttpOnly 签名 Cookie，并返回是否白名单玩家。
+  // 只认服务端 users 库里的绑定关系，前端传什么昵称都不影响判定。
+  if (route === '/api/session' && req.method === 'POST') {
+    const b = await readBody(req);
+    const cid = String(b.clientId || '').slice(0, 64);
+    const uid = cid ? uidOfClient(cid) : '';
+    const noStore = { 'Cache-Control': 'no-store' };
+    if (!uid) {
+      return sendJSON(res, 200, { ok: false, pilot: false },
+        Object.assign({ 'Set-Cookie': playerCookie(req, '', 0) }, noStore));
+    }
+    return sendJSON(res, 200, { ok: true, pilot: isPilotUid(uid) },
+      Object.assign({ 'Set-Cookie': playerCookie(req, cid, PLAYER_TTL) }, noStore));
   }
 
   // 开始一局：写入游玩日志（开始时间、难度），通关前 completed=false
@@ -1318,6 +1338,84 @@ async function handleApi(req, res, url) {
   return sendJSON(res, 404, { ok: false, error: 'not found' });
 }
 
+/* ============ 内测游戏门禁（仅白名单账号可访问） ============
+ * 数织 / 数和 已面向玩家开放；温度计 / 划斜线 / 点灯 / 数回 / 搭桥 仍在精调，
+ * 除白名单玩家外（含游客、其他注册账号）一律不可访问。
+ * 安全边界：前端隐藏入口只是体验，真正的拦截在 serveStatic —— 玩家身份以
+ * HMAC 签名的 HttpOnly Cookie 为准，Cookie 里只存 clientId，每次请求都回查
+ * uidOfClient(clientId)，所以退出登录解绑设备后 Cookie 立刻失效。
+ */
+const PILOT_NAMES = String(process.env.PILOT_NAMES || '闪电01')
+  .split(',').map(s => s.trim()).filter(Boolean);
+const PLAYER_COOKIE = 'shumi_ps';
+const PLAYER_SESSION_KEY = crypto.randomBytes(32); // 进程内：重启后由前端自动补签
+const PLAYER_TTL = 30 * 24 * 3600;
+const LIMITED_GAMES = new Set(['thermometers', 'slant', 'lightup', 'slitherlink', 'bridges']);
+const LIMITED_PAGES = new Set([
+  '/thermometers.html', '/slant.html', '/lightup.html', '/slitherlink.html', '/bridges.html',
+]);
+
+function playerSign(cid) {
+  return crypto.createHmac('sha256', PLAYER_SESSION_KEY).update(cid).digest('base64url');
+}
+function playerCookie(req, cid, maxAge) {
+  const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+  const host = String(req.headers.host || '').split(':')[0].toLowerCase();
+  const isLocal = host === 'localhost' || host === '127.0.0.1' || host === '::1';
+  // 线上反代有时不传 x-forwarded-proto：非本机域名一律按 https 处理
+  const secure = (proto === 'https' || req.socket.encrypted || (!isLocal && !proto)) ? '; Secure' : '';
+  const val = cid ? cid + '.' + playerSign(cid) : '';
+  return `${PLAYER_COOKIE}=${val}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`;
+}
+function readPlayerCookie(req) {
+  const raw = String(req.headers.cookie || '');
+  const m = raw.match(new RegExp('(?:^|;\\s*)' + PLAYER_COOKIE + '=([^;]+)'));
+  return m ? m[1] : '';
+}
+function playerUid(req) {
+  const raw = readPlayerCookie(req);
+  const i = raw.lastIndexOf('.');
+  if (i <= 0) return '';
+  const cid = raw.slice(0, i), sig = raw.slice(i + 1);
+  if (!cid || !safeEqual(sig, playerSign(cid))) return '';
+  return uidOfClient(cid); // 设备解绑（退出登录）后 Cookie 立即失效
+}
+function isPilotUid(uid) {
+  const u = users.byUid[uid];
+  return !!u && PILOT_NAMES.includes(String(u.name || '').trim());
+}
+function isPilotReq(req) { return isPilotUid(playerUid(req)); }
+
+// 白名单外访问受限游戏：返回 404（对外等同不存在），不进任何缓存、不被收录。
+// 页内自愈脚本：白名单玩家第一次直接输网址（还没 Cookie）时自动补签并重载。
+function gateBlocked(res) {
+  const html = '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<meta name="robots" content="noindex,nofollow">' +
+    '<title>暂未开放 · 数谜 ShuMi</title>' +
+    '<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;' +
+    'background:#0e1116;color:#e8ecf4;font:16px/1.8 system-ui,"Microsoft YaHei",sans-serif;text-align:center}' +
+    '.box{max-width:420px;padding:32px}h1{font-size:22px;margin:0 0 12px}p{color:#9aa6b6;margin:0 0 24px}' +
+    'a{display:inline-block;padding:10px 22px;border-radius:10px;background:#3E8BFF;color:#fff;text-decoration:none}</style>' +
+    '</head><body><div class="box"><h1>该游戏暂未开放</h1>' +
+    '<p>这款数谜还在内测调优中，目前仅对测试账号开放。</p>' +
+    '<a href="/index.html">返回游戏库</a></div>' +
+    '<script>(function(){var t=0;try{t=Number(sessionStorage.getItem("shumi_gate_t")||0)}catch(e){}' +
+    'var now=Date.now();if(now-t<15000)return;try{sessionStorage.setItem("shumi_gate_t",String(now))}catch(e){}' +
+    'var cid="";try{cid=localStorage.getItem("shumi_client_id")||""}catch(e){}if(!cid)return;' +
+    'fetch("/api/session",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",' +
+    'body:JSON.stringify({clientId:cid})}).then(function(r){return r.json()})' +
+    '.then(function(d){if(d&&d.pilot)location.replace(location.href)}).catch(function(){})})();</script>' +
+    '</body></html>';
+  res.writeHead(404, {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': 'no-store, no-cache, must-revalidate',
+    'X-Robots-Tag': 'noindex, nofollow',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  res.end(html);
+}
+
 /* ============ 静态托管 ============ */
 function forbidStatic(res) {
   res.writeHead(403, {
@@ -1338,6 +1436,13 @@ function serveStatic(req, res, url) {
   // 特别重要：deploy.secret 是 Gitee WebHook 令牌，曾可被公网直接下载。
   if (/\.secret(\.tmp)?$/i.test(rel) || /^\/tools\//i.test(rel) ||
       (/^\/\./i.test(rel) && !/^\/\.well-known\//i.test(rel))) return forbidStatic(res);
+  // 内测游戏硬门禁：5 个独立页 + 旧的 puzzle.html?g= 集合页入口。
+  // 用归一化后的 rel 判断，/ 编码、点路径、大小写等变形都绕不过去。
+  const relLower = rel.toLowerCase();
+  const gKey = String(url.searchParams.get('g') || '').toLowerCase();
+  const isLimited = LIMITED_PAGES.has(relLower) ||
+    (relLower === '/puzzle.html' && LIMITED_GAMES.has(gKey));
+  if (isLimited && !isPilotReq(req)) return gateBlocked(res);
   fs.stat(full, (err, st) => {
     if (err || !st.isFile()) {
       // SPA 兜底：找不到就回 index.html
@@ -1360,6 +1465,8 @@ function serveStatic(req, res, url) {
       };
       // 管理后台页面本身也禁止任何缓存（其中不含数据，但避免登录态残留）
       if (rel === '/admin.html') headers['Cache-Control'] = 'no-store, no-cache, must-revalidate';
+      // 内测页面连白名单玩家也不做协商缓存，避免登录态相关内容落到共享缓存
+      if (isLimited) headers['Cache-Control'] = 'no-store, no-cache, must-revalidate';
       res.writeHead(200, headers);
       res.end(buf);
     });

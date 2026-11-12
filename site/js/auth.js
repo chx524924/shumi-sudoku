@@ -218,5 +218,43 @@
     return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
+  /* ---------- 内测游戏门禁（仅展示层） ----------
+   * 真正的拦截在 server.js 的 serveStatic，前端只负责三件事：
+   *   ① 白名单玩家立即显示 5 个内测卡片（同步，避免异步请求期间闪烁）；
+   *   ② 每个页面静默换一次 HttpOnly 会话 Cookie，供服务端验身份；
+   *   ③ 用服务端返回的 pilot 覆盖本地判定 —— 伪造 localStorage 昵称也没用。
+   */
+  const PILOT_LOCAL = ['闪电01'];
+  function applyPilot(on) {
+    try { document.documentElement.classList.toggle('is-pilot', !!on); } catch (e) {}
+  }
+  function syncPilot() {
+    let cid = '';
+    let logged = false;
+    try {
+      cid = clientId();
+      logged = localStorage.getItem(LS_LOGIN) === '1' || !!getName();
+    } catch (e) { return; }
+    if (!logged) { applyPilot(false); return; } // 游客不发请求
+    return fetch('/api/session', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ clientId: cid }),
+    }).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { applyPilot(!!(d && d.pilot)); })
+      .catch(function () {});
+  }
+  try { applyPilot(PILOT_LOCAL.indexOf(getName()) >= 0); } catch (e) {}
+  syncPilot();
+  // 登录 / 注册 / 退出后身份变化：退出时立刻收起入口，不再发请求，
+  // 避免 /api/logout 解绑完成前 /api/session 又把白名单状态判回来。
+  try {
+    window.addEventListener('shumi:auth', function (e) {
+      if (e && e.detail && !e.detail.loggedIn) applyPilot(false);
+      else syncPilot();
+    });
+  } catch (e) {}
+
   global.Auth = { clientId, getName, uid, isLoggedIn, requireSession, open, logout, renderBadge };
 })(window);

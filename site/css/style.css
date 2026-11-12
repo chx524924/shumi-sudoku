@@ -1089,3 +1089,19 @@ body.variant-outside .game-ab.game-mode .board-wrap{--b:clamp(220px, min(calc(10
 .games-sub .sub-pill{display:inline-flex;align-items:center;font-size:15px;font-weight:700;color:var(--text)}
 .games-sub .sub-pill::before{content:'';width:3px;height:15px;border-radius:2px;background:var(--accent);margin-right:8px}
 .games-sub .sub-note{font-size:12.5px;color:var(--text-3);line-height:1.6}
+
+/* ===== 内测游戏入口门禁（展示层） =====
+   5 款仍在精调的数谜只对白名单玩家显示；html.is-pilot 由 js/auth.js
+   按服务端 /api/session 的判定加类。安全兜底在 server.js 的 serveStatic：
+   即使有人改前端或伪造昵称，直接输网址也只会拿到 404。
+   用属性选择器统一覆盖：首页卡片、底部大集合、琅琊榜入口、puzzle.html?g= 旧链接。 */
+html:not(.is-pilot) a[href$="thermometers.html"],
+html:not(.is-pilot) a[href$="slant.html"],
+html:not(.is-pilot) a[href$="lightup.html"],
+html:not(.is-pilot) a[href$="slitherlink.html"],
+html:not(.is-pilot) a[href$="bridges.html"],
+html:not(.is-pilot) a[href*="g=thermometers"],
+html:not(.is-pilot) a[href*="g=slant"],
+html:not(.is-pilot) a[href*="g=lightup"],
+html:not(.is-pilot) a[href*="g=slitherlink"],
+html:not(.is-pilot) a[href*="g=bridges"]{display:none !important}
