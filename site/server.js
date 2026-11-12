@@ -916,7 +916,10 @@ function adminSession(req) {
 }
 function adminSetCookie(req, token, maxAge) {
   const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
-  const secure = (proto === 'https' || req.socket.encrypted) ? '; Secure' : '';
+  const host = String(req.headers.host || '').split(':')[0].toLowerCase();
+  const isLocal = host === 'localhost' || host === '127.0.0.1' || host === '::1';
+  // 线上反代有时不传 x-forwarded-proto：非本机域名一律按 https 处理，确保 Cookie 带 Secure
+  const secure = (proto === 'https' || req.socket.encrypted || (!isLocal && !proto)) ? '; Secure' : '';
   return `${ADMIN_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure}`;
 }
 function safeEqual(a, b) {
@@ -1316,24 +1319,25 @@ async function handleApi(req, res, url) {
 }
 
 /* ============ 静态托管 ============ */
+function forbidStatic(res) {
+  res.writeHead(403, {
+    'Content-Type': 'text/plain; charset=utf-8',
+    'Cache-Control': 'no-store, no-cache, must-revalidate',
+  });
+  return res.end('Forbidden');
+}
 function serveStatic(req, res, url) {
   const full = safePath(url.pathname);
-  if (!full) { res.writeHead(403); return res.end('Forbidden'); }
+  if (!full) return forbidStatic(res);
   // 私密数据目录：users.json 含邮箱/密码哈希/设备号，scores.json、puzzles.json 与 .bak 备份
   // 也不该被公网直接下载。前端只需要下面两份清单，其余一律 403。
   // 用 safePath 归一化后的真实路径判断，避免 %2f 之类的编码绕过。
   const rel = full.slice(ROOT.length).replace(/\\/g, '/');
-  if (/^\/data\//i.test(rel) && !/^\/data\/(levels|sudoku-bank)\.json$/i.test(rel)) {
-    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
-    return res.end('Forbidden');
-  }
+  if (/^\/data\//i.test(rel) && !/^\/data\/(levels|sudoku-bank)\.json$/i.test(rel)) return forbidStatic(res);
   // 密钥文件（deploy.secret / admin.secret 及其 .tmp）、服务端工具脚本、点文件一律禁止静态访问。
   // 特别重要：deploy.secret 是 Gitee WebHook 令牌，曾可被公网直接下载。
   if (/\.secret(\.tmp)?$/i.test(rel) || /^\/tools\//i.test(rel) ||
-      (/^\/\./i.test(rel) && !/^\/\.well-known\//i.test(rel))) {
-    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
-    return res.end('Forbidden');
-  }
+      (/^\/\./i.test(rel) && !/^\/\.well-known\//i.test(rel))) return forbidStatic(res);
   fs.stat(full, (err, st) => {
     if (err || !st.isFile()) {
       // SPA 兜底：找不到就回 index.html
