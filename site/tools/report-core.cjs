@@ -74,6 +74,7 @@ function summarize(list) {
   return {
     starts: list.length, done,
     devices: devices.size, accounts: accounts.size,
+    timed: times.length, // 已通关且上报了用时的局数（ ≠ done：有些通关局 time 为 0/空）
     timeTotal: times.reduce((a, b) => a + b, 0),
     timeAvg: avg(times), timeMin: times.length ? Math.min(...times) : 0,
     timeMax: times.length ? Math.max(...times) : 0,
@@ -207,4 +208,74 @@ function toCSV(dayRows) {
   return '\ufeff' + lines.join('\r\n');
 }
 
-module.exports = { build, toCSV, GAME_NAME, gname, bjDay, bjTime, mmss, avg, summarize, detailRows };
+/**
+ * 按「所选时间窗口」生成排行榜，输入必须是已按范围裁剪的 dayRows。
+ * 与「每日汇总」完全同源（同一份 dayRows），不是全站历史累计。
+ *
+ * 口径（别把换算当实测）：
+ *   [实测] 通关数 done、开局数 starts、已完成局用时 timeTotal、错误数 mistakes
+ *   [换算] 名次/占比/平均用时/通关率 —— 由上述实测值计算
+ *   [缺失] 未通关/放弃局没有结束时间与用时，一律不计入「游玩总时长」
+ *
+ * 返回：
+ *   timeRank    —— 每个游戏的游玩总时长排名（降序）
+ *   clearByGame —— 每个游戏的通关次数排名（降序）+ 按难度拆分的通关数
+ *   clearRank   —— 「游戏 × 难度」通关次数明细排名（降序）
+ */
+function rankingsFor(windowRows) {
+  const tMap = {}, cMap = {}, gMap = {};
+  let allTime = 0, allDone = 0;
+  for (const d of (windowRows || [])) {
+    for (const g of (d.games || [])) {
+      const t = tMap[g.game] || (tMap[g.game] = {
+        game: g.game, name: gname(g.game), timeTotal: 0, timed: 0, starts: 0, done: 0,
+      });
+      t.timeTotal += Number(g.timeTotal) || 0;
+      t.timed += Number(g.timed) || 0;
+      t.starts += Number(g.starts) || 0;
+      t.done += Number(g.done) || 0;
+      allTime += Number(g.timeTotal) || 0;
+    }
+    for (const x of (d.details || [])) {
+      const game = x.game || '(未标注)', level = x.level || '—';
+      const key = game + '\u0000' + level;
+      const c = cMap[key] || (cMap[key] = {
+        game, name: gname(game), level,
+        done: 0, starts: 0, timeTotal: 0, timed: 0, mistakes: 0,
+      });
+      const G = gMap[game] || (gMap[game] = {
+        game, name: gname(game), done: 0, starts: 0, timeTotal: 0, timed: 0, mistakes: 0, levels: {},
+      });
+      for (const o of [c, G]) {
+        o.done += Number(x.done) || 0;
+        o.starts += Number(x.starts) || 0;
+        o.timeTotal += Number(x.timeTotal) || 0;
+        o.timed += Number(x.timed) || 0;
+        o.mistakes += Number(x.mistakes) || 0;
+      }
+      G.levels[level] = (G.levels[level] || 0) + (Number(x.done) || 0);
+      allDone += Number(x.done) || 0;
+    }
+  }
+  const finish = o => Object.assign({}, o, {
+    timeAvg: o.timed ? o.timeTotal / o.timed : 0,
+    rate: o.starts ? o.done / o.starts * 100 : 0,
+    mistakesAvg: o.done ? o.mistakes / o.done : 0,
+  });
+  const timeRank = Object.values(tMap).map(t => Object.assign(finish(t), {
+    share: allTime ? t.timeTotal / allTime * 100 : 0,
+  })).sort((a, b) => (b.timeTotal - a.timeTotal) || (b.starts - a.starts));
+  const clearRank = Object.values(cMap).map(finish)
+    .sort((a, b) => (b.done - a.done) || (b.starts - a.starts));
+  const clearByGame = Object.values(gMap).map(G => Object.assign(finish(G), {
+    share: allDone ? G.done / allDone * 100 : 0,
+    levels: Object.entries(G.levels).map(([level, done]) => ({ level, done }))
+      .sort((a, b) => (b.done - a.done) || String(a.level).localeCompare(String(b.level), 'zh-CN')),
+  })).sort((a, b) => (b.done - a.done) || (b.starts - a.starts));
+  return {
+    timeRank, clearRank, clearByGame,
+    totals: { timeTotal: allTime, done: allDone, timed: timeRank.reduce((s, t) => s + t.timed, 0) },
+  };
+}
+
+module.exports = { build, toCSV, rankingsFor, GAME_NAME, gname, bjDay, bjTime, mmss, avg, summarize, detailRows };

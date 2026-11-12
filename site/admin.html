@@ -56,6 +56,9 @@ th:first-child,td:first-child,th.l,td.l{text-align:left}
 tbody tr:hover td{background:rgba(62,139,255,.06)}
 td.dim,span.dim{color:var(--text-3)}
 td.ok{color:var(--success);font-weight:600}
+.lv{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;background:var(--surface-3);color:var(--text-2);margin:1px 4px 1px 0;white-space:nowrap}
+.lv b{color:var(--text);font-family:var(--mono)}
+.rk{font-family:var(--mono);color:var(--text-3)}
 details{margin:8px 0;border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:0 16px}
 summary{cursor:pointer;padding:11px 0;font-size:13px;color:var(--text-2)}
 details[open] summary{border-bottom:1px solid var(--line);color:var(--accent)}
@@ -134,11 +137,36 @@ code{font-family:var(--mono);font-size:12px;background:var(--surface-3);padding:
   <h2>每日明细</h2>
   <div id="details"></div>
 
-  <h2>各游戏累计表现</h2>
+  <h2>游戏游玩总时长排名 <span class="sub" id="rank-range-1"></span></h2>
+  <div class="scroll"><table>
+    <thead><tr><th>#</th><th class="l">游戏</th><th class="l">ID</th><th>游玩总时长</th><th>时长占比</th>
+      <th>有计时通关局</th><th>通关</th><th>开局</th><th>平均每局</th><th>通关率</th></tr></thead>
+    <tbody id="time-rank-body"></tbody>
+  </table></div>
+  <div class="small"><span class="tag t-real">实测</span>总时长 = 时间窗口内所有「已通关且上报用时」对局用时之和；
+    <span class="tag t-miss">缺失</span>未通关 / 中途放弃的对局没有结束时间，一律不计入（所以它不是「真实在线时长」）；占比、平均每局为换算值。</div>
+
+  <h2>通关次数排名 · 按游戏（区分难度） <span class="sub" id="rank-range-2"></span></h2>
+  <div class="scroll"><table>
+    <thead><tr><th>#</th><th class="l">游戏</th><th>通关次数</th><th>占比</th><th>开局</th><th>通关率</th>
+      <th>总时长</th><th>平均用时</th><th class="l">各难度通关数</th></tr></thead>
+    <tbody id="clear-game-body"></tbody>
+  </table></div>
+  <div class="small">难度取开局时上报的 <code>level</code> 原值（如 <code>5x5</code>、<code>10x10</code>、<code>每日谜题</code>）；同一难度的不同期号合并计数。下方明细表按「游戏 × 难度」逐条展开。</div>
+
+  <h2>通关次数排名 · 游戏 × 难度明细 <span class="sub" id="rank-range-3"></span></h2>
+  <div class="scroll" style="max-height:480px"><table>
+    <thead><tr><th>#</th><th class="l">游戏</th><th class="l">难度</th><th>通关次数</th><th>开局</th>
+      <th>通关率</th><th>总时长</th><th>平均用时</th><th>平均错误</th></tr></thead>
+    <tbody id="clear-detail-body"></tbody>
+  </table></div>
+
+  <h2>各游戏累计表现 <span class="sub">建站至今全量</span></h2>
   <div class="scroll"><table>
     <thead><tr><th class="l">游戏</th><th class="l">ID</th><th>开局</th><th>通关</th><th>通关率</th><th>活跃设备</th><th>总时长</th><th>平均用时</th><th>平均错误</th></tr></thead>
     <tbody id="game-body"></tbody>
   </table></div>
+  <div class="small">口径提醒：本表是<b>建站至今全量累计</b>，不随上方时间范围变化；上面三个排行榜按所选时间范围统计。</div>
 
   <h2>注册账号</h2>
   <div class="scroll"><table>
@@ -263,6 +291,42 @@ code{font-family:var(--mono);font-size:12px;background:var(--surface-3);padding:
         '<td>' + (d.timeMax ? mmss(d.timeMax) : '<span class="dim">—</span>') + '</td>' +
         '<td>' + (d.done ? d.mistakesAvg.toFixed(2) : '<span class="dim">—</span>') + '</td></tr>';
     }).join('') || '<tr><td colspan="12" class="l dim">暂无数据</td></tr>';
+
+    /* ---------- 排行榜：与「每日汇总」同源、同时间窗口 ---------- */
+    var rangeTxt = R.range ? ('（' + (R.range.from || '—') + ' ~ ' + (R.range.to || '—') + ' · ' + R.range.days + ' 天窗口）') : '';
+    ['rank-range-1', 'rank-range-2', 'rank-range-3'].forEach(function (id) { $(id).textContent = rangeTxt; });
+    function dur(s) {
+      s = Math.max(0, Math.round(Number(s) || 0));
+      return s >= 3600 ? Math.floor(s / 3600) + 'h' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') + 'm' : mmss(s);
+    }
+    var RK = R.rankings || { timeRank: [], clearByGame: [], clearRank: [] };
+    $('time-rank-body').innerHTML = (RK.timeRank || []).map(function (g, i) {
+      return '<tr><td class="rk">' + (i + 1) + '</td><td class="l"><b>' + esc(g.name) + '</b></td>' +
+        '<td class="l dim">' + esc(g.game) + '</td><td><b>' + dur(g.timeTotal) + '</b></td>' +
+        '<td>' + g.share.toFixed(1) + '%</td><td>' + g.timed + '</td><td>' + g.done + '</td><td>' + g.starts + '</td>' +
+        '<td>' + (g.timeAvg ? mmss(g.timeAvg) : '<span class="dim">—</span>') + '</td>' +
+        '<td>' + g.rate.toFixed(1) + '%</td></tr>';
+    }).join('') || '<tr><td colspan="10" class="l dim">该时间范围内暂无数据</td></tr>';
+
+    $('clear-game-body').innerHTML = (RK.clearByGame || []).map(function (g, i) {
+      var chips = (g.levels || []).filter(function (l) { return l.done > 0; }).map(function (l) {
+        return '<span class="lv">' + esc(l.level) + ' <b>' + l.done + '</b></span>';
+      }).join('') || '<span class="dim">—</span>';
+      return '<tr><td class="rk">' + (i + 1) + '</td><td class="l"><b>' + esc(g.name) + '</b></td>' +
+        '<td><b>' + g.done + '</b></td><td>' + g.share.toFixed(1) + '%</td><td>' + g.starts + '</td>' +
+        '<td>' + g.rate.toFixed(1) + '%</td><td>' + (g.timeTotal ? dur(g.timeTotal) : '<span class="dim">—</span>') + '</td>' +
+        '<td>' + (g.timeAvg ? mmss(g.timeAvg) : '<span class="dim">—</span>') + '</td>' +
+        '<td class="l">' + chips + '</td></tr>';
+    }).join('') || '<tr><td colspan="9" class="l dim">该时间范围内暂无通关记录</td></tr>';
+
+    $('clear-detail-body').innerHTML = (RK.clearRank || []).filter(function (x) { return x.done > 0; })
+      .map(function (x, i) {
+        return '<tr><td class="rk">' + (i + 1) + '</td><td class="l">' + esc(x.name) + '</td>' +
+          '<td class="l">' + esc(x.level) + '</td><td><b>' + x.done + '</b></td><td>' + x.starts + '</td>' +
+          '<td>' + x.rate.toFixed(1) + '%</td><td>' + (x.timeTotal ? dur(x.timeTotal) : '<span class="dim">—</span>') + '</td>' +
+          '<td>' + (x.timeAvg ? mmss(x.timeAvg) : '<span class="dim">—</span>') + '</td>' +
+          '<td>' + (x.done ? x.mistakesAvg.toFixed(2) : '<span class="dim">—</span>') + '</td></tr>';
+      }).join('') || '<tr><td colspan="9" class="l dim">该时间范围内暂无通关记录</td></tr>';
 
     $('game-body').innerHTML = R.gameRows.map(function (g) {
       return '<tr><td class="l"><b>' + esc(g.name) + '</b></td><td class="l dim">' + esc(g.game) + '</td>' +

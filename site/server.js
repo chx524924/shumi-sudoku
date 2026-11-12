@@ -1007,9 +1007,12 @@ async function handleAdminApi(req, res, url, route) {
   if (route === '/api/admin/report' && req.method === 'GET') {
     const days = Math.min(366, Math.max(1, Number(url.searchParams.get('days')) || 30));
     const r = ReportCore.build(DATA_DIR);
+    const windowRows = r.dayRows.slice(0, days);
     return sendAdmin(res, 200, {
       ok: true, generatedAt: r.generatedAt, snapshots: r.snapshots, totals: r.totals,
-      days: r.dayRows.slice(0, days), gameRows: r.gameRows, lastLogin: r.lastLogin,
+      days: windowRows, gameRows: r.gameRows, lastLogin: r.lastLogin,
+      // 排行榜与「每日汇总」同源、同时间窗口（7/30/90/全部），不是全站历史累计
+      rankings: ReportCore.rankingsFor(windowRows), range: { days, from: windowRows.length ? windowRows[windowRows.length - 1].day : null, to: windowRows.length ? windowRows[0].day : null },
       users: r.users, errors: r.errors,
     });
   }
