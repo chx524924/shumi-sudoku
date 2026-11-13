@@ -22,22 +22,17 @@
 const fs = require('fs');
 const path = require('path');
 const M = require('./nonogram-c-metrics.cjs');
+const Presets = require('./nonogram-difficulty-presets.cjs');
 const ROOT = path.join(__dirname, '..');
 global.window = global;
 require(path.join(ROOT, 'js', 'nonogram.js'));
 const N = global.Nonogram;
 
-/* 用户 2026-11-13 指定的首轮确定格比例目标（闭区间） */
-const TIERS = [
-  { key: '5x5',     R: 5,  C: 5,  target: [0.23, 0.25],  minR: 3, maxOne: null, mode: 'pattern',  budgetMs: 60000  },
-  { key: '10x10',   R: 10, C: 10, target: [0.20, 0.25],  minR: 4, maxOne: 0.45, mode: 'pattern',  budgetMs: 90000  },
-  { key: '15x15',   R: 15, C: 15, target: [0.14, 0.16],  minR: 4, maxOne: null, mode: 'generate', budgetMs: 150000 },
-  { key: '20x20',   R: 20, C: 20, target: [0.08, 0.09],  minR: 4, maxOne: null, mode: 'generate', budgetMs: 180000 },
-  { key: '25x25',   R: 25, C: 25, target: [0.06, 0.07],  minR: 4, maxOne: null, mode: 'generate', budgetMs: 180000 },
-  { key: 'daily',   R: 25, C: 30, target: [0.045, 0.055], minR: 4, maxOne: null, mode: 'generate', budgetMs: 210000 },
-  { key: 'weekly',  R: 30, C: 30, target: [0.03, 0.04],  minR: 4, maxOne: null, mode: 'generate', budgetMs: 240000 },
-  { key: 'monthly', R: 50, C: 50, target: [0.015, 0.025], minR: 4, maxOne: null, mode: 'generate', budgetMs: 300000 },
-];
+/* 难度参数抽到 nonogram-difficulty-presets.cjs：默认 c-target（用户 2026-11-13 验收通过的正式档），
+   可用 NONOGRAM_PRESET=<name> 切换，方便以后做简单版而不必改本文件。 */
+const PRESET_NAME = process.env.NONOGRAM_PRESET || Presets.DEFAULT;
+const TIERS = Presets.get(PRESET_NAME);
+
 /* 中小棋盘可用低密度压首轮；50x50 低密度会让 N.generate 的唯一解精炼几乎跑不出结果，
    实测 315s 未产出，因此超大棋盘改用高密度快速拿种子，再靠爬山降密度。 */
 const FILLS_SMALL = [0.22, 0.26, 0.30, 0.34, 0.38, 0.42];
@@ -231,32 +226,47 @@ function main() {
   const outPath = process.argv[2] || path.join(ROOT, 'tmp', 'nonogram-c-samples.json');
   const perTier = Math.max(1, Number(process.argv[3] || 5));
   const only = process.argv[4] ? process.argv[4].split(',') : null;
-  const out = { generatedAt: Date.now(), perTier, mode: 'target-first-pass', tiers: {} };
+  /* 正式题库全量出题（EXACT_ONLY=1）：
+       PER_ITEM_MS 每题预算，总预算 = 题数 × 每题预算（默认走旧的「单档总预算」）；
+       只收命中目标区间的题，按答案去重，避免正式题库混入「近似」题或重复图案。 */
+  const perItemMs = Math.max(0, Number(process.env.PER_ITEM_MS || 0));
+  const exactOnly = process.env.EXACT_ONLY === '1';
+  const quiet = process.env.QUIET === '1';
+  const out = { generatedAt: Date.now(), perTier, preset: PRESET_NAME,
+    mode: exactOnly ? 'formal' : 'target-first-pass', tiers: {} };
   for (const tier of TIERS) {
     if (only && only.indexOf(tier.key) < 0) continue;
     const t0 = Date.now();
-    const list = [];
-    const end = Date.now() + tier.budgetMs;
-    for (let i = 0; i < perTier && Date.now() < end; i++) {
-      const slot = Math.min(end, Date.now() + Math.ceil(tier.budgetMs / perTier));
-      // 并行出单题时可用 SEED_VARIANT 指定不同的旧样题起点，避免 5 个进程同起点
-      const variant = process.env.SEED_VARIANT != null ? Number(process.env.SEED_VARIANT) : i;
+    const list = [], seen = new Set();
+    const totalMs = perItemMs ? perItemMs * perTier : tier.budgetMs;
+    const perItem = perItemMs || Math.ceil(tier.budgetMs / perTier);
+    const end = Date.now() + totalMs;
+    const maxTries = perTier * 4;
+    for (let t = 0; list.length < perTier && t < maxTries && Date.now() < end; t++) {
+      const slot = Math.min(end, Date.now() + perItem);
+      // 并行出单题时 SEED_VARIANT 指定不同旧样题起点；单进程多题时按题号继续轮转
+      const variant = process.env.SEED_VARIANT != null ? Number(process.env.SEED_VARIANT) + t : t;
       const res = buildOne(tier, slot, variant);
-      if (res.puzzle) list.push({ ...res.puzzle, attempts: res.attempts, exact: res.exact });
-      process.stdout.write(`  ${tier.key} ${list.length}/${perTier} ` +
-        `(第${i + 1}题: ${res.puzzle ? (res.exact ? '命中目标' : '近似') : '未产出'}, 爬山 ${res.attempts} 步, ` +
-        `首轮 ${res.puzzle ? (res.puzzle.metrics.firstPassPct * 100).toFixed(1) + '%' : '—'})\n`);
-      if (!res.exact && Date.now() >= end) break;
+      if (!res.puzzle) continue;
+      if (exactOnly && !res.exact) continue;
+      const sig = res.puzzle.solution.map(row => row.map(v => v ? '1' : '0').join('')).join('/');
+      if (seen.has(sig)) continue;
+      seen.add(sig);
+      list.push({ ...res.puzzle, attempts: res.attempts, exact: res.exact });
+      if (!quiet && (perTier <= 5 || list.length % 25 === 0)) {
+        process.stdout.write(`  ${tier.key} ${list.length}/${perTier} ` +
+          `(命中=${res.exact}, 爬山 ${res.attempts} 步, 首轮 ${(res.puzzle.metrics.firstPassPct * 100).toFixed(1)}%)\n`);
+      }
     }
     const passed = list.filter(p => p.exact).length;
     out.tiers[tier.key] = { R: tier.R, C: tier.C, target: tier.target,
       list, passed, sec: +((Date.now() - t0) / 1000).toFixed(1) };
-    console.log(`=== ${tier.key} (${tier.R}x${tier.C}) 目标 ${(tier.target[0] * 100).toFixed(0)}-${(tier.target[1] * 100).toFixed(0)}% ` +
-      `产出 ${list.length} 题，命中 ${passed} 题，耗时 ${out.tiers[tier.key].sec}s`);
+    console.log(`=== ${tier.key} (${tier.R}x${tier.C}) 目标 ${(tier.target[0] * 100).toFixed(1)}-${(tier.target[1] * 100).toFixed(1)}% ` +
+      `产出 ${list.length}/${perTier} 题，命中 ${passed} 题，耗时 ${out.tiers[tier.key].sec}s`);
   }
   fs.mkdirSync(path.dirname(outPath), { recursive: true });
   fs.writeFileSync(outPath, JSON.stringify(out));
   console.log('写入:', outPath);
 }
 if (require.main === module) main();
-module.exports = { TIERS, evaluate, costOf, hit, hill, findSeedPattern, findSeedGenerate, previousSeeds, pack };
+module.exports = { TIERS, PRESET_NAME, evaluate, costOf, hit, hill, findSeedPattern, findSeedGenerate, previousSeeds, pack };

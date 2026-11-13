@@ -127,9 +127,9 @@ var SAMPLES = /*__SAMPLES__*/;
     var b=T.baselineMetrics;
     var hitN=(T.list||[]).filter(function(x){return x.metrics&&x.metrics.firstHit}).length;
     $('cmp').innerHTML=cur.base
-      ? '当前是<b>现有正式题库</b>的第 1 题，用于和本轮样题对比；它不参与首轮比例目标。'
+      ? '当前是<b>改版前题库</b>的第 1 题（打包时快照，正式题库已换成 C 档），用于和本轮样题对比；它不参与首轮比例目标。'
       : '<b>本档命中 '+hitN+' / '+(T.list||[]).length+' 题</b>（首轮确定格落在 '+Math.round(t[0]*100)+'-'+Math.round(t[1]*100)+'% 内）'+
-        (b?'　｜　<b>现有正式题对照</b>：白拿线 '+b.freeLines+' / '+b.lines+
+        (b?'　｜　<b>改版前题目对照</b>：白拿线 '+b.freeLines+' / '+b.lines+
           ' ｜ 首轮确定 '+(b.firstPassPct*100).toFixed(1)+'% ｜ 推理轮数 '+b.rounds+' ｜ 线索「1」占比 '+Math.round(b.onePct*100)+'%':'');
   }
   function render(){
