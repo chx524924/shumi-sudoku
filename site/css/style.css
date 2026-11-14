@@ -816,22 +816,40 @@ body.game-page{background-image:linear-gradient(to right,transparent calc(100% -
   body.game-page{background-image:none}
 }
 
-/* ===== 游戏页：D区 今日榜单（小字号） + 隐藏 C区 冗余信息 ===== */
+/* ===== 游戏页：D区 最快榜单（只留一层卡片，把宽度让给用户名） ===== */
+/* D 区只有 160px：原来 .rank-d 与内层 .rank-panel 各套一层边框+内边距，
+   再叠上 26px 名次列与大 gap，昵称列被挤到只剩几个像素，名字几乎看不出来。 */
 .game-ab .zone-d .rank-d{
-  border:1px solid var(--line);border-radius:12px;
-  background:var(--surface);padding:10px 12px;
+  border:1px solid var(--line);border-radius:10px;
+  background:var(--surface);padding:7px 8px 6px;
 }
-.game-ab .zone-d .rank-d .sp-header,
-.game-ab .zone-d .rank-d .rank-card{background:transparent;border:none;padding:0;margin:0}
-.game-ab .zone-d .rank-d .rank-list{max-height:340px;overflow:auto}
-.game-ab .zone-d .c-title{font-size:11px}
-.game-ab .zone-d .rank-tab{font-size:11.5px;padding:6px 0}
-.game-ab .zone-d .rank-entry,.game-ab .zone-d .rank-row{font-size:11.5px;padding:6px 8px}
-.game-ab .zone-d .rank-name,.game-ab .zone-d .rn{font-size:11.5px}
-.game-ab .zone-d .rank-detail,.game-ab .zone-d .rank-hint,.game-ab .zone-d .rank-empty{font-size:10.5px}
-.game-ab .zone-d .rank-score,.game-ab .zone-d .rs{font-size:11.5px}
-.game-ab .zone-d .rk{font-size:11px}
-.game-ab .zone-d .rank-pos{width:20px;height:20px;font-size:10.5px}
+/* 内层榜单卡不再重复套边框/背景/留白 */
+.game-ab .zone-d .rank-d .rank-panel,
+.game-ab .zone-d .rank-d .rank-card,
+.game-ab .zone-d .rank-d .sp-header{
+  background:transparent;border:none;border-radius:0;padding:0;margin:0;
+}
+.game-ab .zone-d .rank-d .sp-header{margin-bottom:5px}
+.game-ab .zone-d .rank-d .sp-title{font-size:13px}
+.game-ab .zone-d .c-title{font-size:12px}
+.game-ab .zone-d .rank-tabs{padding:2px;gap:2px;margin-bottom:5px}
+.game-ab .zone-d .rank-tab{font-size:12px;padding:4px 0;border-radius:6px}
+.game-ab .zone-d .rank-d .rank-list{gap:4px;max-height:340px;overflow:auto}
+.game-ab .zone-d .rank-entry,.game-ab .zone-d .rank-row{
+  font-size:12.5px;padding:4px 5px;border-radius:7px;gap:5px;
+}
+/* 名次列 26px→14px，minmax(0,1fr) 把剩余宽度全部给昵称列 */
+.game-ab .zone-d .rank-row{grid-template-columns:14px minmax(0,1fr) auto}
+.game-ab .zone-d .rank-row.me{border:none;box-shadow:inset 0 0 0 1px #2A4A7A}
+.game-ab .zone-d .rank-name,.game-ab .zone-d .rn{
+  font-size:12.5px;font-weight:600;color:var(--text);
+  min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.game-ab .zone-d .rank-detail,.game-ab .zone-d .rank-hint,.game-ab .zone-d .rank-empty{font-size:11px}
+.game-ab .zone-d .rank-hint{padding:4px 0 0;margin:0;line-height:1.4}
+.game-ab .zone-d .rank-score,.game-ab .zone-d .rs{font-size:12px}
+.game-ab .zone-d .rk{font-size:12px}
+.game-ab .zone-d .rank-pos{width:18px;height:18px;font-size:10.5px;flex-shrink:0}
 
 /* D 区整体：广告 → 最快榜单 → 快捷键，超高时自己滚动，不把页面撑长 */
 .game-ab .zone-d{max-height:calc(100vh - 28px);overflow:auto;scrollbar-width:thin}
