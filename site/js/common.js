@@ -270,7 +270,7 @@
       updateHighlights(); // 刷新红色虚线框
     }
     // 撤销栈上限 10 步（超过则丢弃最早的一步）
-    function snapshot() { history.push({ board: board.slice(), notes: notes.map(s => new Set(s)), given: given.slice(), hintFlag: hintFlag.slice() }); if (history.length > UNDO_LIMIT) history.shift(); }
+    function snapshot() { history.push({ board: board.slice(), notes: notes.map(s => new Set(s)), given: given.slice(), hintFlag: hintFlag.slice() }); if (history.length > UNDO_LIMIT && !document.documentElement.classList.contains('is-pilot')) history.shift(); }
     function ensureTimerRunning() { if (!timerId) startTimer(); }
     /* 输入数字：
        - 笔记模式 ON（空格切换）：在空格内增删「候选数」；已填确认数的格子忽略

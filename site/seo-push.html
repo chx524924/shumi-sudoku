@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="theme-color" content="#0B0E14">
+<title>百度收录推送 — 数谜 ShuMi</title>
+<!-- 管理后台刻意不注册 Service Worker：所有请求直达服务器，token 与结果不进共享缓存 -->
+<style>
+:root{
+  --bg:#0B0E14;--surface:#131822;--surface-2:#0F141D;--surface-3:#1B2230;
+  --line:#232C3B;--accent:#3E8BFF;--success:#34D399;--warn:#FBBF24;--danger:#F87171;
+  --text:#E8ECF4;--text-2:#97A2B3;--text-3:#6B7686;
+  --font:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--bg);color:var(--text);line-height:1.55;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1100px;margin:0 auto;padding:26px 20px 70px}
+h1{font-size:23px;font-weight:700;letter-spacing:.5px}
+h2{font-size:16px;margin:26px 0 12px;padding-left:10px;border-left:3px solid var(--accent)}
+.sub{color:var(--text-3);font-size:12px}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.top .spacer{flex:1}
+button,.btn{font-family:inherit;font-size:13px;padding:8px 14px;border-radius:9px;border:1px solid var(--line);
+  background:var(--surface-3);color:var(--text);cursor:pointer;text-decoration:none;display:inline-block}
+button:hover,.btn:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button.primary:hover{filter:brightness(1.1)}
+button:disabled{opacity:.5;cursor:not-allowed}
+button.ghost{background:transparent}
+button.danger{color:var(--danger)}
+input,textarea{font-family:inherit;font-size:14px;padding:10px 12px;border-radius:9px;border:1px solid var(--line);
+  background:var(--surface-2);color:var(--text);outline:none;width:100%}
+input:focus,textarea:focus{border-color:var(--accent)}
+textarea{min-height:110px;resize:vertical;font-family:var(--mono);font-size:12px;line-height:1.7}
+label{display:block;font-size:12px;color:var(--text-2);margin:0 0 6px}
+.field{margin-bottom:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.note{background:rgba(251,191,36,.07);border:1px solid rgba(251,191,36,.3);border-radius:14px;padding:14px 18px;margin-bottom:18px;font-size:13px;color:var(--text-2)}
+.note b{color:var(--warn)}.note ul{margin:8px 0 0;padding-left:20px}.note li{margin:4px 0}
+.alert{background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.4);border-radius:12px;padding:12px 16px;margin-bottom:16px;font-size:13px;color:#FCA5A5}
+.okbox{background:rgba(52,211,153,.08);border:1px solid rgba(52,211,153,.35);border-radius:12px;padding:14px 16px;margin-bottom:16px;font-size:13px;color:#A7F3D0}
+.scroll{overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{background:var(--surface-3);color:var(--text-2);font-weight:600;position:sticky;top:0;font-size:12px}
+tbody tr:hover td{background:rgba(62,139,255,.06)}
+td.dim,span.dim{color:var(--text-3)}
+.ok{color:var(--success);font-weight:600}
+.bad{color:var(--danger);font-weight:600}
+code{font-family:var(--mono);font-size:12px;background:var(--surface-3);padding:1px 5px;border-radius:4px;word-break:break-all}
+.chk{width:auto;margin-right:8px;accent-color:var(--accent)}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:10px;background:var(--surface-3);color:var(--text-2)}
+.small{font-size:12px;color:var(--text-3);margin-top:8px}
+.hidden{display:none!important}
+.login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.login{width:100%;max-width:390px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:28px}
+.login h1{font-size:20px;margin-bottom:6px}
+.err{color:var(--danger);font-size:13px;min-height:20px;margin-top:8px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:0 0 12px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px}
+.kpi .n{font-size:24px;font-weight:700;font-family:var(--mono)}
+.kpi .l{font-size:12px;color:var(--text-3);margin-top:4px}
+@media(max-width:640px){.wrap{padding:18px 12px 50px}th,td{padding:7px 8px}}
+</style>
+</head>
+<body>
+
+<div id="login-view" class="login-wrap hidden">
+  <div class="login">
+    <h1>数谜 ShuMi · 百度收录推送</h1>
+    <div class="sub">超级管理员登录 · 与经营看板同一账号</div>
+    <div class="field" style="margin-top:22px"><label for="lg-user">管理员账号</label><input id="lg-user" autocomplete="username" value="admin"></div>
+    <div class="field"><label for="lg-pass">密码</label><input id="lg-pass" type="password" autocomplete="current-password" placeholder="请输入密码"></div>
+    <button class="primary" id="lg-btn" style="width:100%">登 录</button>
+    <div class="err" id="lg-err"></div>
+    <div class="small">连续输错 5 次将锁定 10 分钟。</div>
+  </div>
+</div>
+
+<div id="app" class="wrap hidden">
+  <div class="top">
+    <div><h1>百度收录推送</h1><div class="sub">普通收录 · API 推送 · 数据实时读取服务器</div></div>
+    <div class="spacer"></div>
+    <a class="btn" href="/admin.html">返回经营看板</a>
+    <button id="btn-refresh">刷新</button>
+    <button id="btn-logout" class="ghost danger">退出</button>
+  </div>
+
+  <div id="err" class="alert hidden"></div>
+  <div id="result" class="hidden"></div>
+
+  <div class="note"><b>推送前必读</b>
+    <ul>
+      <li>token 从百度搜索资源平台 → 资源提交 → 普通收录 → <b>API推送</b> 页面复制，为 16 位字母数字；只保存在服务器 <code>data/baidu-push.json</code>，前端只能看到脱敏值。</li>
+      <li>只推送<b>新产生且有价值</b>的链接。百度手册明确指出：重复推旧链接会浪费当天配额，经常重复还可能被下调配额甚至失去推送权限。</li>
+      <li>「温度计 / 划斜线 / 点灯 / 数回 / 搭桥」5 个内测页对外返回 404，已从 sitemap 和首页入口移除，<b>不要推送</b>。</li>
+    </ul>
+  </div>
+
+  <h2>1. 接口配置</h2>
+  <div class="card">
+    <div class="row" style="align-items:flex-end">
+      <div style="flex:1;min-width:220px">
+        <label for="cfg-site">站点域名（须与百度资源平台验证的站点一致）</label>
+        <input id="cfg-site" value="51congming.com" spellcheck="false">
+      </div>
+      <div style="flex:2;min-width:260px">
+        <label for="cfg-token">API 推送 token</label>
+        <input id="cfg-token" type="password" autocomplete="off" placeholder="输入新 token 后点保存；留空表示不修改" spellcheck="false">
+      </div>
+      <button class="primary" id="btn-save-token">保存配置</button>
+      <button class="ghost danger" id="btn-clear-token">清空 token</button>
+    </div>
+    <div class="small" id="cfg-status">读取中…</div>
+  </div>
+
+  <h2>2. 选择要推送的页面</h2>
+  <div class="card">
+    <div class="row" style="margin-bottom:12px">
+      <button id="btn-all">全选</button>
+      <button id="btn-none" class="ghost">取消全选</button>
+      <span class="sub" id="page-count"></span>
+    </div>
+    <div class="scroll" style="max-height:400px">
+      <table><thead><tr><th style="width:42px"></th><th>URL（来自 sitemap.xml）</th><th>上次成功推送</th></tr></thead>
+      <tbody id="page-body"></tbody></table>
+    </div>
+    <div class="field" style="margin-top:16px">
+      <label for="custom-urls">补充推送其他新 URL（每行一条，可与上面勾选的合并）</label>
+      <textarea id="custom-urls" placeholder="https://51congming.com/your-new-page.html"></textarea>
+    </div>
+    <div class="row">
+      <button class="primary" id="btn-push">一键推送选中链接</button>
+      <span class="sub" id="push-tip">每次最多 2000 条，重复链接会被百度忽略并浪费配额。</span>
+    </div>
+  </div>
+
+  <h2>3. 推送记录（最近 30 次）</h2>
+  <div class="scroll">
+    <table><thead><tr><th>时间</th><th>条数</th><th>结果</th><th>success</th><th>remain</th><th>not_same_site</th><th>not_valid</th></tr></thead>
+    <tbody id="history-body"></tbody></table>
+  </div>
+  <div class="small">成功返回示例：<code>{"success":2,"remain":4999998,"not_same_site":[],"not_valid":[]}</code>。重复提交过的链接不会计入 success，但仍会消耗配额。</div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var state = null;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
+  function fmt(ts) { return ts ? new Date(ts).toLocaleString('zh-CN', { hour12: false }) : '—'; }
+  function show(which) { $('login-view').classList.toggle('hidden', which !== 'login'); $('app').classList.toggle('hidden', which !== 'app'); }
+  function err(msg) { var e = $('err'); e.textContent = msg || ''; e.classList.toggle('hidden', !msg); }
+  function resultBox(html, isOk) {
+    var r = $('result');
+    r.className = isOk ? 'okbox' : 'alert';
+    r.innerHTML = html;
+  }
+  function api(path, body) {
+    var opt = { method: body ? 'POST' : 'GET', credentials: 'same-origin', headers: {} };
+    if (body) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+    return fetch(path, opt).then(function (r) { return r.json().then(function (b) { return { status: r.status, body: b }; }); });
+  }
+  function post(path, body) { return api(path, body); }
+
+  function render() {
+    if (!state) return;
+    $('cfg-site').value = state.site || '51congming.com';
+    $('cfg-token').value = '';
+    $('cfg-status').textContent = state.tokenSet
+      ? '已保存 token：' + state.tokenMask + '（更新时间 ' + fmt(state.updatedAt) + '）。留空保存不会覆盖它。'
+      : '尚未保存 token。请先从百度搜索资源平台复制 16 位 token。';
+    var pages = state.pages || [];
+    $('page-count').textContent = '共 ' + pages.length + ' 条，勾选后推送';
+    $('page-body').innerHTML = pages.length ? pages.map(function (p) {
+      var gated = /thermometers|slant|lightup|slitherlink|bridges/.test(p.url);
+      return '<tr><td><input type="checkbox" class="chk page-chk" value="' + esc(p.url) + '"' + (gated ? ' disabled' : '') + '></td>' +
+        '<td>' + esc(p.url) + (gated ? ' <span class="bad">[对外 404，勿推送]</span>' : '') + '</td>' +
+        '<td class="' + (p.lastPushed ? 'ok' : 'dim') + '">' + (p.lastPushed ? esc(fmt(p.lastPushed)) : '未推送过') + '</td></tr>';
+    }).join('') : '<tr><td colspan="3" class="dim">sitemap.xml 中未找到 URL</td></tr>';
+    var h = state.history || [];
+    $('history-body').innerHTML = h.length ? h.map(function (r) {
+      var res = r.result || {};
+      return '<tr><td>' + esc(fmt(r.time)) + '</td><td>' + r.count + '</td>' +
+        '<td class="' + (r.ok ? 'ok' : 'bad') + '">' + (r.ok ? '成功' : '失败 HTTP ' + esc(r.status)) + '</td>' +
+        '<td>' + (res.success == null ? '—' : res.success) + '</td><td>' + (res.remain == null ? '—' : res.remain) + '</td>' +
+        '<td>' + ((res.not_same_site || []).length) + '</td><td>' + ((res.not_valid || []).length) + '</td></tr>';
+    }).join('') : '<tr><td colspan="7" class="dim">暂无推送记录</td></tr>';
+  }
+  function load() {
+    err('');
+    return api('/api/admin/baidu-push/state').then(function (r) {
+      if (r.status === 401) { show('login'); return; }
+      if (!r.body.ok) { err(r.body.error || '加载失败'); return; }
+      state = r.body; show('app'); render();
+    }).catch(function (e) { err('加载失败：' + e.message); });
+  }
+
+  $('lg-btn').addEventListener('click', function () {
+    $('lg-err').textContent = '';
+    post('/api/admin/login', { user: $('lg-user').value.trim(), password: $('lg-pass').value }).then(function (r) {
+      if (!r.body.ok) { $('lg-err').textContent = r.body.error || '登录失败'; return; }
+      $('lg-pass').value = ''; load();
+    }).catch(function (e) { $('lg-err').textContent = e.message; });
+  });
+  $('btn-logout').addEventListener('click', function () {
+    post('/api/admin/logout').then(function () { state = null; show('login'); });
+  });
+  $('btn-refresh').addEventListener('click', load);
+  $('btn-all').addEventListener('click', function () {
+    Array.prototype.forEach.call(document.querySelectorAll('.page-chk:not(:disabled)'), function (c) { c.checked = true; });
+  });
+  $('btn-none').addEventListener('click', function () {
+    Array.prototype.forEach.call(document.querySelectorAll('.page-chk'), function (c) { c.checked = false; });
+  });
+  $('btn-save-token').addEventListener('click', function () {
+    var token = $('cfg-token').value.trim();
+    if (!token) { err('请输入 16 位 token 后再保存'); return; }
+    err('');
+    post('/api/admin/baidu-push/token', { site: $('cfg-site').value.trim(), token: token }).then(function (r) {
+      if (!r.body.ok) { err(r.body.error || '保存失败'); return; }
+      $('cfg-token').value = '';
+      resultBox('配置已保存：站点 ' + esc(r.body.site) + '，token ' + esc(r.body.tokenMask), true);
+      load();
+    }).catch(function (e) { err(e.message); });
+  });
+  $('btn-clear-token').addEventListener('click', function () {
+    if (!window.confirm('确定清空已保存的 token？清空后将无法推送。')) return;
+    post('/api/admin/baidu-push/token', { site: $('cfg-site').value.trim(), token: '' }).then(function (r) {
+      if (!r.body.ok) { err(r.body.error || '清空失败'); return; }
+      resultBox('已清空 token。', true); load();
+    }).catch(function (e) { err(e.message); });
+  });
+  $('btn-push').addEventListener('click', function () {
+    err(''); $('result').className = 'hidden';
+    var selected = Array.prototype.map.call(document.querySelectorAll('.page-chk:checked'), function (c) { return c.value; });
+    var custom = $('custom-urls').value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+    var urls = selected.concat(custom);
+    if (!urls.length) { err('请至少勾选一个页面，或在下方填写 URL'); return; }
+    if (urls.length > 2000) { err('每次最多 2000 条，请分批推送'); return; }
+    var btn = $('btn-push'); btn.disabled = true; btn.textContent = '推送中…';
+    post('/api/admin/baidu-push/push', { urls: urls }).then(function (r) {
+      btn.disabled = false; btn.textContent = '一键推送选中链接';
+      var b = r.body;
+      if (b.history) { state.history = b.history; render(); }
+      if (!b.ok) {
+        resultBox('<b>推送失败</b>：' + esc(b.error) + (b.result && b.result.raw ? '<br>返回内容：' + esc(b.result.raw) : ''), false);
+        return;
+      }
+      var res = b.result || {};
+      resultBox('<b>推送完成</b>：成功提交 ' + esc(res.success) + ' 条，今日剩余额度 ' + esc(res.remain) +
+        ' 条；非本站 ' + ((res.not_same_site || []).length) + ' 条，不合法 ' + ((res.not_valid || []).length) + ' 条。<br>本次共提交 ' + urls.length + ' 条。', true);
+      $('custom-urls').value = '';
+      load();
+    }).catch(function (e) {
+      btn.disabled = false; btn.textContent = '一键推送选中链接';
+      err('推送失败：' + e.message);
+    });
+  });
+
+  api('/api/admin/me').then(function (r) {
+    if (r.status === 401 || !r.body.ok) { show('login'); return; }
+    load();
+  }).catch(function () { show('login'); });
+})();
+</script>
+</body>
+</html>

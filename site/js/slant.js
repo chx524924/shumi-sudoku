@@ -503,7 +503,7 @@
     let lastCell = null;
     function pushHist() {
       history.push(state.map(row => row.slice()));
-      if (history.length > 10) history.shift();
+      if (history.length > 10 && !document.documentElement.classList.contains('is-pilot')) history.shift();
     }
     function repaintAll() { for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) paint(r, c); }
     function flashWrong() {

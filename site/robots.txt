@@ -1,0 +1,29 @@
+# 数谜 ShuMi robots.txt
+# 公开游戏页、教程、排行榜允许抓取；后台、接口、私有数据与内测参数不允许抓取。
+
+User-agent: *
+Allow: /
+Disallow: /api/admin/
+Disallow: /api/deploy
+Disallow: /api/login
+Disallow: /api/logout
+Disallow: /api/session
+Disallow: /api/playlog
+Disallow: /api/me
+Disallow: /api/set-email
+Disallow: /api/redeem
+Disallow: /api/profile
+Disallow: /api/puzzle/save
+Disallow: /data/
+Disallow: /tools/
+Disallow: /admin.html
+Disallow: /seo-push.html
+Disallow: /profile.html
+Disallow: /nonogram-c-preview.html
+Disallow: /puzzle.html?g=thermometers
+Disallow: /puzzle.html?g=slant
+Disallow: /puzzle.html?g=lightup
+Disallow: /puzzle.html?g=slitherlink
+Disallow: /puzzle.html?g=bridges
+
+Sitemap: https://51congming.com/sitemap.xml

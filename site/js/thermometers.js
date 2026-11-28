@@ -410,6 +410,103 @@
     return grid;
   }
 
+  /* ===== 难度体检（与数织 C 档同口径；独立实现，不碰 deduce 热路径）=====
+   * 首轮确认格 = 第一轮推理新确定的格子数 / 总格数（R*C）；「确定」含必填与必空两种。
+   * 完成轮数   = 从空盘推到全部格子确定，所需的「有进展」推理步数：
+   *              一次「全行 + 全列 + 单未知格强化」的完整扫描算一轮，
+   *              传播停滞时的一次深度-1 归谬（试错推理）也算一轮。
+   * gains       = 每轮新确定格数，可复算；converged=false 表示纯逻辑没推到底。
+   * 推理规则与 deduce() 完全同源（lineCountPropagate / strengthenLines / lookahead）。 */
+  function measure(clues, thermos, R, C) {
+    const rowCounts = clues.rowCounts, colCounts = clues.colCounts;
+    const Tn = thermos.length, total = R * C;
+    const lo = new Array(Tn).fill(0);
+    const hi = thermos.map(t => t.length);
+    const ctx = buildLineIndex(thermos, R, C);
+    const { rowCells, colCells } = ctx;
+
+    function detCount() {
+      let n = 0;
+      for (let t = 0; t < Tn; t++) {
+        const len = thermos[t].length;
+        for (let p = 0; p < len; p++) if (lo[t] > p || hi[t] <= p) n++;
+      }
+      return n;
+    }
+    function propagate() {
+      let progress = false;
+      for (let t = 0; t < Tn; t++) {
+        const len = thermos[t].length;
+        for (let p = 0; p < len; p++) {
+          if (lo[t] > p) lo[t] = Math.max(lo[t], p + 1);
+          else if (hi[t] <= p) hi[t] = Math.min(hi[t], p);
+        }
+        if (lo[t] > hi[t]) return 'contra';
+      }
+      for (let r = 0; r < R; r++) {
+        const res = lineCountPropagate(rowCells[r], rowCounts[r], lo, hi);
+        if (res === 'contra') return 'contra';
+        if (res) progress = true;
+      }
+      for (let c = 0; c < C; c++) {
+        const res = lineCountPropagate(colCells[c], colCounts[c], lo, hi);
+        if (res === 'contra') return 'contra';
+        if (res) progress = true;
+      }
+      if (strengthenLines(ctx, null, lo, hi, rowCounts, colCounts, R, C)) progress = true;
+      return progress;
+    }
+    function fix() {
+      for (;;) {
+        const r = propagate();
+        if (r === 'contra') return 'contra';
+        if (!r) return true;
+      }
+    }
+    function lookahead() {
+      let progress = false;
+      for (let t = 0; t < Tn; t++) {
+        if (lo[t] >= hi[t]) continue;
+        const lo0 = lo.slice(), hi0 = hi.slice();
+        const restore = () => { for (let i = 0; i < Tn; i++) { lo[i] = lo0[i]; hi[i] = hi0[i]; } };
+        lo[t] = hi[t] = lo0[t];
+        if (fix() === 'contra') { restore(); lo[t] = lo0[t] + 1; progress = true; continue; }
+        restore();
+        lo[t] = hi[t] = hi0[t];
+        if (fix() === 'contra') { restore(); hi[t] = hi0[t] - 1; progress = true; }
+        else restore();
+      }
+      return progress;
+    }
+
+    const gains = [], phases = [];
+    let guard = 0, contradiction = false;
+    while (guard++ < 10000) {
+      const before = detCount();
+      const r = propagate();
+      const afterProp = detCount();
+      if (afterProp > before) { gains.push(afterProp - before); phases.push('propagate'); }
+      if (r === 'contra') { contradiction = true; break; }
+      if (r) continue;
+      const lr = lookahead();
+      const afterLook = detCount();
+      if (afterLook > afterProp) { gains.push(afterLook - afterProp); phases.push('lookahead'); }
+      if (lr === 'contra') { contradiction = true; break; }
+      if (!lr) break;
+    }
+    let allDet = true;
+    for (let t = 0; t < Tn; t++) if (lo[t] !== hi[t]) { allDet = false; break; }
+    const first = gains[0] || 0;
+    return {
+      cells: total, thermos: Tn,
+      firstPassCells: first, firstPassPct: total ? first / total : 0,
+      rounds: gains.length, gains, phases,
+      converged: allDet && !contradiction,
+      contradiction,
+      needsLookahead: phases.indexOf('lookahead') >= 0,
+    };
+  }
+
   // ===== 回溯解数器（验证唯一性）=====
   function countSolutions(clues, thermos, R, C, nodeLimit) {
     const rowCounts = clues.rowCounts, colCounts = clues.colCounts;
@@ -707,6 +804,7 @@
 .th-corner{}
 .th-top-clues{display:grid;align-items:end;justify-items:center;font-size:20px;font-weight:800;color:#111;}
 .th-left-clues{display:grid;align-items:center;justify-items:end;padding-right:8px;font-size:20px;font-weight:800;color:#111;}
+.th-top-clues span,.th-left-clues span{cursor:pointer;}
 .th-clue-done{color:#b5bcc4;}
 .th-clue-hl{color:#e03131;}
 /* 棋盘：白底，格子间 1px 缝隙漏出浅灰底色当网格线 */
@@ -877,12 +975,16 @@
         + j2[0].toFixed(2) + ' ' + j2[1].toFixed(2);
     }
 
-    // 状态：fill[t] = 从圆泡起「连续」填充的格数；cap[t] = 允许的最大填充格数（打叉决定）
-    // 语义与 puzzle-thermometers 一致：水银必从 bulb 起、不得跳格；右键打叉 = 该格及之后全为空气。
-    const fill = new Array(Tn).fill(0);
-    const cap = thermos.map(t => t.length);
+    // 状态（2026-11-15 改）：逐格独立标记，点一格只改一格，不自动连带同支温度计的其他格。
+    //   state[r][c]：0=空白 / 1=选中（红） / 2=大叉（空气笔记）
+    //   左键 = 红格切换（再点取消）；右键 = 大叉切换（再点取消）；拖刷 = 连续涂同一状态。
+    //   胜负只比较「红格」是否等于答案；大叉是玩家笔记，不要求打满。
+    const state = Array.from({ length: R }, () => new Array(C).fill(0));
+    const rowDone = new Array(R).fill(false);  // 提示数手动置灰
+    const colDone = new Array(C).fill(false);
     let done = false;
-    let dragMode = 0; // 0=未在拖拽 1=左键注水 2=右键打叉
+    let dragMode = 0; // 0=未在拖拽 1=左键涂红 2=右键打叉
+    let lastT = -1;   // 最近操作过的温度计（擦除用）
 
     // ---- 外层 2x2： [角落][列线索] / [行线索][棋盘] ----
     const wrap = document.createElement('div');
@@ -903,6 +1005,13 @@
       const s = document.createElement('span');
       s.textContent = colCounts[c];
       s.dataset.c = c;
+      s.title = '点击置灰（再点取消）';
+      s.addEventListener('click', () => {
+        if (done) return;
+        pushHist();
+        colDone[c] = !colDone[c];
+        paintClues();
+      });
       top.appendChild(s);
       topSpans.push(s);
     }
@@ -919,6 +1028,13 @@
       const s = document.createElement('span');
       s.textContent = rowCounts[r];
       s.dataset.r = r;
+      s.title = '点击置灰（再点取消）';
+      s.addEventListener('click', () => {
+        if (done) return;
+        pushHist();
+        rowDone[r] = !rowDone[r];
+        paintClues();
+      });
       left.appendChild(s);
       leftSpans.push(s);
     }
@@ -996,13 +1112,14 @@
         const d = document.createElement('div');
         d.className = 'th-cell';
         d.dataset.r = r; d.dataset.c = c;
-        // 按住左键=注水、右键=打叉，拖动可连续刷过多个格子（对齐参考站交互）
+        // 左键=涂红 / 右键=打叉，拖动可连续刷过多个格子；每次按下只操作当前这一格
         d.addEventListener('mousedown', (e) => {
           if (done) return;
           if (e.button === 0) dragMode = 1;
           else if (e.button === 2) dragMode = 2;
           else return;
           e.preventDefault();
+          pushHist();
           applyCell(r, c, dragMode, true);
         });
         d.addEventListener('mouseenter', (e) => {
@@ -1040,105 +1157,86 @@
       if (topSpans[ci.c]) topSpans[ci.c].classList.add('th-clue-hl');
       if (leftSpans[ci.r]) leftSpans[ci.r].classList.add('th-clue-hl');
     }
+    // 提示数置灰：纯手动（点一下灰、再点取消），不再按计数自动判断
+    function paintClues() {
+      for (let r = 0; r < R; r++) leftSpans[r].classList.toggle('th-clue-done', rowDone[r]);
+      for (let c = 0; c < C; c++) topSpans[c].classList.toggle('th-clue-done', colDone[c]);
+    }
 
     function repaint() {
       while (dynSvg.firstChild) dynSvg.removeChild(dynSvg.firstChild);
-      for (let t = 0; t < Tn; t++) {
-        const th = thermos[t], k = fill[t];
-        if (k > 0) {
-          // 圆泡整颗涂红（半径 = 球腔，保留外侧黑边）
-          const [br, bc] = th[0];
-          dynSvg.appendChild(svgEl('circle', {
-            cx: cx(bc), cy: cy(br), r: (RB - TUBE_EDGE).toFixed(2), class: 'th-merc-bulb',
-          }));
-        }
-        if (k >= 2) {
-          // 水银填满内芯（宽度=内芯+0.4px 压边）。
-          // 尾端延展：直行 → 沿当前方向延到格边；最后格是拐角且下一格转向 → 沿新方向延到共享边，
-          // 否则水银会冲出拐角处的玻璃轮廓
-          const pts = th.slice(0, k).map(([r, c]) => [cx(c), cy(r)]);
-          const n = pts.length - 1;
-          let dx = pts[n][0] - pts[n - 1][0], dy = pts[n][1] - pts[n - 1][1];
-          let ext = (k >= th.length) ? 0 : MERC_EXT, turn = null;
-          if (k < th.length) {
-            const [nr, nc] = th[k];
-            const ndx = cx(nc) - pts[n][0], ndy = cy(nr) - pts[n][1];
-            if (Math.abs(ndx - dx) > 0.5 || Math.abs(ndy - dy) > 0.5) {
-              const l = Math.hypot(ndx, ndy) || 1;
-              turn = [ndx / l * (cell * 0.5 - TUBE_W / 2), ndy / l * (cell * 0.5 - TUBE_W / 2)];
-            }
-          }
-          if (turn) pts.push([pts[n][0] + turn[0], pts[n][1] + turn[1]]);
-          else {
-            const l = Math.hypot(dx, dy) || 1;
-            pts[n] = [pts[n][0] + dx / l * ext, pts[n][1] + dy / l * ext];
-          }
-          dynSvg.appendChild(svgEl('polyline', {
-            points: pts.map(q => q[0].toFixed(2) + ',' + q[1].toFixed(2)).join(' '),
-            class: 'th-merc', 'stroke-width': (TUBE_W + 0.4).toFixed(2),
-          }));
-        }
-        // 格界刻度线画在水银之上（参考站刻度始终可见）：落在水银上画白、空气段画深灰
-        if (th.length >= 2) {
-          for (const tk of tickGeom(th)) {
+      const RED = '#a30000';
+      function drawX(x, y) {
+        const d = cell * 0.17;
+        dynSvg.appendChild(svgEl('line', { x1: x - d, y1: y - d, x2: x + d, y2: y + d, class: 'th-x' }));
+        dynSvg.appendChild(svgEl('line', { x1: x + d, y1: y - d, x2: x - d, y2: y + d, class: 'th-x' }));
+      }
+      // 连接线：同一支温度计里「相邻两格都被玩家选中」才连起来，保留水银的连续观感。
+      // 没被点的格子绝不自动出现红色。
+      for (const th of thermos) {
+        for (let p = 1; p < th.length; p++) {
+          const [r0, c0] = th[p - 1], [r1, c1] = th[p];
+          if (state[r0][c0] === 1 && state[r1][c1] === 1) {
             dynSvg.appendChild(svgEl('line', {
-              x1: tk.x1, y1: tk.y1, x2: tk.x2, y2: tk.y2,
-              class: tk.i <= k ? 'th-tick th-tick-on' : 'th-tick',
+              x1: cx(c0), y1: cy(r0), x2: cx(c1), y2: cy(r1),
+              stroke: RED, 'stroke-width': (TUBE_W + 0.4).toFixed(2), 'stroke-linecap': 'round',
             }));
           }
         }
-        // 打叉：位置 ≥ cap[t] 的格子全是空气
-        for (let p = cap[t]; p < th.length; p++) {
-          const [r, c] = th[p];
-          const x = cx(c), y = cy(r), d = cell * 0.17;
-          dynSvg.appendChild(svgEl('line', { x1: x - d, y1: y - d, x2: x + d, y2: y + d, class: 'th-x' }));
-          dynSvg.appendChild(svgEl('line', { x1: x + d, y1: y - d, x2: x - d, y2: y + d, class: 'th-x' }));
+      }
+      for (const th of thermos) {
+        for (let p = 0; p < th.length; p++) {
+          const [r, c] = th[p], x = cx(c), y = cy(r);
+          if (state[r][c] === 1) {
+            if (p === 0) {
+              // 圆泡：整颗涂红
+              dynSvg.appendChild(svgEl('circle', { cx: x, cy: y, r: (RB - TUBE_EDGE).toFixed(2), fill: RED }));
+            } else {
+              // 管身：格子中央一块红色圆角方块 = 「这一格被选中」
+              const s = cell * 0.62, h = s / 2;
+              dynSvg.appendChild(svgEl('rect', {
+                x: (x - h).toFixed(2), y: (y - h).toFixed(2),
+                width: s.toFixed(2), height: s.toFixed(2), rx: (cell * 0.14).toFixed(2), fill: RED,
+              }));
+            }
+          } else if (state[r][c] === 2) {
+            drawX(x, y);
+          }
+        }
+        // 格界刻度线：只有刻度两侧都被选中才画白（表示这一段确实连上了）
+        if (th.length >= 2) for (const tk of tickGeom(th)) {
+          const [r0, c0] = th[tk.i - 1], [r1, c1] = th[tk.i];
+          const on = state[r0][c0] === 1 && state[r1][c1] === 1;
+          dynSvg.appendChild(svgEl('line', {
+            x1: tk.x1, y1: tk.y1, x2: tk.x2, y2: tk.y2,
+            class: on ? 'th-tick th-tick-on' : 'th-tick',
+          }));
         }
       }
-      // 行列线索满足 → 变灰
-      for (let r = 0; r < R; r++) {
-        let n = 0;
-        for (let c = 0; c < C; c++) { const ci = cellInfo[r][c]; if (ci.p < fill[ci.t]) n++; }
-        leftSpans[r].classList.toggle('th-clue-done', n === rowCounts[r]);
-      }
-      for (let c = 0; c < C; c++) {
-        let n = 0;
-        for (let r = 0; r < R; r++) { const ci = cellInfo[r][c]; if (ci.p < fill[ci.t]) n++; }
-        topSpans[c].classList.toggle('th-clue-done', n === colCounts[c]);
-      }
+      paintClues();
     }
 
-    // mode=1 注水：水银从圆泡连续填到该格；mode=2 打叉：该格及其之后全为空气
-    // initial=true 表示这是「按下」的那一下（带切换语义）；拖刷经过时幂等应用，不反复 toggle
+    // mode=1 涂红 / mode=2 打叉：只改当前这一格，绝不连带同支温度计的其他格。
+    // initial=true 是「按下」那一下，带切换语义（同色再点 = 取消）；拖刷经过只是涂色，不反复切换。
     function applyCell(r, c, mode, initial) {
       if (done) return;
-      const { t, p } = cellInfo[r][c];
-      const th = thermos[t], len = th.length;
-      pushHist();
+      const { t } = cellInfo[r][c];
+      const prev = state[r][c];
+      const next = (initial && prev === mode) ? 0 : mode;
+      if (prev === next) return;
+      state[r][c] = next;
       lastT = t;
-      if (mode === 1) {
-        if (initial && fill[t] === p + 1) { fill[t] = 0; repaint(); check(); return; } // 再按当前液面格 = 清空整支
-        if (p + 1 > cap[t]) return;                    // 该格已打叉，不可注水
-        const before = fill[t];
-        const next = Math.max(before, p + 1);
-        // 只有「新增的填充格里有不该填的」才算失误（避免重复计数）
-        for (let i = before; i < next; i++) {
-          if (!solution[th[i][0]][th[i][1]]) { hooks.markMistake(); break; }
-        }
-        fill[t] = next;
-      } else {
-        if (p < fill[t]) return;                       // 已填充的格子不能打叉
-        if (initial) cap[t] = (cap[t] === p) ? len : p;
-        else cap[t] = Math.min(cap[t], p);
-      }
+      // 只有新做出的「错误决定」算一次失误；取消标记不计
+      if (next === 1 && !solution[r][c]) hooks.markMistake();
+      else if (next === 2 && !!solution[r][c]) hooks.markMistake();
       repaint();
       check();
     }
 
     function check() {
+      // 胜负口径：红格集合必须等于答案的填充格集合；大叉是笔记，不要求打满（与改版前一致）
       for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
-        const ci = cellInfo[r][c];
-        if ((ci.p < fill[ci.t]) !== !!solution[r][c]) return;
+        if ((state[r][c] === 1) !== !!solution[r][c]) return;
       }
       done = true;
       hover(null);
@@ -1156,22 +1254,22 @@
 
     // ===== 操作栏统一接口：撤销 / 擦除 / 提示 / 检查 =====
     const history = [];
-    let lastT = -1;
     function pushHist() {
-      history.push({ fill: fill.slice(), cap: cap.slice() });
-      if (history.length > 10) history.shift();
+      history.push({
+        state: state.map(row => row.slice()),
+        rowDone: rowDone.slice(), colDone: colDone.slice(),
+      });
+      if (history.length > 20 && !document.documentElement.classList.contains('is-pilot')) history.shift();
     }
-    function wantFill(t) {
-      const th = thermos[t];
-      let n = 0;
-      while (n < th.length && solution[th[n][0]][th[n][1]]) n++;
-      return n;
+    function restore(s) {
+      for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) state[r][c] = s.state[r][c];
+      for (let r = 0; r < R; r++) rowDone[r] = s.rowDone[r];
+      for (let c = 0; c < C; c++) colDone[c] = s.colDone[c];
     }
     function flashWrong() {
       const bad = [];
       for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
-        const ci = cellInfo[r][c];
-        if ((ci.p < fill[ci.t]) !== !!solution[r][c]) bad.push(cells[r][c]);
+        if ((state[r][c] === 1) !== !!solution[r][c]) bad.push(cells[r][c]);
       }
       if (!bad.length) return 0;
       bad.forEach(d => d.classList.add('pa-wrong'));
@@ -1183,23 +1281,28 @@
     window.GameActions = {
       undo: function () {
         if (done || !history.length) return;
-        const s = history.pop();
-        for (let t = 0; t < Tn; t++) { fill[t] = s.fill[t]; cap[t] = s.cap[t]; }
+        restore(history.pop());
         repaint();
       },
       erase: function () {
         if (done || lastT < 0) return false;
-        if (fill[lastT] === 0 && cap[lastT] === thermos[lastT].length) return false;
-        pushHist(); fill[lastT] = 0; cap[lastT] = thermos[lastT].length; repaint(); return true;
+        const th = thermos[lastT];
+        if (!th.some(([r, c]) => state[r][c] !== 0)) return false;
+        pushHist();
+        for (const [r, c] of th) state[r][c] = 0;
+        repaint(); return true;
       },
       hint: function () {
         if (done) return false;
-        for (let t = 0; t < Tn; t++) {
-          if (fill[t] !== wantFill(t)) {
-            pushHist();
-            fill[t] = wantFill(t);
-            cap[t] = thermos[t].length;
-            repaint(); check(); return true;
+        // 揭示一个正确答案格：先补缺失的红格，再清掉错误的红格
+        for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+          if (!!solution[r][c] && state[r][c] !== 1) {
+            pushHist(); state[r][c] = 1; lastT = cellInfo[r][c].t; repaint(); check(); return true;
+          }
+        }
+        for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+          if (!solution[r][c] && state[r][c] === 1) {
+            pushHist(); state[r][c] = 0; lastT = cellInfo[r][c].t; repaint(); check(); return true;
           }
         }
         return false;
@@ -1216,7 +1319,7 @@
     return { puzzle, destroy() { document.removeEventListener('mouseup', endDrag); boardEl.innerHTML = ''; } };
   }
 
-  global.Thermometers = { generate, solve: deduce, countSolutions, hasExtremeClues, render };
+  global.Thermometers = { generate, solve: deduce, countSolutions, hasExtremeClues, measure, render };
 
   global.PuzzleGames = global.PuzzleGames || {};
   global.PuzzleGames['thermometers'] = {

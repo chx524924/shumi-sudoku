@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>数谜 ShuMi — 棋盘尺寸与间距实测清单</title>
+<style>
+  :root{--bg:#0e1116;--surface:#161b23;--surface2:#1b2230;--line:#252d3a;--text:#e8ecf4;--text2:#9aa7ba;--text3:#6b7787;--accent:#3e8bff;--warn:#f59e0b;--bad:#ef4444;--ok:#34d399}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;line-height:1.6}
+  .wrap{max-width:1060px;margin:0 auto;padding:36px 24px 72px}
+  h1{font-size:26px;margin:0 0 6px;letter-spacing:-.3px}
+  .sub{color:var(--text2);font-size:13.5px;margin:0 0 22px}
+  .meta{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:26px}
+  .meta span{font-size:12px;color:var(--text2);background:var(--surface);border:1px solid var(--line);border-radius:100px;padding:5px 12px}
+  h2{font-size:17px;margin:34px 0 12px;display:flex;align-items:center;gap:8px}
+  h2::before{content:'';width:3px;height:16px;background:var(--accent);border-radius:2px}
+  table{width:100%;border-collapse:collapse;font-size:13px;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  th{background:var(--surface2);color:var(--text2);font-weight:600;text-align:left;padding:10px 12px;font-size:12px;white-space:nowrap}
+  td{padding:9px 12px;border-top:1px solid var(--line);white-space:nowrap}
+  td.name{font-weight:600;background:rgba(255,255,255,.015);vertical-align:top}
+td.name small{display:block;color:var(--text3);font-size:11px;font-weight:400}
+  td.num{font-family:"Noto Sans Mono",ui-monospace,monospace;color:#cfe0ff}
+  tr:hover td{background:rgba(62,139,255,.05)}
+  .t{display:inline-block;font-size:10.5px;padding:1px 7px;border-radius:5px;margin-left:6px;font-weight:600}
+  .t.warn{background:rgba(245,158,11,.15);color:var(--warn)}
+  .t.bad{background:rgba(239,68,68,.15);color:var(--bad)}
+  .note{margin-top:28px;background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:10px;padding:16px 18px;font-size:13px;color:var(--text2)}
+  .note b{color:var(--text)}
+  .note ul{margin:8px 0 0;padding-left:18px}
+  .note li{margin:5px 0}
+  .kbd{font-family:ui-monospace,monospace;background:var(--surface2);border:1px solid var(--line);border-radius:4px;padding:0 5px;font-size:12px}
+  footer{margin-top:32px;font-size:12px;color:var(--text3)}
+</style></head><body><div class="wrap">
+<h1>棋盘尺寸与间距实测清单</h1>
+<p class="sub">测试环境：1440 × 1000 桌面视口，Chrome 155；数据由浏览器实测 getBoundingClientRect 得出，非估算。</p>
+<div class="meta"><span>21 款游戏</span><span>176 档难度</span><span>格子尺寸 = 单格实际宽×高</span><span>间距 = 操作栏外框下沿 → 棋盘边框上沿</span><span>视觉间距再多 9 px</span></div>
+<h2>数谜</h2>
+<table><thead><tr><th>游戏</th><th>难度</th><th>格子尺寸</th><th>操作栏→棋盘</th><th>棋盘宽×高</th><th>格数</th><th>备注</th></tr></thead><tbody>
+<tr><td class="name" rowspan="8">数织<small>8 档</small></td><td>5x5</td><td class="num">52 px</td><td class="num">163 px</td><td class="num">264 × 264</td><td class="num">25</td><td><span class="t warn">间距偏大</span></td></tr>
+<tr><td>10x10</td><td class="num">40 px</td><td class="num">175 px</td><td class="num">404 × 404</td><td class="num">100</td><td><span class="t warn">间距偏大</span></td></tr>
+<tr><td>15x15</td><td class="num">33 px</td><td class="num">187 px</td><td class="num">499 × 499</td><td class="num">225</td><td><span class="t warn">间距偏大</span></td></tr>
+<tr><td>20x20</td><td class="num">27 px</td><td class="num">217 px</td><td class="num">544 × 544</td><td class="num">400</td><td><span class="t warn">间距偏大</span></td></tr>
+<tr><td>25x25</td><td class="num">23 px</td><td class="num">239 px</td><td class="num">579 × 579</td><td class="num">625</td><td><span class="t warn">间距偏大</span></td></tr>
+<tr><td>每日谜题</td><td class="num">20 px</td><td class="num">195 px</td><td class="num">604 × 504</td><td class="num">750</td><td><span class="t warn">间距偏大</span></td></tr>
+<tr><td>每周谜题</td><td class="num">20 px</td><td class="num">235 px</td><td class="num">604 × 604</td><td class="num">900</td><td><span class="t warn">间距偏大</span></td></tr>
+<tr><td>每月谜题</td><td class="num">16 px</td><td class="num">247 px</td><td class="num">804 × 804</td><td class="num">2500</td><td><span class="t warn">间距偏大</span></td></tr>
+<tr><td class="name" rowspan="11">温度计<small>11 档</small></td><td>4x4</td><td class="num">46 px</td><td class="num">119 px</td><td class="num">242 × 246</td><td class="num">16</td><td><span class="t warn">间距偏大</span></td></tr>
+<tr><td>4x4 弯曲</td><td class="num">46 px</td><td class="num">119 px</td><td class="num">242 × 246</td><td class="num">16</td><td><span class="t warn">间距偏大</span></td></tr>
+<tr><td>6x6</td><td class="num">40 px</td><td class="num">92 px</td><td class="num">297 × 300</td><td class="num">36</td><td></td></tr>
+<tr><td>6x6 弯曲</td><td class="num">40 px</td><td class="num">92 px</td><td class="num">297 × 300</td><td class="num">36</td><td></td></tr>
+<tr><td>10x10</td><td class="num">32 px</td><td class="num">53 px</td><td class="num">377 × 379</td><td class="num">100</td><td></td></tr>
+<tr><td>10x10 弯曲</td><td class="num">32 px</td><td class="num">53 px</td><td class="num">377 × 379</td><td class="num">100</td><td></td></tr>
+<tr><td>15x15</td><td class="num">32 px</td><td class="num">53 px</td><td class="num">545 × 544</td><td class="num">225</td><td></td></tr>
+<tr><td>15x15 弯曲</td><td class="num">32 px</td><td class="num">53 px</td><td class="num">545 × 544</td><td class="num">225</td><td></td></tr>
+<tr><td>每日谜题</td><td class="num">32 px</td><td class="num">53 px</td><td class="num">377 × 379</td><td class="num">100</td><td></td></tr>
+<tr><td>每周谜题</td><td class="num">32 px</td><td class="num">53 px</td><td class="num">545 × 544</td><td class="num">225</td><td></td></tr>
+<tr><td>每月谜题</td><td class="num">32 px</td><td class="num">53 px</td><td class="num">545 × 544</td><td class="num">225</td><td></td></tr>
+<tr><td class="name" rowspan="13">划斜线<small>13 档</small></td><td>5x5 简单</td><td class="num">46 px</td><td class="num">120 px</td><td class="num">230 × 230</td><td class="num">25</td><td><span class="t warn">间距偏大</span></td></tr>
+<tr><td>5x5 普通</td><td class="num">46 px</td><td class="num">120 px</td><td class="num">230 × 230</td><td class="num">25</td><td><span class="t warn">间距偏大</span></td></tr>
+<tr><td>7x7 简单</td><td class="num">40 px</td><td class="num">95 px</td><td class="num">280 × 280</td><td class="num">49</td><td></td></tr>
+<tr><td>7x7 普通</td><td class="num">40 px</td><td class="num">95 px</td><td class="num">280 × 280</td><td class="num">49</td><td></td></tr>
+<tr><td>10x10 简单</td><td class="num">34 px</td><td class="num">65 px</td><td class="num">340 × 340</td><td class="num">100</td><td></td></tr>
+<tr><td>10x10 普通</td><td class="num">34 px</td><td class="num">65 px</td><td class="num">340 × 340</td><td class="num">100</td><td></td></tr>
+<tr><td>15x15 简单</td><td class="num">30 px</td><td class="num">53 px</td><td class="num">450 × 450</td><td class="num">225</td><td></td></tr>
+<tr><td>15x15 普通</td><td class="num">30 px</td><td class="num">53 px</td><td class="num">450 × 450</td><td class="num">225</td><td></td></tr>
+<tr><td>20x20 简单</td><td class="num">26 px</td><td class="num">53 px</td><td class="num">520 × 520</td><td class="num">400</td><td></td></tr>
+<tr><td>20x20 普通</td><td class="num">26 px</td><td class="num">53 px</td><td class="num">520 × 520</td><td class="num">400</td><td></td></tr>
+<tr><td>每日谜题</td><td class="num">34 px</td><td class="num">53 px</td><td class="num">340 × 340</td><td class="num">100</td><td></td></tr>
+<tr><td>每周谜题</td><td class="num">30 px</td><td class="num">53 px</td><td class="num">450 × 450</td><td class="num">225</td><td></td></tr>
+<tr><td>每月谜题</td><td class="num">26 px</td><td class="num">53 px</td><td class="num">520 × 520</td><td class="num">400</td><td></td></tr>
+<tr><td class="name" rowspan="15">点灯<small>15 档</small></td><td>7x7 简单</td><td class="num">34 px</td><td class="num">118 px</td><td class="num">248 × 248</td><td class="num">49</td><td><span class="t warn">间距偏大</span></td></tr>
+<tr><td>7x7 普通</td><td class="num">34 px</td><td class="num">118 px</td><td class="num">248 × 248</td><td class="num">49</td><td><span class="t warn">间距偏大</span></td></tr>
+<tr><td>7x7 困难</td><td class="num">34 px</td><td class="num">118 px</td><td class="num">248 × 248</td><td class="num">49</td><td><span class="t warn">间距偏大</span></td></tr>
+<tr><td>10x10 简单</td><td class="num">28 px</td><td class="num">96 px</td><td class="num">293 × 293</td><td class="num">100</td><td></td></tr>
+<tr><td>10x10 普通</td><td class="num">28 px</td><td class="num">96 px</td><td class="num">293 × 293</td><td class="num">100</td><td></td></tr>
+<tr><td>10x10 困难</td><td class="num">28 px</td><td class="num">96 px</td><td class="num">293 × 293</td><td class="num">100</td><td></td></tr>
+<tr><td>14x14 简单</td><td class="num">24 px</td><td class="num">66 px</td><td class="num">353 × 353</td><td class="num">196</td><td></td></tr>
+<tr><td>14x14 普通</td><td class="num">24 px</td><td class="num">66 px</td><td class="num">353 × 353</td><td class="num">196</td><td></td></tr>
+<tr><td>14x14 困难</td><td class="num">24 px</td><td class="num">66 px</td><td class="num">353 × 353</td><td class="num">196</td><td></td></tr>
+<tr><td>25x25 简单</td><td class="num">18 px</td><td class="num">53 px</td><td class="num">478 × 478</td><td class="num">625</td><td></td></tr>
+<tr><td>25x25 普通</td><td class="num">18 px</td><td class="num">53 px</td><td class="num">478 × 478</td><td class="num">625</td><td></td></tr>
+<tr><td>25x25 困难</td><td class="num">18 px</td><td class="num">53 px</td><td class="num">478 × 478</td><td class="num">625</td><td></td></tr>
+<tr><td>每日谜题</td><td class="num">28 px</td><td class="num">74 px</td><td class="num">293 × 293</td><td class="num">100</td><td></td></tr>
+<tr><td>每周谜题</td><td class="num">24 px</td><td class="num">53 px</td><td class="num">353 × 353</td><td class="num">196</td><td></td></tr>
+<tr><td>每月谜题</td><td class="num">18 px</td><td class="num">53 px</td><td class="num">478 × 478</td><td class="num">625</td><td></td></tr>
+<tr><td class="name" rowspan="15">数回<small>15 档</small></td><td>5x5 普通</td><td class="num">44 px</td><td class="num">125 px</td><td class="num">220 × 220</td><td class="num">25</td><td><span class="t warn">间距偏大</span></td></tr>
+<tr><td>5x5 困难</td><td class="num">44 px</td><td class="num">125 px</td><td class="num">220 × 220</td><td class="num">25</td><td><span class="t warn">间距偏大</span></td></tr>
+<tr><td>7x7 普通</td><td class="num">44 px</td><td class="num">81 px</td><td class="num">308 × 308</td><td class="num">49</td><td></td></tr>
+<tr><td>7x7 困难</td><td class="num">44 px</td><td class="num">81 px</td><td class="num">308 × 308</td><td class="num">49</td><td></td></tr>
+<tr><td>10x10 普通</td><td class="num">36 px</td><td class="num">55 px</td><td class="num">360 × 360</td><td class="num">100</td><td></td></tr>
+<tr><td>10x10 困难</td><td class="num">36 px</td><td class="num">55 px</td><td class="num">360 × 360</td><td class="num">100</td><td></td></tr>
+<tr><td>15x15 普通</td><td class="num">28 px</td><td class="num">53 px</td><td class="num">420 × 420</td><td class="num">225</td><td></td></tr>
+<tr><td>15x15 困难</td><td class="num">28 px</td><td class="num">53 px</td><td class="num">420 × 420</td><td class="num">225</td><td></td></tr>
+<tr><td>20x20 普通</td><td class="num">22 px</td><td class="num">53 px</td><td class="num">440 × 440</td><td class="num">400</td><td></td></tr>
+<tr><td>20x20 困难</td><td class="num">22 px</td><td class="num">53 px</td><td class="num">440 × 440</td><td class="num">400</td><td></td></tr>
+<tr><td>25x30 普通</td><td class="num">18 px</td><td class="num">53 px</td><td class="num">540 × 450</td><td class="num">750</td><td></td></tr>
+<tr><td>25x30 困难</td><td class="num">18 px</td><td class="num">53 px</td><td class="num">540 × 450</td><td class="num">750</td><td></td></tr>
+<tr><td>每日谜题</td><td class="num">36 px</td><td class="num">53 px</td><td class="num">360 × 360</td><td class="num">100</td><td></td></tr>
+<tr><td>每周谜题</td><td class="num">28 px</td><td class="num">53 px</td><td class="num">420 × 420</td><td class="num">225</td><td></td></tr>
+<tr><td>每月谜题</td><td class="num">22 px</td><td class="num">53 px</td><td class="num">660 × 440</td><td class="num">600</td><td></td></tr>
+<tr><td class="name" rowspan="19">搭桥<small>19 档</small></td><td>7x7 简单</td><td class="num">56 px</td><td class="num">53 px</td><td class="num">392 × 392</td><td class="num">5</td><td></td></tr>
+<tr><td>7x7 普通</td><td class="num">56 px</td><td class="num">53 px</td><td class="num">392 × 392</td><td class="num">6</td><td></td></tr>
+<tr><td>7x7 困难</td><td class="num">56 px</td><td class="num">53 px</td><td class="num">392 × 392</td><td class="num">7</td><td></td></tr>
+<tr><td>7x7 Dense</td><td class="num">56 px</td><td class="num">53 px</td><td class="num">392 × 392</td><td class="num">9</td><td></td></tr>
+<tr><td>10x10 简单</td><td class="num">42 px</td><td class="num">53 px</td><td class="num">420 × 420</td><td class="num">7</td><td></td></tr>
+<tr><td>10x10 普通</td><td class="num">42 px</td><td class="num">53 px</td><td class="num">420 × 420</td><td class="num">9</td><td></td></tr>
+<tr><td>10x10 困难</td><td class="num">42 px</td><td class="num">53 px</td><td class="num">420 × 420</td><td class="num">11</td><td></td></tr>
+<tr><td>10x10 Dense</td><td class="num">42 px</td><td class="num">53 px</td><td class="num">420 × 420</td><td class="num">14</td><td></td></tr>
+<tr><td>15x15 简单</td><td class="num">30 px</td><td class="num">53 px</td><td class="num">450 × 450</td><td class="num">11</td><td></td></tr>
+<tr><td>15x15 普通</td><td class="num">30 px</td><td class="num">53 px</td><td class="num">450 × 450</td><td class="num">14</td><td></td></tr>
+<tr><td>15x15 困难</td><td class="num">30 px</td><td class="num">53 px</td><td class="num">450 × 450</td><td class="num">17</td><td></td></tr>
+<tr><td>15x15 Dense</td><td class="num">30 px</td><td class="num">53 px</td><td class="num">450 × 450</td><td class="num">21</td><td></td></tr>
+<tr><td>25x25 简单</td><td class="num">20 px</td><td class="num">53 px</td><td class="num">500 × 500</td><td class="num">19</td><td></td></tr>
+<tr><td>25x25 普通</td><td class="num">20 px</td><td class="num">53 px</td><td class="num">500 × 500</td><td class="num">24</td><td></td></tr>
+<tr><td>25x25 困难</td><td class="num">20 px</td><td class="num">53 px</td><td class="num">500 × 500</td><td class="num">29</td><td></td></tr>
+<tr><td>25x25 Dense</td><td class="num">20 px</td><td class="num">53 px</td><td class="num">500 × 500</td><td class="num">36</td><td></td></tr>
+<tr><td>每日谜题</td><td class="num">42 px</td><td class="num">53 px</td><td class="num">420 × 420</td><td class="num">9</td><td></td></tr>
+<tr><td>每周谜题</td><td class="num">30 px</td><td class="num">53 px</td><td class="num">450 × 450</td><td class="num">17</td><td></td></tr>
+<tr><td>每月谜题</td><td class="num">20 px</td><td class="num">53 px</td><td class="num">500 × 500</td><td class="num">36</td><td></td></tr>
+<tr><td class="name" rowspan="18">数和<small>18 档</small></td><td>6x6 简单</td><td class="num">46 px</td><td class="num">85 px</td><td class="num">383 × 383</td><td class="num">64</td><td></td></tr>
+<tr><td>6x6 中等</td><td class="num">46 px</td><td class="num">85 px</td><td class="num">383 × 383</td><td class="num">64</td><td></td></tr>
+<tr><td>6x6 困难</td><td class="num">46 px</td><td class="num">85 px</td><td class="num">383 × 383</td><td class="num">64</td><td></td></tr>
+<tr><td>10x10 简单</td><td class="num">38 px</td><td class="num">85 px</td><td class="num">475 × 475</td><td class="num">144</td><td></td></tr>
+<tr><td>10x10 中等</td><td class="num">38 px</td><td class="num">85 px</td><td class="num">475 × 475</td><td class="num">144</td><td></td></tr>
+<tr><td>10x10 困难</td><td class="num">38 px</td><td class="num">85 px</td><td class="num">475 × 475</td><td class="num">144</td><td></td></tr>
+<tr><td>16x16 简单</td><td class="num">38 px</td><td class="num">85 px</td><td class="num">709 × 709</td><td class="num">324</td><td></td></tr>
+<tr><td>16x16 中等</td><td class="num">38 px</td><td class="num">85 px</td><td class="num">709 × 709</td><td class="num">324</td><td></td></tr>
+<tr><td>16x16 困难</td><td class="num">38 px</td><td class="num">85 px</td><td class="num">709 × 709</td><td class="num">324</td><td></td></tr>
+<tr><td>20x20 简单</td><td class="num">38 px</td><td class="num">85 px</td><td class="num">865 × 865</td><td class="num">484</td><td></td></tr>
+<tr><td>20x20 中等</td><td class="num">38 px</td><td class="num">85 px</td><td class="num">865 × 865</td><td class="num">484</td><td></td></tr>
+<tr><td>20x20 困难</td><td class="num">38 px</td><td class="num">85 px</td><td class="num">865 × 865</td><td class="num">484</td><td></td></tr>
+<tr><td>30x30 简单</td><td class="num">38 px</td><td class="num">85 px</td><td class="num">1255 × 1255</td><td class="num">1024</td><td><span class="t bad">横向溢出</span></td></tr>
+<tr><td>30x30 中等</td><td class="num">38 px</td><td class="num">85 px</td><td class="num">1255 × 1255</td><td class="num">1024</td><td><span class="t bad">横向溢出</span></td></tr>
+<tr><td>30x30 困难</td><td class="num">38 px</td><td class="num">85 px</td><td class="num">1255 × 1255</td><td class="num">1024</td><td><span class="t bad">横向溢出</span></td></tr>
+<tr><td>每日谜题</td><td class="num">38 px</td><td class="num">85 px</td><td class="num">1645 × 1645</td><td class="num">1764</td><td><span class="t bad">横向溢出</span></td></tr>
+<tr><td>每周谜题</td><td class="num">38 px</td><td class="num">85 px</td><td class="num">2035 × 2035</td><td class="num">2704</td><td><span class="t bad">横向溢出</span></td></tr>
+<tr><td>每月谜题</td><td class="num">38 px</td><td class="num">85 px</td><td class="num">2425 × 2425</td><td class="num">3844</td><td><span class="t bad">横向溢出</span></td></tr>
+</tbody></table>
+<h2>数独</h2>
+<table><thead><tr><th>游戏</th><th>难度</th><th>格子尺寸</th><th>操作栏→棋盘</th><th>棋盘宽×高</th><th>格数</th><th>备注</th></tr></thead><tbody>
+<tr><td class="name" rowspan="3">标准数独<small>3 档</small></td><td>简单</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>中等</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>困难</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td class="name" rowspan="3">九联数独<small>3 档</small></td><td>简单</td><td class="num">12.2 × 26.5 px</td><td class="num">52 px</td><td class="num">262 × 262</td><td class="num">441</td><td><span class="t bad">格子过窄</span></td></tr>
+<tr><td>中等</td><td class="num">12.2 × 26.5 px</td><td class="num">52 px</td><td class="num">262 × 262</td><td class="num">441</td><td><span class="t bad">格子过窄</span></td></tr>
+<tr><td>困难</td><td class="num">12.2 × 26.5 px</td><td class="num">52 px</td><td class="num">262 × 262</td><td class="num">441</td><td><span class="t bad">格子过窄</span></td></tr>
+<tr><td class="name" rowspan="6">杀手数独<small>6 档</small></td><td>简单</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>中等</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>困难</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>每日数独</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>每周数独</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>每月数独</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td class="name" rowspan="6">VX 数独<small>6 档</small></td><td>简单</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>中等</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>困难</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>每日数独</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>每周数独</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>每月数独</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td class="name" rowspan="6">外提示数 3<small>6 档</small></td><td>简单</td><td class="num">67.11 px</td><td class="num">82 px</td><td class="num">610 × 610</td><td class="num">81</td><td></td></tr>
+<tr><td>中等</td><td class="num">67.11 px</td><td class="num">82 px</td><td class="num">610 × 610</td><td class="num">81</td><td></td></tr>
+<tr><td>困难</td><td class="num">67.11 px</td><td class="num">82 px</td><td class="num">610 × 610</td><td class="num">81</td><td></td></tr>
+<tr><td>每日数独</td><td class="num">67.11 px</td><td class="num">82 px</td><td class="num">610 × 610</td><td class="num">81</td><td></td></tr>
+<tr><td>每周数独</td><td class="num">67.11 px</td><td class="num">82 px</td><td class="num">610 × 610</td><td class="num">81</td><td></td></tr>
+<tr><td>每月数独</td><td class="num">67.11 px</td><td class="num">82 px</td><td class="num">610 × 610</td><td class="num">81</td><td></td></tr>
+<tr><td class="name" rowspan="6">连续数独<small>6 档</small></td><td>简单</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>中等</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>困难</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>每日数独</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>每周数独</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>每月数独</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td class="name" rowspan="6">不连续数独<small>6 档</small></td><td>简单</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>中等</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>困难</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>每日数独</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>每周数独</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>每月数独</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td class="name" rowspan="6">锯齿数独<small>6 档</small></td><td>简单</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>中等</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>困难</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>每日数独</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>每周数独</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>每月数独</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td class="name" rowspan="6">对角线数独<small>6 档</small></td><td>简单</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>中等</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>困难</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>每日数独</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>每周数独</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>每月数独</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td class="name" rowspan="6">金字塔数独<small>6 档</small></td><td>简单</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>中等</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>困难</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>每日数独</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>每周数独</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>每月数独</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td class="name" rowspan="6">金字塔对角线<small>6 档</small></td><td>简单</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>中等</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>困难</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>每日数独</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>每周数独</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>每月数独</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td class="name" rowspan="5">蜂巢数独<small>5 档</small></td><td>简单</td><td class="num">60.0 × 69.3 px</td><td class="num">52 px</td><td class="num">540 × 644</td><td class="num">61</td><td></td></tr>
+<tr><td>中等</td><td class="num">60.0 × 69.3 px</td><td class="num">52 px</td><td class="num">540 × 644</td><td class="num">61</td><td></td></tr>
+<tr><td>困难</td><td class="num">60.0 × 69.3 px</td><td class="num">52 px</td><td class="num">540 × 644</td><td class="num">61</td><td></td></tr>
+<tr><td>残酷</td><td class="num">60.0 × 69.3 px</td><td class="num">52 px</td><td class="num">540 × 644</td><td class="num">61</td><td></td></tr>
+<tr><td>地狱</td><td class="num">60.0 × 69.3 px</td><td class="num">52 px</td><td class="num">540 × 644</td><td class="num">61</td><td></td></tr>
+<tr><td class="name" rowspan="6">窗口数独<small>6 档</small></td><td>简单</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>中等</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>困难</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>每日数独</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>每周数独</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>每月数独</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td class="name" rowspan="6">窗口对角线<small>6 档</small></td><td>简单</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>中等</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>困难</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>每日数独</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>每周数独</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+<tr><td>每月数独</td><td class="num">68.22 px</td><td class="num">52 px</td><td class="num">620 × 620</td><td class="num">81</td><td></td></tr>
+</tbody></table>
+<h2>「操作栏→棋盘」量的是哪一段</h2>
+<p class="sub" style="margin:-4px 0 12px">上表这一列 = 操作栏<b>外框</b>（<span class="kbd">.play-head</span> 卡片）下沿 → 棋盘网格（<span class="kbd">#board</span> 边框）上沿。标准数独 1440×1000 实测的完整数值链如下，所以「52 px」不是视觉上那坨空白，视觉空白是 61 px。</p>
+<table><thead><tr><th>节点（自上而下）</th><th>y 坐标</th><th>这一段</th><th>性质</th></tr></thead><tbody>
+<tr><td>操作栏按钮最低点</td><td class="num">226</td><td class="num">—</td><td>视觉基准</td></tr>
+<tr><td>操作栏外框下沿</td><td class="num">235</td><td class="num">9 px</td><td>ops-bar 内边距 8 + 边框 1</td></tr>
+<tr><td>play-head 下外边距</td><td class="num">247</td><td class="num">12 px</td><td>margin-bottom: 12px</td></tr>
+<tr><td>#play-state 顶</td><td class="num">267</td><td class="num">20 px</td><td>.game-ab .zone-c 的 flex gap</td></tr>
+<tr><td>#board 上沿</td><td class="num">287</td><td class="num">20 px</td><td>.game-ab .game-main 上内边距</td></tr>
+</tbody></table>
+<div class="note" style="margin-top:14px">
+<b>两个口径</b>
+<ul>
+<li><b>外框间距 52 px</b>（表里用的）：235 → 287，= 12 + 20 + 20。</li>
+<li><b>视觉间距 61 px</b>（眼睛看到的空白）：226 → 287，= 9 + 12 + 20 + 20。</li>
+<li>数和因为自建操作栏更高，两个值分别是 53 / 64 px。</li>
+</ul></div>
+
+<h2>格子尺寸不是固定的——它随窗口高度缩放</h2>
+<p class="sub" style="margin:-4px 0 12px">数独家族棋盘按可用高度等比缩放，间距 52 px 却是写死的。窗口越矮，格子越小、间距占比越大，这就是「间距看着比一格还宽」的原因。</p>
+<table><thead><tr><th>视口（宽×高）</th><th>单格</th><th>棋盘</th><th>视觉间距</th><th>间距 ÷ 格子</th><th>栏间棋盘区宽</th></tr></thead><tbody>
+<tr><td>1280x720</td><td class="num">37.11 px</td><td class="num">340 × 340</td><td class="num">61 px</td><td class="num">1.64 格<span class="t warn">偏宽</span></td><td class="num">892 px</td></tr><tr><td>1280x800</td><td class="num">46.00 px</td><td class="num">420 × 420</td><td class="num">61 px</td><td class="num">1.33 格<span class="t warn">偏宽</span></td><td class="num">892 px</td></tr><tr><td>1366x768</td><td class="num">42.44 px</td><td class="num">388 × 388</td><td class="num">61 px</td><td class="num">1.44 格<span class="t warn">偏宽</span></td><td class="num">978 px</td></tr><tr><td>1440x900</td><td class="num">57.11 px</td><td class="num">520 × 520</td><td class="num">61 px</td><td class="num">1.07 格</td><td class="num">1052 px</td></tr><tr><td>1440x1000</td><td class="num">68.22 px</td><td class="num">620 × 620</td><td class="num">61 px</td><td class="num">0.89 格</td><td class="num">1052 px</td></tr><tr><td>1536x864</td><td class="num">53.11 px</td><td class="num">484 × 484</td><td class="num">61 px</td><td class="num">1.15 格</td><td class="num">1148 px</td></tr><tr><td>1600x900</td><td class="num">57.11 px</td><td class="num">520 × 520</td><td class="num">61 px</td><td class="num">1.07 格</td><td class="num">1212 px</td></tr><tr><td>1920x1080</td><td class="num">77.11 px</td><td class="num">700 × 700</td><td class="num">61 px</td><td class="num">0.79 格</td><td class="num">1532 px</td></tr>
+</tbody></table>
+
+<h2>棋盘区域有多宽</h2>
+<p class="sub" style="margin:-4px 0 12px">从左侧栏位（<span class="kbd">.zone-a</span>，玩法说明）右边缘，到右侧栏位（<span class="kbd">#zone-d</span>，最快榜单）左边缘之间的可用宽度。</p>
+<table><thead><tr><th>部件</th><th>1440 视口实测</th><th>规律</th></tr></thead><tbody>
+<tr><td>左侧栏位右边缘</td><td class="num">x = 213</td><td>固定宽 213 px（0–213）</td></tr>
+<tr><td>右侧栏位左边缘</td><td class="num">x = 1265</td><td>视口宽 − 175</td></tr>
+<tr><td><b>栏间距离（棋盘区域）</b></td><td class="num"><b>1052 px</b></td><td><b>视口宽 − 388</b></td></tr>
+<tr><td>中间列 #zone-c</td><td class="num">1004 px</td><td>视口宽 − 436（左右各留 24 px）</td></tr>
+<tr><td>数独棋盘可用列 .board-col</td><td class="num">956 px</td><td>#zone-c 再减左右各 24 px</td></tr>
+<tr><td>数独棋盘本体 #board</td><td class="num">620 × 620</td><td>按窗口高度缩放，最大 700</td></tr>
+<tr><td>数谜棋盘（以 10×10 数织为例）</td><td class="num">646 px 宽</td><td>含顶部/左侧提示区，直接铺在 #zone-c 里</td></tr>
+</tbody></table>
+<div class="note"><b>实测结论</b>
+<ul>
+<li><b>布局基准</b>：大棋盘（撑满棋盘区）时，操作栏外框下沿到棋盘上沿固定 <span class="kbd">52–53 px</span>（视觉空白 61–62 px；数和自建操作栏更高，为 53 / 64 px）。</li>
+<li><b>小棋盘会被上下居中</b>：棋盘比棋盘区矮时整体垂直居中，于是间距被拉大到 92–247 px（数织 5×5 达 163 px，数织每月 247 px）。这是小棋盘「离操作栏很远」的直接原因。</li>
+<li><b>数和棋盘横向溢出</b>：格子固定 38 px 不随尺寸缩小，30×30 = 1255 px；每月题 2425 px，远超 1440 视口，必须横向滚动。</li>
+<li><b>九联数独格子过窄</b>：21×21 盘面被压在 262 px 内，单格仅 12.2 px 宽、26.5 px 高（宽高不相等），点选和看数都吃力。</li>
+<li><b>外提示数 3</b>：盘面外多了提示带，棋盘 610 px、间距 82 px，与标准数独略有差异。</li>
+<li>数独家族（标准/杀手/VX/连续/不连续/锯齿/对角线/金字塔/窗口等）在 1440×1000 视口下格子 <span class="kbd">68.22 px</span>、间距 <span class="kbd">52 px</span>；格子随窗口高度变（1280×720 时只有 37.11 px），间距不变。</li>
+</ul></div>
+<footer>生成于 2026-11-04 · 数谜 ShuMi 布局实测</footer>
+</div></body></html>

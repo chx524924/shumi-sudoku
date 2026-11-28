@@ -566,7 +566,7 @@
       given: given.slice(),
       hintFlag: hintFlag.slice(),
     });
-    if (history.length > UNDO_LIMIT) history.shift();
+    if (history.length > UNDO_LIMIT && !document.documentElement.classList.contains('is-pilot')) history.shift();
   }
 
   function ensureTimerRunning() {

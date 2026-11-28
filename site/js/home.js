@@ -20,16 +20,21 @@
     return Math.floor(d / 86400) + ' 天前';
   }
 
+  // 只展示 /api/feed 返回的真实对局记录；没有记录时显示空状态，绝不使用演示假数据
+  const EMPTY_FEED = '<div class="feed-item"><div class="feed-body">' +
+    '<div class="feed-line dim">暂无动态，完成一局后这里会实时更新。</div></div></div>';
+
   async function load() {
     try {
       const f = await fetch('/api/feed');
       const feed = f.ok ? await f.json() : null;
-      if (feed && feed.feed) renderFeed(feed.feed);
-    } catch (e) { /* 接口不可用时保留静态兜底内容 */ }
+      renderFeed(feed && Array.isArray(feed.feed) ? feed.feed : []);
+    } catch (e) { renderFeed([]); }
   }
 
   function renderFeed(items) {
-    if (!feedEl || !items.length) return;
+    if (!feedEl) return;
+    if (!items || !items.length) { feedEl.innerHTML = EMPTY_FEED; return; }
     feedEl.innerHTML = items.map(it => `
       <div class="feed-item">
         <div class="feed-body">

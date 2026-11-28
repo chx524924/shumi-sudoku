@@ -477,7 +477,7 @@
     const history = [];
     let lastEdge = -1;
     let badSet = null;
-    function pushHist() { history.push(cur.slice()); if (history.length > 10) history.shift(); }
+    function pushHist() { history.push(cur.slice()); if (history.length > 10 && !document.documentElement.classList.contains('is-pilot')) history.shift(); }
     function flashWrong() {
       const bad = new Set();
       for (let e = 0; e < edges.length; e++) if (cur[e] !== sol[e]) bad.add(e);

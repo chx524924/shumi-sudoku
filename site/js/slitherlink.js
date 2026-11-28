@@ -622,7 +622,7 @@
     // ===== 操作栏统一接口：撤销 / 擦除 / 提示 / 检查 =====
     const history = [];
     let lastEdge = -1;
-    function pushHist() { history.push(st.slice()); if (history.length > 10) history.shift(); }
+    function pushHist() { history.push(st.slice()); if (history.length > 10 && !document.documentElement.classList.contains('is-pilot')) history.shift(); }
     function repaintAll() { for (let i = 0; i < totalEdges; i++) paint(i); }
     function edgeWant(e) {
       return e < hCount

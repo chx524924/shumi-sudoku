@@ -495,7 +495,7 @@
     let lastCell = null;
     function pushHist() {
       history.push(state.map(row => row.slice()));
-      if (history.length > 10) history.shift();
+      if (history.length > 10 && !document.documentElement.classList.contains('is-pilot')) history.shift();
     }
     function flashWrong() {
       const bad = [];

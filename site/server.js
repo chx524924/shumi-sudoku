@@ -866,6 +866,58 @@ function restartService() {
   }
 }
 
+/* ============ 百度搜索资源平台 · 普通收录 API 推送 ============
+ * 服务端代发：token 只落盘 data/baidu-push.json（data/ 目录静态访问已被封禁），不下发前端。
+ * 官方接口：POST http://data.zz.baidu.com/urls?site=<站点>&token=<16位token>
+ * text/plain 请求体，每行一个完整 URL，每次最多 2000 条。
+ */
+const BAIDU_PUSH_FILE = path.join(DATA_DIR, 'baidu-push.json');
+const BAIDU_PUSH_HISTORY = path.join(DATA_DIR, 'baidu-push-history.json');
+const BAIDU_PUSH_API = 'http://data.zz.baidu.com/urls';
+const BAIDU_SITE_DEFAULT = '51congming.com';
+
+function loadBaiduPushConfig() {
+  try {
+    const c = JSON.parse(fs.readFileSync(BAIDU_PUSH_FILE, 'utf8'));
+    return { site: String(c.site || BAIDU_SITE_DEFAULT), token: String(c.token || ''), updatedAt: Number(c.updatedAt) || 0 };
+  } catch { return { site: BAIDU_SITE_DEFAULT, token: '', updatedAt: 0 }; }
+}
+function loadBaiduPushHistory() {
+  try {
+    const h = JSON.parse(fs.readFileSync(BAIDU_PUSH_HISTORY, 'utf8'));
+    return Array.isArray(h) ? h.slice(0, 30) : [];
+  } catch { return []; }
+}
+function saveBaiduPushJson(file, obj) {
+  const tmp = file + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(obj, null, 2), { mode: 0o600 });
+  fs.renameSync(tmp, file);
+}
+function maskBaiduToken(t) {
+  return t ? String(t).slice(0, 4) + '****' + String(t).slice(-4) : '';
+}
+function baiduPushState() {
+  const c = loadBaiduPushConfig();
+  const history = loadBaiduPushHistory();
+  const lastPushed = {};
+  for (const h of history) {
+    if (!h.ok || !Array.isArray(h.urls)) continue;
+    for (const u of h.urls) if (!lastPushed[u]) lastPushed[u] = h.time;
+  }
+  let pages = [];
+  try {
+    const xml = fs.readFileSync(path.join(ROOT, 'sitemap.xml'), 'utf8');
+    pages = Array.from(xml.matchAll(/<loc>\s*([^<]+?)\s*<\/loc>/gi), m => m[1].trim())
+      .filter((u, i, arr) => /^https?:\/\//i.test(u) && arr.indexOf(u) === i)
+      .map(u => ({ url: u, lastPushed: lastPushed[u] || null }));
+  } catch {}
+  return {
+    site: c.site, tokenSet: !!c.token, tokenMask: maskBaiduToken(c.token), updatedAt: c.updatedAt,
+    pages,
+    history: history.map(h => ({ time: h.time, count: h.count, ok: h.ok, status: h.status, result: h.result })),
+  };
+}
+
 /* ============ 超级管理员（在线经营看板 /admin.html） ============
  * 会话：HttpOnly + SameSite=Strict Cookie，HMAC-SHA256 签名，7 天有效。
  * 签名密钥只存在于进程内存（不写文件、不入库、不依赖 deploy.secret）：
@@ -1004,6 +1056,70 @@ async function handleAdminApi(req, res, url, route) {
     adminState = { user: next.user, salt: next.salt, hash: next.hash, ver: next.ver, custom: true };
     return sendAdmin(res, 200, { ok: true }, adminSetCookie(req, adminToken(), Math.floor(ADMIN_TTL / 1000)));
   }
+  /* ---- 百度普通收录 API 推送（需管理员会话） ---- */
+  if (route === '/api/admin/baidu-push/state' && req.method === 'GET') {
+    return sendAdmin(res, 200, { ok: true, ...baiduPushState() });
+  }
+  if (route === '/api/admin/baidu-push/token' && req.method === 'POST') {
+    const b = await readBody(req);
+    const token = String(b.token || '').trim();
+    let site = String(b.site || '').trim().toLowerCase();
+    site = site.replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+    if (token && !/^[A-Za-z0-9]{16}$/.test(token)) {
+      return sendAdmin(res, 400, { ok: false, error: 'token 应为 16 位字母或数字，请从百度搜索资源平台「API推送」页复制' });
+    }
+    if (site && !/^[a-z0-9][a-z0-9.-]{1,100}$/.test(site)) {
+      return sendAdmin(res, 400, { ok: false, error: '站点域名格式不正确' });
+    }
+    const cfg = { site: site || BAIDU_SITE_DEFAULT, token, updatedAt: Date.now() };
+    try { saveBaiduPushJson(BAIDU_PUSH_FILE, cfg); }
+    catch (e) { return sendAdmin(res, 500, { ok: false, error: '保存失败：' + e.message }); }
+    return sendAdmin(res, 200, { ok: true, site: cfg.site, tokenSet: !!token, tokenMask: maskBaiduToken(token), updatedAt: cfg.updatedAt });
+  }
+  if (route === '/api/admin/baidu-push/push' && req.method === 'POST') {
+    const b = await readBody(req);
+    const cfg = loadBaiduPushConfig();
+    if (!cfg.token) return sendAdmin(res, 200, { ok: false, error: '请先保存 API 推送 token' });
+    const urls = Array.isArray(b.urls) ? b.urls.map(u => String(u).trim()).filter(Boolean) : [];
+    if (!urls.length) return sendAdmin(res, 200, { ok: false, error: '请至少选择或填写 1 条 URL' });
+    if (urls.length > 2000) return sendAdmin(res, 200, { ok: false, error: '百度每次最多推送 2000 条，请分批推送' });
+    const host = cfg.site.toLowerCase().replace(/^www\./, '');
+    const invalid = urls.filter(u => {
+      try {
+        const x = new URL(u);
+        if (x.protocol !== 'https:' && x.protocol !== 'http:') return true;
+        return x.hostname.toLowerCase().replace(/^www\./, '') !== host;
+      } catch { return true; }
+    });
+    if (invalid.length) {
+      return sendAdmin(res, 200, { ok: false, error: `有 ${invalid.length} 条 URL 不属于本站域名（${cfg.site}），请先修正`, invalid: invalid.slice(0, 10) });
+    }
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 20000);
+    let status = 0, text = '';
+    try {
+      const r = await fetch(`${BAIDU_PUSH_API}?site=${encodeURIComponent(cfg.site)}&token=${encodeURIComponent(cfg.token)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain', 'User-Agent': 'curl/7.12.1' },
+        body: urls.join('\n'),
+        signal: ctrl.signal,
+      });
+      status = r.status;
+      text = await r.text();
+    } catch (e) {
+      return sendAdmin(res, 200, { ok: false, error: '请求百度接口失败：' + (e.name === 'AbortError' ? '超时（20 秒）' : e.message) });
+    } finally { clearTimeout(timer); }
+    let result;
+    try { result = JSON.parse(text); } catch { result = { raw: String(text).slice(0, 500) }; }
+    const ok = status === 200 && result && typeof result.success === 'number';
+    const rec = { time: Date.now(), site: cfg.site, count: urls.length, urls, ok, status, result };
+    try { saveBaiduPushJson(BAIDU_PUSH_HISTORY, [rec, ...loadBaiduPushHistory()].slice(0, 30)); } catch {}
+    const state = baiduPushState();
+    return sendAdmin(res, 200, ok
+      ? { ok: true, result, history: state.history }
+      : { ok: false, error: result && result.message ? `百度返回 ${result.error || status}：${result.message}` : `百度返回 HTTP ${status}`, result, history: state.history });
+  }
+
   if (route === '/api/admin/report' && req.method === 'GET') {
     const days = Math.min(366, Math.max(1, Number(url.searchParams.get('days')) || 30));
     const r = ReportCore.build(DATA_DIR);
@@ -1472,7 +1588,7 @@ function serveStatic(req, res, url) {
         'Cache-Control': noCache ? 'no-cache, must-revalidate' : 'public, max-age=86400',
       };
       // 管理后台页面本身也禁止任何缓存（其中不含数据，但避免登录态残留）
-      if (rel === '/admin.html') headers['Cache-Control'] = 'no-store, no-cache, must-revalidate';
+      if (rel === '/admin.html' || rel === '/seo-push.html') headers['Cache-Control'] = 'no-store, no-cache, must-revalidate';
       // 内测页面连白名单玩家也不做协商缓存，避免登录态相关内容落到共享缓存
       if (isLimited) headers['Cache-Control'] = 'no-store, no-cache, must-revalidate';
       res.writeHead(200, headers);

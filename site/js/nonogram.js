@@ -1045,7 +1045,7 @@
         if (!done) {
           let changed = false;
           for (let r = 0; r < R && !changed; r++) for (let c = 0; c < C; c++) if (pendingSnap[r][c] !== state[r][c]) { changed = true; break; }
-          if (changed) { history.push(pendingSnap); if (history.length > UNDO_LIMIT) history.shift(); }
+          if (changed) { history.push(pendingSnap); if (history.length > UNDO_LIMIT && !document.documentElement.classList.contains('is-pilot')) history.shift(); }
         }
         pendingSnap = null;
       }
@@ -1109,7 +1109,7 @@
       lastCell = { r, c };
       cells[r][c].classList.add('pa-cur');
     }
-    function pushHist() { history.push(snapshot()); if (history.length > UNDO_LIMIT) history.shift(); }
+    function pushHist() { history.push(snapshot()); if (history.length > UNDO_LIMIT && !document.documentElement.classList.contains('is-pilot')) history.shift(); }
     function flashWrong() {
       const bad = [];
       for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {

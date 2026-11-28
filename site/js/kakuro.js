@@ -2395,7 +2395,7 @@
     const history = [];
     function pushHistory(r, c) {
       history.push({ r, c, v: values[r][c], cand: Array.from(cands[r][c]) });
-      if (history.length > UNDO_LIMIT) history.shift();
+      if (history.length > UNDO_LIMIT && !document.documentElement.classList.contains('is-pilot')) history.shift();
     }
 
     // ===== 操作栏（对齐数独的「操作」卡，横排常驻在棋盘上方）=====
