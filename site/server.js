@@ -1639,14 +1639,19 @@ function serveStatic(req, res, url) {
       !isPilotReq(req)) return forbidStatic(res);
   fs.stat(full, (err, st) => {
     if (err || !st.isFile()) {
-      // SPA 兜底：找不到就回 index.html
-      const idx = path.join(ROOT, 'index.html');
-      fs.readFile(idx, (e2, buf) => {
-        if (e2) { res.writeHead(404); return res.end('Not Found'); }
-        res.writeHead(200, { 'Content-Type': MIME['.html'] });
-        res.end(buf);
+      // 真 404：本站所有页面都是实打实的 .html 文件，没有前端路由，
+      // 早先「找不到就回 index.html」的 SPA 兜底会让任意乱码路径都返回 200+首页，
+      // 被搜索引擎判为软 404 / 大量重复页，正好踩中联盟拒审的内容质量项。
+      res.writeHead(404, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store, no-cache, must-revalidate',
+        'X-Robots-Tag': 'noindex, nofollow',
+        'X-Content-Type-Options': 'nosniff',
       });
-      return;
+      return res.end('<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">' +
+        '<meta name="robots" content="noindex,nofollow"><title>页面不存在 · 数谜 ShuMi</title></head>' +
+        '<body><h1>404 - 页面不存在</h1><p>这个地址没有对应的页面。</p>' +
+        '<p><a href="/index.html">返回游戏库</a></p></body></html>');
     }
     const ext = path.extname(full).toLowerCase();
     fs.readFile(full, (e3, buf) => {
