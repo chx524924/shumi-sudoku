@@ -873,8 +873,36 @@ function restartService() {
  */
 const BAIDU_PUSH_FILE = path.join(DATA_DIR, 'baidu-push.json');
 const BAIDU_PUSH_HISTORY = path.join(DATA_DIR, 'baidu-push-history.json');
-const BAIDU_PUSH_API = 'http://data.zz.baidu.com/urls';
+const BAIDU_PUSH_API = process.env.BAIDU_PUSH_API || 'http://data.zz.baidu.com/urls'; // 可用环境变量指向测试 mock
 const BAIDU_SITE_DEFAULT = '51congming.com';
+
+// 单批调用百度接口：返回 { status, result }；网络异常/超时返回 status=0 且 result=null
+async function callBaiduPush(cfg, urls) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 20000);
+  try {
+    const r = await fetch(`${BAIDU_PUSH_API}?site=${encodeURIComponent(cfg.site)}&token=${encodeURIComponent(cfg.token)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain', 'User-Agent': 'curl/7.12.1' },
+      body: urls.join('\n'),
+      signal: ctrl.signal,
+    });
+    const text = await r.text();
+    let result;
+    try { result = JSON.parse(text); } catch { result = { raw: String(text).slice(0, 500) }; }
+    return { status: r.status, result };
+  } catch (e) {
+    return { status: 0, result: null, error: e.name === 'AbortError' ? '超时（20 秒）' : e.message };
+  } finally { clearTimeout(timer); }
+}
+function baiduPushSucceeded(r) {
+  return r.status === 200 && r.result && typeof r.result.success === 'number';
+}
+function baiduPushError(r) {
+  if (r.error) return '请求百度接口失败：' + r.error;
+  if (r.result && r.result.message) return `百度返回 ${r.result.error || r.status}：${r.result.message}`;
+  return `百度返回 HTTP ${r.status}`;
+}
 
 function loadBaiduPushConfig() {
   try {
@@ -1080,8 +1108,11 @@ async function handleAdminApi(req, res, url, route) {
     const b = await readBody(req);
     const cfg = loadBaiduPushConfig();
     if (!cfg.token) return sendAdmin(res, 200, { ok: false, error: '请先保存 API 推送 token' });
-    const urls = Array.isArray(b.urls) ? b.urls.map(u => String(u).trim()).filter(Boolean) : [];
-    if (!urls.length) return sendAdmin(res, 200, { ok: false, error: '请至少选择或填写 1 条 URL' });
+    const rawUrls = Array.isArray(b.urls) ? b.urls.map(u => String(u).trim()).filter(Boolean) : [];
+    if (!rawUrls.length) return sendAdmin(res, 200, { ok: false, error: '请至少选择或填写 1 条 URL' });
+    // 去重保序：重复 URL 只会白吃当天配额
+    const urls = [];
+    for (const u of rawUrls) if (urls.indexOf(u) < 0) urls.push(u);
     if (urls.length > 2000) return sendAdmin(res, 200, { ok: false, error: '百度每次最多推送 2000 条，请分批推送' });
     const host = cfg.site.toLowerCase().replace(/^www\./, '');
     const invalid = urls.filter(u => {
@@ -1094,30 +1125,69 @@ async function handleAdminApi(req, res, url, route) {
     if (invalid.length) {
       return sendAdmin(res, 200, { ok: false, error: `有 ${invalid.length} 条 URL 不属于本站域名（${cfg.site}），请先修正`, invalid: invalid.slice(0, 10) });
     }
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 20000);
-    let status = 0, text = '';
-    try {
-      const r = await fetch(`${BAIDU_PUSH_API}?site=${encodeURIComponent(cfg.site)}&token=${encodeURIComponent(cfg.token)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain', 'User-Agent': 'curl/7.12.1' },
-        body: urls.join('\n'),
-        signal: ctrl.signal,
+
+    const logBatch = (batch, r) => {
+      const rec = { time: Date.now(), site: cfg.site, count: batch.length, urls: batch, ok: baiduPushSucceeded(r), status: r.status, result: r.result };
+      if (r.error) rec.error = r.error;
+      try { saveBaiduPushJson(BAIDU_PUSH_HISTORY, [rec, ...loadBaiduPushHistory()].slice(0, 30)); } catch {}
+    };
+    const readRemain = (r, fallback) => (r.result && Number.isFinite(Number(r.result.remain))) ? Number(r.result.remain) : fallback;
+
+    // 第一步：单条探测。成功即说明 token 有效，并拿到当天剩余额度；失败则一条不推，避免整批浪费。
+    const probeBatch = urls.slice(0, 1);
+    const probe = await callBaiduPush(cfg, probeBatch);
+    logBatch(probeBatch, probe);
+    if (!baiduPushSucceeded(probe)) {
+      const msg = baiduPushError(probe);
+      const isQuota = probe.result && /quota/i.test(String(probe.result.message || ''));
+      return sendAdmin(res, 200, {
+        ok: false,
+        error: '配额探测失败（第 1 条未推送）：' + msg + (isQuota ? '；今日配额已用完，明天 0 点后重置，或改用 sitemap 提交' : ''),
+        result: probe.result,
+        summary: { probed: 0, pushed: 0, remain: null, total: urls.length, pending: urls, batches: [], stopReason: '探测失败' },
+        history: baiduPushState().history,
       });
-      status = r.status;
-      text = await r.text();
-    } catch (e) {
-      return sendAdmin(res, 200, { ok: false, error: '请求百度接口失败：' + (e.name === 'AbortError' ? '超时（20 秒）' : e.message) });
-    } finally { clearTimeout(timer); }
-    let result;
-    try { result = JSON.parse(text); } catch { result = { raw: String(text).slice(0, 500) }; }
-    const ok = status === 200 && result && typeof result.success === 'number';
-    const rec = { time: Date.now(), site: cfg.site, count: urls.length, urls, ok, status, result };
-    try { saveBaiduPushJson(BAIDU_PUSH_HISTORY, [rec, ...loadBaiduPushHistory()].slice(0, 30)); } catch {}
-    const state = baiduPushState();
-    return sendAdmin(res, 200, ok
-      ? { ok: true, result, history: state.history }
-      : { ok: false, error: result && result.message ? `百度返回 ${result.error || status}：${result.message}` : `百度返回 HTTP ${status}`, result, history: state.history });
+    }
+
+    let remain = readRemain(probe, urls.length - 1);
+    let pushed = probe.result.success || 0;
+    let cursor = 1;
+    let lastError = null;
+    const batches = [{ count: 1, status: probe.status, result: probe.result }];
+
+    // 第二步：按当天剩余额度自动分批推送，绝不一次性把超过配额的 URL 丢给百度。
+    while (cursor < urls.length && remain > 0 && !lastError) {
+      const size = Math.min(remain, urls.length - cursor, 2000);
+      const batch = urls.slice(cursor, cursor + size);
+      const r = await callBaiduPush(cfg, batch);
+      logBatch(batch, r);
+      if (!baiduPushSucceeded(r)) {
+        lastError = baiduPushError(r);
+        batches.push({ count: batch.length, status: r.status, result: r.result, error: lastError });
+        break;
+      }
+      const success = r.result.success || 0;
+      const oldRemain = remain;
+      pushed += success;
+      cursor += batch.length;
+      // 保守扣减：即便百度返回异常大的 remain，也不超当次实际可用额度
+      remain = Math.min(readRemain(r, oldRemain - success), Math.max(0, oldRemain - success));
+      batches.push({ count: batch.length, status: r.status, result: r.result });
+    }
+
+    const pending = urls.slice(cursor);
+    const stopReason = lastError
+      ? `第 ${batches.length + 1} 批失败：${lastError}`
+      : (remain <= 0 && pending.length ? '今日 API 配额已用完' : null);
+    return sendAdmin(res, 200, {
+      ok: true,
+      result: batches[batches.length - 1].result,
+      summary: {
+        probed: 1, pushed, remain, total: urls.length, pending, batches, stopReason,
+        quotaToday: Number.isFinite(Number(probe.result.remain)) ? Number(probe.result.remain) + 1 : null,
+      },
+      history: baiduPushState().history,
+    });
   }
 
   if (route === '/api/admin/report' && req.method === 'GET') {

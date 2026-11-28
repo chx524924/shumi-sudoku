@@ -98,6 +98,7 @@ code{font-family:var(--mono);font-size:12px;background:var(--surface-3);padding:
       <li>token 从百度搜索资源平台 → 资源提交 → 普通收录 → <b>API推送</b> 页面复制，为 16 位字母数字；只保存在服务器 <code>data/baidu-push.json</code>，前端只能看到脱敏值。</li>
       <li>只推送<b>新产生且有价值</b>的链接。百度手册明确指出：重复推旧链接会浪费当天配额，经常重复还可能被下调配额甚至失去推送权限。</li>
       <li>「温度计 / 划斜线 / 点灯 / 数回 / 搭桥」5 个内测页对外返回 404，已从 sitemap 和首页入口移除，<b>不要推送</b>。</li>
+      <li><b>智能分批</b>：点击推送后，系统先推 <b>1 条</b>探测当天剩余额度（remain），再按剩余额度自动分批推完；不会一次把 23 条全丢给百度导致整批 over quota 失败。没推完的链接会列出来，明天配额重置后重新勾选再推。</li>
     </ul>
   </div>
 
@@ -134,7 +135,7 @@ code{font-family:var(--mono);font-size:12px;background:var(--surface-3);padding:
       <textarea id="custom-urls" placeholder="https://51congming.com/your-new-page.html"></textarea>
     </div>
     <div class="row">
-      <button class="primary" id="btn-push">一键推送选中链接</button>
+      <button class="primary" id="btn-push">智能分批推送（先探 1 条）</button>
       <span class="sub" id="push-tip">每次最多 2000 条，重复链接会被百度忽略并浪费配额。</span>
     </div>
   </div>
@@ -243,22 +244,36 @@ code{font-family:var(--mono);font-size:12px;background:var(--surface-3);padding:
     var urls = selected.concat(custom);
     if (!urls.length) { err('请至少勾选一个页面，或在下方填写 URL'); return; }
     if (urls.length > 2000) { err('每次最多 2000 条，请分批推送'); return; }
-    var btn = $('btn-push'); btn.disabled = true; btn.textContent = '推送中…';
+    var btn = $('btn-push'); btn.disabled = true; btn.textContent = '推送中（探测配额 → 自动分批）…';
     post('/api/admin/baidu-push/push', { urls: urls }).then(function (r) {
-      btn.disabled = false; btn.textContent = '一键推送选中链接';
+      btn.disabled = false; btn.textContent = '智能分批推送（先探 1 条）';
       var b = r.body;
       if (b.history) { state.history = b.history; render(); }
+      var s = b.summary || {};
       if (!b.ok) {
         resultBox('<b>推送失败</b>：' + esc(b.error) + (b.result && b.result.raw ? '<br>返回内容：' + esc(b.result.raw) : ''), false);
         return;
       }
+      var batches = (s.batches || []).map(function (x, i) {
+        var rr = x.result || {};
+        return (i === 0 ? '探测' : '第 ' + i + ' 批') + '：' + x.count + ' 条，成功 ' +
+          (rr.success == null ? '—' : rr.success) + ' 条，剩余 ' + (rr.remain == null ? '—' : rr.remain) + ' 条';
+      }).join('<br>');
+      var html = '<b>智能分批完成</b>：探测 1 条成功，探测前当日剩余额度约 ' + esc(s.quotaToday == null ? '—' : s.quotaToday) +
+        ' 条，实际成功推送 <b>' + esc(s.pushed) + '</b> 条；本次去重后共 ' + esc(s.total) + ' 条。<br>' + batches;
+      if (s.pending && s.pending.length) {
+        html += '<br><b style="color:var(--warn)">未推送 ' + s.pending.length + ' 条' + (s.stopReason ? '（' + esc(s.stopReason) + '）' : '') +
+          '，明天配额重置后重新勾选再推：</b><br><span class="small">' +
+          s.pending.slice(0, 8).map(function (u) { return esc(u); }).join('<br>') +
+          (s.pending.length > 8 ? '<br>…等 ' + s.pending.length + ' 条' : '') + '</span>';
+      }
       var res = b.result || {};
-      resultBox('<b>推送完成</b>：成功提交 ' + esc(res.success) + ' 条，今日剩余额度 ' + esc(res.remain) +
-        ' 条；非本站 ' + ((res.not_same_site || []).length) + ' 条，不合法 ' + ((res.not_valid || []).length) + ' 条。<br>本次共提交 ' + urls.length + ' 条。', true);
+      html += '<br>非本站 ' + ((res.not_same_site || []).length) + ' 条，不合法 ' + ((res.not_valid || []).length) + ' 条。';
+      resultBox(html, !s.pending || !s.pending.length);
       $('custom-urls').value = '';
       load();
     }).catch(function (e) {
-      btn.disabled = false; btn.textContent = '一键推送选中链接';
+      btn.disabled = false; btn.textContent = '智能分批推送（先探 1 条）';
       err('推送失败：' + e.message);
     });
   });
