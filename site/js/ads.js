@@ -29,7 +29,9 @@
       { el: 'ad-d', placementId: '9453774406591697', name: '首页侧栏' }
     ],
     lazyMargin: '300px',
-    timeoutMs: 12000,
+    initTimeoutMs: 3000,
+    initRetry: 3,
+    requestTimeoutMs: 10000,
     debug: /[?&]adtest=1(?:&|$)/.test(location.search)
   };
 
@@ -87,12 +89,38 @@
     return state.sdkPromise;
   }
 
+  /* 官方 SDK 有个时序坑：脚本 onload 的瞬间调用 init() 会永久挂起
+     （实测同一页面隔 2 秒后再次 init 约 2.2s 就能返回）。
+     所以这里给 init 加看门狗 + 重试，最多 initRetry 次。 */
   function ensureInit(SDK) {
     if (state.initPromise) return state.initPromise;
-    state.initPromise = Promise.resolve()
-      .then(function () { return SDK.init({ appId: CFG.appId }); })
-      .then(function () { log('init 完成 appId=' + CFG.appId); })
-      .catch(function (e) { state.initPromise = null; throw e; });
+
+    var run = function () {
+      var attempt = 0;
+
+      var tryOnce = function () {
+        attempt++;
+        return Promise.race([
+          Promise.resolve()
+            .then(function () { return SDK.init({ appId: CFG.appId }); })
+            .then(function () { return 'ok'; })
+            .catch(function (e) { log('init 异常：' + ((e && e.message) || e)); return 'fail'; }),
+          new Promise(function (r) { setTimeout(function () { r('hang'); }, CFG.initTimeoutMs); })
+        ]).then(function (r) {
+          if (r === 'ok') { log('init 完成（第 ' + attempt + ' 次）'); return null; }
+          if (attempt >= CFG.initRetry) throw new Error('SDK 初始化失败');
+          log('init 第 ' + attempt + ' 次未返回，重试');
+          return new Promise(function (res) { setTimeout(res, 400); }).then(tryOnce);
+        });
+      };
+
+      return tryOnce();
+    };
+
+    state.initPromise = run().catch(function (e) {
+      state.initPromise = null;
+      throw e;
+    });
     return state.initPromise;
   }
 
@@ -250,19 +278,24 @@
     if (!container) return;
 
     var settled = false;
-    var guard = setTimeout(function () {
-      if (settled) return;
-      settled = true;
-      fail(container, '超时：' + CFG.timeoutMs + 'ms 未返回素材');
-    }, CFG.timeoutMs);
+    var guard = null;
+    var arm = function () {
+      guard = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        fail(container, '超时：广告请求 ' + CFG.requestTimeoutMs + 'ms 未返回');
+      }, CFG.requestTimeoutMs);
+    };
 
     log(slot.name + ' 开始请求 ' + slot.placementId);
 
     loadSdk()
       .then(function (SDK) {
-        return ensureInit(SDK).then(function () {
-          return SDK.loadNativeAdData({ placementId: slot.placementId, count: 1 });
-        });
+        return ensureInit(SDK).then(function () { return SDK; });
+      })
+      .then(function (SDK) {
+        arm();
+        return SDK.loadNativeAdData({ placementId: slot.placementId, count: 1 });
       })
       .then(function (ads) {
         clearTimeout(guard);
@@ -301,6 +334,12 @@
     if (blocked) { log('跳过：' + blocked); return; }
     if (!CFG.slots.length) return;
     log('启动，共 ' + CFG.slots.length + ' 个位置');
+
+    /* 预热：页面一打开就加载并初始化 SDK，等用户滚到广告位时 init 已就绪，
+       避免「滚到才 init + init 挂起」把广告请求拖到超时。 */
+    loadSdk().then(ensureInit).catch(function (e) {
+      log('预热失败：' + ((e && e.message) || e));
+    });
 
     CFG.slots.forEach(function (slot) {
       var container = document.getElementById(slot.el);
