@@ -1,5 +1,5 @@
 /* 数谜 ShuMi — service worker：离线缓存，支持「添加到主屏幕」当 APP 用 */
-const CACHE = 'shumi-v57';
+const CACHE = 'shumi-v58';
 const CORE = [
   './',
   './index.html',
@@ -8,6 +8,7 @@ const CORE = [
   './icon-maskable.svg',
   './css/style.css',
   './js/common.js',
+  './js/ads.js',
   './js/game.js',
   './js/genius-controller.js',
   './js/honeycomb.js',
@@ -41,6 +42,10 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+
+  // 广告（优量汇）：SDK 脚本、广告素材与曝光/点击上报一律直达网络，绝不进缓存。
+  // 若被缓存，会重复投放同一条素材、曝光数据失真，且上报请求可能被缓存响应顶掉。
+  if (/(^|\.)(gdtimg\.com|gtimg\.com|gdt\.qq\.com|qq\.com)$/.test(url.hostname)) return;
 
   // 管理后台：页面与管理员数据一律直达网络，绝不写入共享 CacheStorage。
   // 含账号与经营数据的响应如果被缓存，同一浏览器其他页面/用户可能读到。
