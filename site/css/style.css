@@ -674,7 +674,7 @@ kbd{
 .zone-bd{display:flex;gap:24px;align-items:flex-start}
 .zone-c{flex:1;min-width:0;display:flex;flex-direction:column;gap:28px}
 .zone-d{width:160px;flex-shrink:0;display:flex;flex-direction:column;gap:16px;position:sticky;top:12px;align-self:flex-start}
-.slot-building{border:1px dashed var(--line);border-radius:14px;padding:18px;text-align:center;color:var(--text-3);font-size:14px;background:var(--surface)}
+/* 静态「栏位建设中」占位块已移除：广告位无填充时由 ads.js 整块隐藏 */
 .ad-box{min-height:250px;border:1px dashed var(--line);border-radius:14px;display:flex;align-items:center;justify-content:center;color:var(--text-3);font-size:12px}
 
 /* ===== 广告位（ads.js 渲染 · 宽定死 / 高随素材比例自适应） ===== */
@@ -1139,3 +1139,8 @@ html:not(.is-pilot) a[href*="g=slant"],
 html:not(.is-pilot) a[href*="g=lightup"],
 html:not(.is-pilot) a[href*="g=slitherlink"],
 html:not(.is-pilot) a[href*="g=bridges"]{display:none !important}
+
+/* ===== 广告容器：空内容时直接隐藏，不再显示「栏位建设中」占位 =====
+   首页 #ad-d 由 ads.js 注入素材；其余页面/游戏页目前没有接广告，
+   留空即隐藏，避免出现虚线空框。 */
+.ad-strip:empty,.ad-box:empty,.game-ab .ad-strip:empty,.game-ab .ad-box:empty{display:none !important}

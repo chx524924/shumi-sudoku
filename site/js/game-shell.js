@@ -132,11 +132,11 @@
         '</a>' +
       '</section>' +
       '<section class="zone-c" id="zone-c">' +
-        '<div class="ad-strip" id="ad-top">栏位建设中</div>' +
+        '<div class="ad-strip" id="ad-top"></div>' +
       '</section>' +
       '<section class="zone-d" id="zone-d">' +
         /* D 区顺序：广告位 → 最快榜单 → 进度/快捷键等辅助卡 */
-        '<div class="ad-box" id="ad-d">栏位建设中</div>' +
+        '<div class="ad-box" id="ad-d"></div>' +
         '<div class="rank-d" id="rank-d"></div>' +
         '<div class="side-extra" id="side-extra"></div>' +
       '</section>';
