@@ -18,6 +18,40 @@ const ROOT = __dirname;                 // site/ 目录
 // 数据目录：默认 site/data，云部署时可经环境变量指向持久化卷（如 Fly.io volume / Render Disk）
 const DATA_DIR = process.env.DATA_DIR || path.join(ROOT, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'scores.json');
+// 广告填充监测：浏览器把「请求→是否有素材」的结果回报到此文件，与成绩数据分开存放
+const ADSTATS_FILE = path.join(DATA_DIR, 'adstats.json');
+
+function loadAdStats() {
+  try {
+    if (fs.existsSync(ADSTATS_FILE)) {
+      const o = JSON.parse(fs.readFileSync(ADSTATS_FILE, 'utf8'));
+      return { days: o.days || {}, recent: Array.isArray(o.recent) ? o.recent.slice(-100) : [] };
+    }
+  } catch (e) {
+    console.error('读取广告统计失败，使用空数据:', e.message);
+  }
+  return { days: {}, recent: [] };
+}
+let adStats = loadAdStats();
+let adStatsSaveTimer = null;
+function saveAdStats() {
+  if (adStatsSaveTimer) return;
+  adStatsSaveTimer = setTimeout(function () {
+    adStatsSaveTimer = null;
+    try {
+      if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+      const tmp = ADSTATS_FILE + '.tmp';
+      fs.writeFileSync(tmp, JSON.stringify(adStats, null, 2));
+      fs.renameSync(tmp, ADSTATS_FILE);
+    } catch (e) {
+      console.error('写广告统计失败:', e.message);
+    }
+  }, 500);
+}
+function localDayKey(ts) {
+  const d = new Date(ts);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
 
 /* ============ 计分说明 ============
  * 成绩仅以「完成用时（秒）」衡量，越快越好；不再使用积分 / 算力值。
@@ -1221,6 +1255,31 @@ async function handleApi(req, res, url) {
 
   // 健康检查
   if (route === '/api/health') return sendJSON(res, 200, { ok: true, players: Object.keys(data.players).length });
+
+  // 广告填充监测：ads.js 上报单次请求结果；只存聚合计数与最近 100 条，不存用户身份
+  if (route === '/api/ad-beacon' && req.method === 'POST') {
+    const b = await readBody(req);
+    const result = ['fill', 'empty', 'error', 'timeout'].indexOf(b.result) >= 0 ? b.result : 'error';
+    const slot = String(b.slot || '未命名').slice(0, 32);
+    const pid = String(b.placementId || '').slice(0, 32);
+    const detail = String(b.detail || '').slice(0, 120);
+    const ts = Date.now();
+    const day = localDayKey(ts);
+    if (!adStats.days[day]) adStats.days[day] = {};
+    if (!adStats.days[day][slot]) adStats.days[day][slot] = { results: {}, placementId: pid };
+    const bucket = adStats.days[day][slot];
+    bucket.results[result] = (bucket.results[result] || 0) + 1;
+    adStats.recent.push({ ts, day, slot, placementId: pid, result, detail });
+    if (adStats.recent.length > 100) adStats.recent = adStats.recent.slice(-100);
+    const days = Object.keys(adStats.days).sort();
+    while (days.length > 31) delete adStats.days[days.shift()];
+    saveAdStats();
+    return sendJSON(res, 200, { ok: true });
+  }
+  // 广告状态查询：打开 /api/adstatus 即可看每天每个广告位的填充/空/失败次数
+  if (route === '/api/adstatus' && req.method === 'GET') {
+    return sendJSON(res, 200, { ok: true, days: adStats.days, recent: adStats.recent.slice(-20), now: Date.now() });
+  }
 
   // 超级管理员看板：统一鉴权入口（登录接口除外，其余都必须持有效会话）
   if (route.startsWith('/api/admin/')) return handleAdminApi(req, res, url, route);

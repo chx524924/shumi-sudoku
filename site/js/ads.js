@@ -48,6 +48,7 @@
     initRunning: false,
     logs: [],
     requested: {},
+    reported: {},
     debug: /[?&]adtest=1(?:&|$)/.test(location.search)
   };
 
@@ -73,6 +74,30 @@
     if (state.logs.length > 200) state.logs.shift();
     if (state.debug) console.log.apply(console, ['[ads]'].concat(args));
     debugLine('· ' + line);
+  }
+
+  /* ---------------- 填充结果上报（本站 /api/ad-beacon） ----------------
+     只报「请求→有没有素材」，不报用户身份、IP、UA。
+     每次页面每个广告位每种结果只报一次，避免刷新风暴。
+     真正的曝光/收益仍以优量汇后台为准。 */
+  function report(slot, result, detail) {
+    if (!slot) return;
+    var key = slot.el + ':' + result;
+    if (state.reported[key]) return;
+    state.reported[key] = true;
+    var payload = JSON.stringify({
+      slot: slot.name || slot.el,
+      placementId: slot.placementId,
+      result: result,
+      detail: String(detail || '').slice(0, 120),
+      host: location.hostname,
+      ts: Date.now()
+    });
+    try {
+      if (navigator.sendBeacon) navigator.sendBeacon('/api/ad-beacon', payload);
+      else fetch('/api/ad-beacon', { method: 'POST', body: payload, keepalive: true }).catch(function () {});
+    } catch (e) { /* 上报失败不影响广告 */ }
+    log('上报 ' + result + (detail ? '（' + detail + '）' : ''));
   }
 
   /* ---------------- 环境判断 ---------------- */
@@ -167,12 +192,13 @@
   }
 
   /* ---------------- 渲染 ---------------- */
-  function fail(container, reason) {
+  function fail(container, reason, outcome) {
     if (!container) return;
     container.classList.remove('is-live');
     container.classList.add('is-empty');
     container.innerHTML = '';
     log('不展示：' + reason);
+    if (outcome) report(container.__adSlot, outcome, reason);
   }
 
   function teardown(container, ad) {
@@ -185,7 +211,7 @@
     container.style.setProperty('--ad-ratio', w + ' / ' + h);
   }
 
-  function buildAd(container, ad) {
+  function buildAd(container, ad, count) {
     var urls = [];
     try { urls = (typeof ad.getImageUrls === 'function' && ad.getImageUrls()) || []; } catch (e) { urls = []; }
     var single = '';
@@ -195,7 +221,7 @@
     var hasVideo = false;
     try { hasVideo = !!(typeof ad.hasVideo === 'function' && ad.hasVideo()); } catch (e) { hasVideo = false; }
 
-    if (!urls.length && !hasVideo) { fail(container, '素材为空'); return; }
+    if (!urls.length && !hasVideo) { fail(container, '素材为空', 'error'); return; }
 
     container.innerHTML = '';
     container.classList.remove('is-empty');
@@ -297,8 +323,9 @@
         }
       });
       log('渲染完成');
+      report(container.__adSlot, 'fill', 'n=' + (count || 1));
     } catch (e) {
-      fail(container, '绑定失败：' + ((e && e.message) || e));
+      fail(container, '绑定失败：' + ((e && e.message) || e), 'error');
     }
   }
 
@@ -309,33 +336,35 @@
 
     var container = document.getElementById(slot.el);
     if (!container) return;
+    container.__adSlot = slot;
 
     log(slot.name + ' 开始请求 ' + slot.placementId);
 
     loadSdk(function (err, SDK) {
-      if (err) return fail(container, err.message);
+      if (err) return fail(container, err.message, 'error');
 
       initSdk(SDK, function (err2) {
-        if (err2) return fail(container, '初始化失败');
+        if (err2) return fail(container, '初始化失败', 'error');
 
         var done = false;
         var guard = setTimeout(function () {
           if (done) return;
           done = true;
-          fail(container, '超时：' + CFG.requestTimeoutMs + 'ms 无响应');
+          fail(container, '超时：' + CFG.requestTimeoutMs + 'ms 无响应', 'timeout');
         }, CFG.requestTimeoutMs);
 
         function ok(ads) {
           if (done) return;
           done = true; clearTimeout(guard);
-          if (ads && ads.length) { log(slot.name + ' 命中 ' + ads.length + ' 条'); buildAd(container, ads[0]); }
-          else fail(container, '无填充');
+          if (ads && ads.length) { log(slot.name + ' 命中 ' + ads.length + ' 条'); buildAd(container, ads[0], ads.length); }
+          else fail(container, '无填充', 'empty');
         }
         function no(e) {
           if (done) return;
           done = true; clearTimeout(guard);
           var msg = (e && e.message) || String(e);
-          fail(container, /match no ad/i.test(msg) ? '无填充（Match no ad）' : ('请求失败：' + msg));
+          var noAd = /match no ad/i.test(msg);
+          fail(container, noAd ? '无填充（Match no ad）' : ('请求失败：' + msg), noAd ? 'empty' : 'error');
         }
 
         try {
