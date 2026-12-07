@@ -33,7 +33,7 @@
     sdkUrl: 'https://qzs.gdtimg.com/union/res/pc/ylh-pc-ad-sdk.v1.61.61.js',
     /* 一个位置一个广告位；新位置在这里加一条即可 */
     slots: [
-      { el: 'ad-d', placementId: '9453774406591697', name: '首页侧栏' }
+      { el: 'ad-d', placementId: '9453774406591697', name: '侧栏广告' }
     ],
     lazyMargin: '300px',
     initTimeoutMs: 3000,     /* 单次 init 的看门狗 */
@@ -91,6 +91,7 @@
       result: result,
       detail: String(detail || '').slice(0, 120),
       host: location.hostname,
+      page: location.pathname,
       ts: Date.now()
     });
     try {

@@ -537,6 +537,14 @@
     body.classList.add('game-page');
     body.innerHTML = '';
     body.appendChild(ab);
+
+    /* 广告：游戏页统一接入。必须等外壳生成 #ad-d 后再加载 ads.js，
+       否则脚本启动时找不到容器。首页自己单独引 ads.js，这里不会重复。 */
+    if (!document.querySelector('script[src$="js/ads.js"]')) {
+      const adScript = document.createElement('script');
+      adScript.src = 'js/ads.js';
+      document.head.appendChild(adScript);
+    }
     // 底部游戏网格放进同一个 flex 容器：右侧栏（sticky）能一直冻结到页面最底部
     ab.appendChild(bottom);
 

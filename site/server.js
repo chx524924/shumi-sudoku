@@ -1263,13 +1263,18 @@ async function handleApi(req, res, url) {
     const slot = String(b.slot || '未命名').slice(0, 32);
     const pid = String(b.placementId || '').slice(0, 32);
     const detail = String(b.detail || '').slice(0, 120);
+    const page = String(b.page || '').slice(0, 64) || '/';
     const ts = Date.now();
     const day = localDayKey(ts);
     if (!adStats.days[day]) adStats.days[day] = {};
     if (!adStats.days[day][slot]) adStats.days[day][slot] = { results: {}, placementId: pid };
     const bucket = adStats.days[day][slot];
     bucket.results[result] = (bucket.results[result] || 0) + 1;
-    adStats.recent.push({ ts, day, slot, placementId: pid, result, detail });
+    /* 按页面再分一层：一眼能看出首页和各游戏页分别有没有拿到素材 */
+    if (!bucket.pages) bucket.pages = {};
+    if (!bucket.pages[page]) bucket.pages[page] = {};
+    bucket.pages[page][result] = (bucket.pages[page][result] || 0) + 1;
+    adStats.recent.push({ ts, day, slot, placementId: pid, page, result, detail });
     if (adStats.recent.length > 100) adStats.recent = adStats.recent.slice(-100);
     const days = Object.keys(adStats.days).sort();
     while (days.length > 31) delete adStats.days[days.shift()];
