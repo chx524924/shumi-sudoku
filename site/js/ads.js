@@ -378,6 +378,10 @@
 
   function watch(container, cb) {
     if (!('IntersectionObserver' in window)) { cb(); return; }
+    /* 容器被 CSS 隐藏（如 :empty 规则）时不会产生 intersection，
+       必须直接请求，否则广告链路永远不启动。 */
+    var cs = window.getComputedStyle(container);
+    if (cs.display === 'none' || cs.visibility === 'hidden') { cb(); return; }
     var io = new IntersectionObserver(function (entries) {
       for (var i = 0; i < entries.length; i++) {
         if (entries[i].isIntersecting) { io.disconnect(); cb(); return; }
