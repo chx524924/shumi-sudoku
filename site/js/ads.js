@@ -25,9 +25,9 @@
      6) 宽度由 CSS 定死，高度随素材比例自适应
      7) 跨页节流：同一广告位两次首次请求至少间隔 3 秒（防止快速切页被判立即重试）
    刷新策略（见 CFG.refresh）：
-     - 页面可见 + 广告在视口内，每 60 秒换一条
-     - 单页最多刷新 6 次，避免无限请求
-     - 连续无填充按 2 分钟 → 5 分钟退避，3 次后停
+     - 页面可见 + 广告在视口内，每 2 分钟换一条
+     - 单页刷新满 60 分钟停止（次数上限仅作保险丝）
+     - 无填充等 2 分钟再试；连续 5 次停 30 分钟后重新计数
      - 标签页切到后台 / 广告滚出视口时暂停，回来再继续
      - 同一条素材不重复绑定；用户点了关闭就永久停止刷新
    调试：URL 加 ?adtest=1 打开左下角日志面板
@@ -50,10 +50,12 @@
     reportCap: 40,           /* 每页每结果最多上报次数（刷新需要多次） */
     refresh: {
       enabled: true,
-      intervalMs: 60000,       /* 有填充时：60 秒换一条 */
-      maxPerPage: 6,           /* 单页最多刷新次数 */
-      missBackoffMs: [120000, 300000], /* 无填充退避：2 分钟 → 5 分钟 */
-      maxMisses: 3             /* 连续 3 次没素材就停止本次访问 */
+      intervalMs: 120000,      /* 有填充时：2 分钟换一条 */
+      maxPerPage: 60,          /* 次数上限（保险丝）：60 分钟 ÷ 2 分钟 = 30 次，留余量 */
+      maxDurationMs: 3600000,  /* 单页刷新总时长上限：60 分钟 */
+      missBackoffMs: [120000], /* 无填充：等 2 分钟再试 */
+      maxMisses: 5,            /* 连续 5 次无填充 → 停 30 分钟 */
+      missPauseMs: 1800000     /* 30 分钟后重新计数，继续尝试（仍受 60 分钟总闸约束） */
     }
   };
 
@@ -70,6 +72,7 @@
     closed: {},
     refreshTimer: {},
     refreshCount: {},
+    refreshStart: {},
     missStreak: {},
     debug: /[?&]adtest=1(?:&|$)/.test(location.search)
   };
@@ -419,16 +422,32 @@
     var id = slot.el;
     if (state.closed[id]) return;
 
-    var n = state.refreshCount[id] || 0;
-    if (n >= CFG.refresh.maxPerPage) { log('已达刷新上限 ' + CFG.refresh.maxPerPage + ' 次'); return; }
-    var streak = state.missStreak[id] || 0;
-    if (streak >= CFG.refresh.maxMisses) { log('连续 ' + streak + ' 次无填充，停止刷新'); return; }
+    /* 60 分钟总闸：从本次页面里第一次排程开始计时，切页会随脚本重载归零 */
+    var now = Date.now();
+    if (!state.refreshStart[id]) state.refreshStart[id] = now;
+    var elapsed = now - state.refreshStart[id];
+    if (elapsed >= CFG.refresh.maxDurationMs) {
+      log('已刷新 ' + Math.round(elapsed / 60000) + ' 分钟，达 60 分钟总闸，停止');
+      return;
+    }
 
+    var n = state.refreshCount[id] || 0;
+    if (n >= CFG.refresh.maxPerPage) { log('已达刷新次数上限 ' + CFG.refresh.maxPerPage + ' 次'); return; }
+
+    var streak = state.missStreak[id] || 0;
     var backoff = CFG.refresh.missBackoffMs;
-    var delay = streak > 0 ? backoff[Math.min(streak, backoff.length) - 1] : CFG.refresh.intervalMs;
+    var delay;
+    if (streak >= CFG.refresh.maxMisses) {
+      /* 连续 5 次无填充：停 30 分钟，并把连续计数清零，回来重新计 */
+      delay = CFG.refresh.missPauseMs;
+      state.missStreak[id] = 0;
+      log('连续 ' + streak + ' 次无填充，暂停 ' + Math.round(delay / 60000) + ' 分钟后重试');
+    } else {
+      delay = streak > 0 ? backoff[Math.min(streak, backoff.length) - 1] : CFG.refresh.intervalMs;
+      log('下次' + (streak ? '重试' : '刷新') + '：' + Math.round(delay / 1000) + 's 后');
+    }
 
     clearTimeout(state.refreshTimer[id]);
-    log('下次' + (streak ? '重试' : '刷新') + '：' + Math.round(delay / 1000) + 's 后');
     state.refreshTimer[id] = setTimeout(function () { check(id, slot, n); }, delay);
   }
 
@@ -439,6 +458,12 @@
     if (document.visibilityState !== 'visible' || !state.inView[id]) {
       /* 后台标签页 / 广告滚出视口：不浪费请求，5 秒后再看 */
       state.refreshTimer[id] = setTimeout(function () { check(id, slot, n); }, 5000);
+      return;
+    }
+    /* 排队等待期间（如暂停 30 分钟）可能已跨过总闸，醒来再核一次 */
+    var started = state.refreshStart[id] || 0;
+    if (started && Date.now() - started >= CFG.refresh.maxDurationMs) {
+      log('第 ' + (n + 1) + ' 次排队时已达 60 分钟总闸，停止');
       return;
     }
     state.refreshCount[id] = n + 1;
@@ -585,6 +610,7 @@
     Object.keys(state.refreshTimer).forEach(function (k) { clearTimeout(state.refreshTimer[k]); });
     state.refreshTimer = {};
     state.refreshCount = {};
+    state.refreshStart = {};
     state.missStreak = {};
     state.closed = {};
     state.inflight = {};
