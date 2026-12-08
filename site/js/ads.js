@@ -23,6 +23,7 @@
      4) 未命中不立即重试（SDK 明确要求；改用 2 分钟退避）
      5) 拉不到就隐藏容器，绝不留空框
      6) 宽度由 CSS 定死，高度随素材比例自适应
+     7) 跨页节流：同一广告位两次首次请求至少间隔 3 秒（防止快速切页被判立即重试）
    刷新策略（见 CFG.refresh）：
      - 页面可见 + 广告在视口内，每 60 秒换一条
      - 单页最多刷新 6 次，避免无限请求
@@ -45,6 +46,7 @@
     initTimeoutMs: 3000,     /* 单次 init 的看门狗 */
     initRetry: 3,            /* init 最多尝试次数 */
     requestTimeoutMs: 12000, /* 单个广告位取素材的超时 */
+    pageGapMs: 3000,         /* 跨页最小请求间隔：防止快速切页被平台判为立即重试 */
     reportCap: 40,           /* 每页每结果最多上报次数（刷新需要多次） */
     refresh: {
       enabled: true,
@@ -444,6 +446,27 @@
     requestSlot(slot, 'refresh');
   }
 
+  /* ---------------- 跨页请求节流 ----------------
+     本站是多页面网站：切换页面 = 整页重载 = ads.js 重新执行一次，
+     于是每个新页面都会发一次 initial 请求。玩家快速连切几个页面时，
+     同一个广告位会在几秒内被请求多次，正好撞上优量汇的
+     "Please DON'T retry immediately"，反而可能被过滤、降填充。
+     用 sessionStorage（标签页内跨页面保留）记下上次发起时间，
+     间隔不足就顺延到满足为止；只节流首次请求，刷新有自己的调度。 */
+  var REQ_GAP_KEY = 'shumi_ad_req_gap_';
+  function gapGuard(slot, cb) {
+    var last = 0;
+    try { last = parseInt(sessionStorage.getItem(REQ_GAP_KEY + slot.placementId), 10) || 0; } catch (e) { last = 0; }
+    var wait = CFG.pageGapMs - (Date.now() - last);
+    function fire() {
+      try { sessionStorage.setItem(REQ_GAP_KEY + slot.placementId, String(Date.now())); } catch (e) { /* 隐私模式忽略 */ }
+      cb();
+    }
+    if (wait <= 0) return fire();
+    log('跨页节流：' + Math.round(wait) + 'ms 后发起（避免立即重试）');
+    setTimeout(fire, wait);
+  }
+
   /* ---------------- 单个广告位 ---------------- */
   function requestSlot(slot, phase) {
     phase = phase || 'initial';
@@ -456,45 +479,51 @@
     container.__adSlot = slot;
     log(slot.name + (phase === 'refresh' ? ' 刷新请求 ' : ' 开始请求 ') + slot.placementId);
 
-    loadSdk(function (err, SDK) {
-      if (err) return miss(container, err.message, 'error', phase);
+    function begin() {
+      loadSdk(function (err, SDK) {
+        if (err) return miss(container, err.message, 'error', phase);
 
-      initSdk(SDK, function (err2) {
-        if (err2) return miss(container, '初始化失败', 'error', phase);
+        initSdk(SDK, function (err2) {
+          if (err2) return miss(container, '初始化失败', 'error', phase);
 
-        var done = false;
-        var timer = setTimeout(function () {
-          if (done) return;
-          done = true;
-          miss(container, '超时：' + CFG.requestTimeoutMs + 'ms 无响应', 'timeout', phase);
-        }, CFG.requestTimeoutMs);
+          var done = false;
+          var timer = setTimeout(function () {
+            if (done) return;
+            done = true;
+            miss(container, '超时：' + CFG.requestTimeoutMs + 'ms 无响应', 'timeout', phase);
+          }, CFG.requestTimeoutMs);
 
-        function settle(fn) {
-          if (done) return;
-          done = true; clearTimeout(timer);
-          fn();
-        }
-        function ok(ads) {
-          settle(function () {
-            if (ads && ads.length) { log(slot.name + ' 命中 ' + ads.length + ' 条'); success(container, ads, phase); }
-            else miss(container, '无填充', 'empty', phase);
-          });
-        }
-        function no(e) {
-          settle(function () {
-            var msg = (e && e.message) || String(e);
-            var noAd = /match no ad/i.test(msg);
-            miss(container, noAd ? '无填充（Match no ad）' : ('请求失败：' + msg), noAd ? 'empty' : 'error', phase);
-          });
-        }
+          function settle(fn) {
+            if (done) return;
+            done = true; clearTimeout(timer);
+            fn();
+          }
+          function ok(ads) {
+            settle(function () {
+              if (ads && ads.length) { log(slot.name + ' 命中 ' + ads.length + ' 条'); success(container, ads, phase); }
+              else miss(container, '无填充', 'empty', phase);
+            });
+          }
+          function no(e) {
+            settle(function () {
+              var msg = (e && e.message) || String(e);
+              var noAd = /match no ad/i.test(msg);
+              miss(container, noAd ? '无填充（Match no ad）' : ('请求失败：' + msg), noAd ? 'empty' : 'error', phase);
+            });
+          }
 
-        try {
-          var p = SDK.loadNativeAdData({ placementId: slot.placementId, count: 1 });
-          if (p && typeof p.then === 'function') p.then(ok, no);
-          else ok(p);
-        } catch (e) { no(e); }
+          try {
+            var p = SDK.loadNativeAdData({ placementId: slot.placementId, count: 1 });
+            if (p && typeof p.then === 'function') p.then(ok, no);
+            else ok(p);
+          } catch (e) { no(e); }
+        });
       });
-    });
+    }
+
+    /* 只对首次请求做跨页节流；刷新由 scheduleRefresh 自己控制节奏 */
+    if (phase === 'initial') gapGuard(slot, begin);
+    else begin();
   }
 
   function watch(container, cb) {
@@ -549,6 +578,10 @@
 
   /* 调试用：控制台执行 __shumiAds.reload() 可重跑一次 */
   function restart() {
+    /* 手动复验时清掉跨页节流标记，立即重跑 */
+    try {
+      CFG.slots.forEach(function (s) { sessionStorage.removeItem(REQ_GAP_KEY + s.placementId); });
+    } catch (e) { /* 忽略 */ }
     Object.keys(state.refreshTimer).forEach(function (k) { clearTimeout(state.refreshTimer[k]); });
     state.refreshTimer = {};
     state.refreshCount = {};
