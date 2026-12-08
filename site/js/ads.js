@@ -20,9 +20,15 @@
      1) 只跑 https（本机 localhost 例外，便于调试）
      2) 只跑桌面端，移动端不请求
      3) 容器滚到视口附近才拉广告
-     4) 一次页面只请求一次，未命中不立即重试（会被接口过滤）
+     4) 未命中不立即重试（SDK 明确要求；改用 2 分钟退避）
      5) 拉不到就隐藏容器，绝不留空框
      6) 宽度由 CSS 定死，高度随素材比例自适应
+   刷新策略（见 CFG.refresh）：
+     - 页面可见 + 广告在视口内，每 60 秒换一条
+     - 单页最多刷新 6 次，避免无限请求
+     - 连续无填充按 2 分钟 → 5 分钟退避，3 次后停
+     - 标签页切到后台 / 广告滚出视口时暂停，回来再继续
+     - 同一条素材不重复绑定；用户点了关闭就永久停止刷新
    调试：URL 加 ?adtest=1 打开左下角日志面板
    ============================================================ */
 (function () {
@@ -38,7 +44,15 @@
     lazyMargin: '300px',
     initTimeoutMs: 3000,     /* 单次 init 的看门狗 */
     initRetry: 3,            /* init 最多尝试次数 */
-    requestTimeoutMs: 12000  /* 单个广告位取素材的超时 */
+    requestTimeoutMs: 12000, /* 单个广告位取素材的超时 */
+    reportCap: 40,           /* 每页每结果最多上报次数（刷新需要多次） */
+    refresh: {
+      enabled: true,
+      intervalMs: 60000,       /* 有填充时：60 秒换一条 */
+      maxPerPage: 6,           /* 单页最多刷新次数 */
+      missBackoffMs: [120000, 300000], /* 无填充退避：2 分钟 → 5 分钟 */
+      maxMisses: 3             /* 连续 3 次没素材就停止本次访问 */
+    }
   };
 
   var state = {
@@ -49,6 +63,12 @@
     logs: [],
     requested: {},
     reported: {},
+    inflight: {},
+    inView: {},
+    closed: {},
+    refreshTimer: {},
+    refreshCount: {},
+    missStreak: {},
     debug: /[?&]adtest=1(?:&|$)/.test(location.search)
   };
 
@@ -76,15 +96,15 @@
     debugLine('· ' + line);
   }
 
-  /* ---------------- 填充结果上报（本站 /api/ad-beacon） ----------------
+  /* ---------------- 结果上报（本站 /api/ad-beacon） ----------------
      只报「请求→有没有素材」，不报用户身份、IP、UA。
-     每次页面每个广告位每种结果只报一次，避免刷新风暴。
-     真正的曝光/收益仍以优量汇后台为准。 */
-  function report(slot, result, detail) {
+     刷新后允许同一结果多次上报（上限 reportCap），才能看出时间趋势。 */
+  function report(slot, result, detail, phase) {
     if (!slot) return;
-    var key = slot.el + ':' + result;
-    if (state.reported[key]) return;
-    state.reported[key] = true;
+    var key = slot.el + ':' + result + ':' + (phase || 'initial');
+    var n = state.reported[key] || 0;
+    if (n >= CFG.reportCap) return;
+    state.reported[key] = n + 1;
     var payload = JSON.stringify({
       slot: slot.name || slot.el,
       placementId: slot.placementId,
@@ -92,13 +112,14 @@
       detail: String(detail || '').slice(0, 120),
       host: location.hostname,
       page: location.pathname,
+      phase: phase || 'initial',
       ts: Date.now()
     });
     try {
       if (navigator.sendBeacon) navigator.sendBeacon('/api/ad-beacon', payload);
       else fetch('/api/ad-beacon', { method: 'POST', body: payload, keepalive: true }).catch(function () {});
     } catch (e) { /* 上报失败不影响广告 */ }
-    log('上报 ' + result + (detail ? '（' + detail + '）' : ''));
+    log('上报 ' + result + (detail ? '（' + detail + '）' : '') + ' [' + (phase || 'initial') + ']');
   }
 
   /* ---------------- 环境判断 ---------------- */
@@ -193,18 +214,31 @@
   }
 
   /* ---------------- 渲染 ---------------- */
-  function fail(container, reason, outcome) {
+  function destroyCurrent(container) {
+    var ad = container.__ad;
+    if (!ad) return;
+    try { if (typeof ad.destroy === 'function') ad.destroy(); } catch (e) { /* 忽略 */ }
+    container.__ad = null;
+  }
+
+  function fail(container, reason) {
     if (!container) return;
+    destroyCurrent(container);
     container.classList.remove('is-live');
     container.classList.add('is-empty');
     container.innerHTML = '';
     log('不展示：' + reason);
-    if (outcome) report(container.__adSlot, outcome, reason);
   }
 
   function teardown(container, ad) {
+    var id = container.id;
+    state.closed[id] = true;
+    clearTimeout(state.refreshTimer[id]);
+    state.refreshTimer[id] = null;
     try { if (ad && typeof ad.destroy === 'function') ad.destroy(); } catch (e) { /* 忽略 */ }
+    container.__ad = null;
     fail(container, '用户关闭');
+    log('已关闭，本次访问不再刷新');
   }
 
   function setRatio(container, w, h) {
@@ -212,7 +246,16 @@
     container.style.setProperty('--ad-ratio', w + ' / ' + h);
   }
 
-  function buildAd(container, ad, count) {
+  /* 素材指纹：刷新时若平台又给同一条，就不重复绑定 */
+  function fingerprint(ad) {
+    try {
+      var u = (typeof ad.getImageUrl === 'function' && ad.getImageUrl()) || '';
+      var t = (typeof ad.getTitle === 'function' && ad.getTitle()) || '';
+      return (u + '|' + t).slice(0, 300);
+    } catch (e) { return ''; }
+  }
+
+  function buildAd(container, ad, count, phase) {
     var urls = [];
     try { urls = (typeof ad.getImageUrls === 'function' && ad.getImageUrls()) || []; } catch (e) { urls = []; }
     var single = '';
@@ -222,8 +265,10 @@
     var hasVideo = false;
     try { hasVideo = !!(typeof ad.hasVideo === 'function' && ad.hasVideo()); } catch (e) { hasVideo = false; }
 
-    if (!urls.length && !hasVideo) { fail(container, '素材为空', 'error'); return; }
+    if (!urls.length && !hasVideo) { miss(container, '素材为空', 'error', phase); return; }
 
+    destroyCurrent(container);
+    container.__ad = ad;
     container.innerHTML = '';
     container.classList.remove('is-empty');
     container.classList.add('is-live');
@@ -324,48 +369,123 @@
         }
       });
       log('渲染完成');
-      report(container.__adSlot, 'fill', 'n=' + (count || 1));
+      report(container.__adSlot, 'fill', 'n=' + (count || 1), phase);
     } catch (e) {
-      fail(container, '绑定失败：' + ((e && e.message) || e), 'error');
+      miss(container, '绑定失败：' + ((e && e.message) || e), 'error', phase);
     }
   }
 
+  /* ---------------- 未命中：上报 + 退避 + 决定是否保留旧广告 ---------------- */
+  function miss(container, reason, outcome, phase) {
+    var id = container.id;
+    state.inflight[id] = false;
+    report(container.__adSlot, outcome, reason, phase);
+    if (phase === 'refresh' && container.classList.contains('is-live')) {
+      log('保留当前广告：' + reason);
+    } else {
+      fail(container, reason);
+    }
+    state.missStreak[id] = (state.missStreak[id] || 0) + 1;
+    scheduleRefresh(container.__adSlot);
+  }
+
+  function success(container, ads, phase) {
+    var id = container.id;
+    state.inflight[id] = false;
+    /* 用户在请求途中点了关闭：丢弃刚回来的素材，不再展示 */
+    if (state.closed[id]) {
+      try { if (ads && ads[0] && typeof ads[0].destroy === 'function') ads[0].destroy(); } catch (e) { /* 忽略 */ }
+      return;
+    }
+    state.missStreak[id] = 0;
+    var fp = fingerprint(ads[0]);
+    if (fp && fp === container.__fp) {
+      log('刷新命中同一素材，跳过绑定');
+      report(container.__adSlot, 'empty', '同一素材', phase);
+      state.missStreak[id] = 1;
+      scheduleRefresh(container.__adSlot);
+      return;
+    }
+    container.__fp = fp;
+    buildAd(container, ads[0], ads.length, phase);
+    scheduleRefresh(container.__adSlot);
+  }
+
+  /* ---------------- 刷新调度 ---------------- */
+  function scheduleRefresh(slot) {
+    if (!CFG.refresh.enabled || !slot) return;
+    var id = slot.el;
+    if (state.closed[id]) return;
+
+    var n = state.refreshCount[id] || 0;
+    if (n >= CFG.refresh.maxPerPage) { log('已达刷新上限 ' + CFG.refresh.maxPerPage + ' 次'); return; }
+    var streak = state.missStreak[id] || 0;
+    if (streak >= CFG.refresh.maxMisses) { log('连续 ' + streak + ' 次无填充，停止刷新'); return; }
+
+    var backoff = CFG.refresh.missBackoffMs;
+    var delay = streak > 0 ? backoff[Math.min(streak, backoff.length) - 1] : CFG.refresh.intervalMs;
+
+    clearTimeout(state.refreshTimer[id]);
+    log('下次' + (streak ? '重试' : '刷新') + '：' + Math.round(delay / 1000) + 's 后');
+    state.refreshTimer[id] = setTimeout(function () { check(id, slot, n); }, delay);
+  }
+
+  function check(id, slot, n) {
+    if (state.closed[id]) return;
+    var c = document.getElementById(id);
+    if (!c) return;
+    if (document.visibilityState !== 'visible' || !state.inView[id]) {
+      /* 后台标签页 / 广告滚出视口：不浪费请求，5 秒后再看 */
+      state.refreshTimer[id] = setTimeout(function () { check(id, slot, n); }, 5000);
+      return;
+    }
+    state.refreshCount[id] = n + 1;
+    log('第 ' + state.refreshCount[id] + ' 次刷新触发');
+    requestSlot(slot, 'refresh');
+  }
+
   /* ---------------- 单个广告位 ---------------- */
-  function requestSlot(slot) {
-    if (state.requested[slot.el]) return;
-    state.requested[slot.el] = true;
+  function requestSlot(slot, phase) {
+    phase = phase || 'initial';
+    var id = slot.el;
+    if (state.inflight[id]) return;
+    var container = document.getElementById(id);
+    if (!container || state.closed[id]) return;
 
-    var container = document.getElementById(slot.el);
-    if (!container) return;
+    state.inflight[id] = true;
     container.__adSlot = slot;
-
-    log(slot.name + ' 开始请求 ' + slot.placementId);
+    log(slot.name + (phase === 'refresh' ? ' 刷新请求 ' : ' 开始请求 ') + slot.placementId);
 
     loadSdk(function (err, SDK) {
-      if (err) return fail(container, err.message, 'error');
+      if (err) return miss(container, err.message, 'error', phase);
 
       initSdk(SDK, function (err2) {
-        if (err2) return fail(container, '初始化失败', 'error');
+        if (err2) return miss(container, '初始化失败', 'error', phase);
 
         var done = false;
-        var guard = setTimeout(function () {
+        var timer = setTimeout(function () {
           if (done) return;
           done = true;
-          fail(container, '超时：' + CFG.requestTimeoutMs + 'ms 无响应', 'timeout');
+          miss(container, '超时：' + CFG.requestTimeoutMs + 'ms 无响应', 'timeout', phase);
         }, CFG.requestTimeoutMs);
 
-        function ok(ads) {
+        function settle(fn) {
           if (done) return;
-          done = true; clearTimeout(guard);
-          if (ads && ads.length) { log(slot.name + ' 命中 ' + ads.length + ' 条'); buildAd(container, ads[0], ads.length); }
-          else fail(container, '无填充', 'empty');
+          done = true; clearTimeout(timer);
+          fn();
+        }
+        function ok(ads) {
+          settle(function () {
+            if (ads && ads.length) { log(slot.name + ' 命中 ' + ads.length + ' 条'); success(container, ads, phase); }
+            else miss(container, '无填充', 'empty', phase);
+          });
         }
         function no(e) {
-          if (done) return;
-          done = true; clearTimeout(guard);
-          var msg = (e && e.message) || String(e);
-          var noAd = /match no ad/i.test(msg);
-          fail(container, noAd ? '无填充（Match no ad）' : ('请求失败：' + msg), noAd ? 'empty' : 'error');
+          settle(function () {
+            var msg = (e && e.message) || String(e);
+            var noAd = /match no ad/i.test(msg);
+            miss(container, noAd ? '无填充（Match no ad）' : ('请求失败：' + msg), noAd ? 'empty' : 'error', phase);
+          });
         }
 
         try {
@@ -378,17 +498,28 @@
   }
 
   function watch(container, cb) {
-    if (!('IntersectionObserver' in window)) { cb(); return; }
-    /* 容器被 CSS 隐藏（如 :empty 规则）时不会产生 intersection，
-       必须直接请求，否则广告链路永远不启动。 */
+    var id = container.id;
+    /* 默认按可见处理：容器被 CSS 隐藏时 IntersectionObserver 不会触发，
+       否则广告链路永远不启动。后续 intersection 会修正这个值。 */
+    state.inView[id] = true;
+    if (!('IntersectionObserver' in window)) { startOnce(); return; }
     var cs = window.getComputedStyle(container);
-    if (cs.display === 'none' || cs.visibility === 'hidden') { cb(); return; }
+    if (cs.display === 'none' || cs.visibility === 'hidden') { startOnce(); return; }
+
+    var started = false;
     var io = new IntersectionObserver(function (entries) {
       for (var i = 0; i < entries.length; i++) {
-        if (entries[i].isIntersecting) { io.disconnect(); cb(); return; }
+        state.inView[id] = entries[i].isIntersecting;
+        if (entries[i].isIntersecting) startOnce();
       }
     }, { rootMargin: CFG.lazyMargin });
     io.observe(container);
+
+    function startOnce() {
+      if (started) return;
+      started = true;
+      cb();
+    }
   }
 
   /* ---------------- 启动 ---------------- */
@@ -412,12 +543,19 @@
     CFG.slots.forEach(function (slot) {
       var container = document.getElementById(slot.el);
       if (!container) { log('未找到容器 #' + slot.el); return; }
-      watch(container, function () { requestSlot(slot); });
+      watch(container, function () { requestSlot(slot, 'initial'); });
     });
   }
 
   /* 调试用：控制台执行 __shumiAds.reload() 可重跑一次 */
   function restart() {
+    Object.keys(state.refreshTimer).forEach(function (k) { clearTimeout(state.refreshTimer[k]); });
+    state.refreshTimer = {};
+    state.refreshCount = {};
+    state.missStreak = {};
+    state.closed = {};
+    state.inflight = {};
+    state.reported = {};
     state.requested = {};
     state.logs.length = 0;
     started = false;

@@ -1144,3 +1144,6 @@ html:not(.is-pilot) a[href*="g=bridges"]{display:none !important}
    首页 #ad-d 由 ads.js 注入素材；其余页面/游戏页目前没有接广告，
    留空即隐藏，避免出现虚线空框。 */
 .ad-strip:empty,.ad-box:empty,.game-ab .ad-strip:empty,.game-ab .ad-box:empty{display:none !important}
+/* 游戏页/榜单页的 .game-ab .ad-box 会覆盖首页的 is-live 样式，这里补回：
+   有广告时按素材排版（块级、无边框、无斜纹底），不再居中拉伸。 */
+.game-ab .ad-box.is-live{display:block;min-height:0;padding:0;border:0;background:none;overflow:hidden;border-radius:12px}

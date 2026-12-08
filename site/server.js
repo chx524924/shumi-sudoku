@@ -1264,6 +1264,7 @@ async function handleApi(req, res, url) {
     const pid = String(b.placementId || '').slice(0, 32);
     const detail = String(b.detail || '').slice(0, 120);
     const page = String(b.page || '').slice(0, 64) || '/';
+    const phase = String(b.phase || 'initial').slice(0, 16);
     const ts = Date.now();
     const day = localDayKey(ts);
     if (!adStats.days[day]) adStats.days[day] = {};
@@ -1274,7 +1275,7 @@ async function handleApi(req, res, url) {
     if (!bucket.pages) bucket.pages = {};
     if (!bucket.pages[page]) bucket.pages[page] = {};
     bucket.pages[page][result] = (bucket.pages[page][result] || 0) + 1;
-    adStats.recent.push({ ts, day, slot, placementId: pid, page, result, detail });
+    adStats.recent.push({ ts, day, slot, placementId: pid, page, phase, result, detail });
     if (adStats.recent.length > 100) adStats.recent = adStats.recent.slice(-100);
     const days = Object.keys(adStats.days).sort();
     while (days.length > 31) delete adStats.days[days.shift()];
