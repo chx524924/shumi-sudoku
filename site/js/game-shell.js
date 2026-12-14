@@ -535,7 +535,7 @@
     var siteNav = document.createElement('header');
     siteNav.className = 'site-nav';
     siteNav.innerHTML =
-      '<a class="brand" href="index.html"><span class="logo-mark logo-grid" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>数谜<small>SHUMI</small></a>' +
+      '<a class="brand" href="index.html"><svg class="logo-svg" width="40" height="40" viewBox="0 0 120 120" aria-hidden="true"><rect x="12" y="32" width="42" height="42" rx="10" fill="#1d4ed8"/><text x="33" y="61" text-anchor="middle" font-size="24" font-weight="900" fill="#fff" font-family="Arial,sans-serif">1</text><rect x="48" y="12" width="42" height="42" rx="10" fill="#1d4ed8"/><text x="69" y="41" text-anchor="middle" font-size="24" font-weight="900" fill="#fff" font-family="Arial,sans-serif">2</text><rect x="30" y="68" width="42" height="42" rx="10" fill="#1d4ed8"/><text x="51" y="97" text-anchor="middle" font-size="24" font-weight="900" fill="#fff" font-family="Arial,sans-serif">3</text><rect x="68" y="50" width="42" height="42" rx="10" fill="#ff6a1a"/><text x="89" y="79" text-anchor="middle" font-size="24" font-weight="900" fill="#fff" font-family="Arial,sans-serif">?</text></svg>数谜<small>Logic Puzzles</small></a>' +
       '<nav>' +
         '<a href="index.html#games">游戏库</a>' +
         '<a href="rank.html?g=' + encodeURIComponent(key) + '">排行榜</a>' +

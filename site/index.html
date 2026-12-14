@@ -21,7 +21,7 @@
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700;900&family=Noto+Sans+SC:wght@400;500;700;900&family=JetBrains+Mono:wght@500;700&family=Ma+Shan+Zheng&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700;900&family=Noto+Sans+SC:wght@400;500;700;900&family=JetBrains+Mono:wght@500;700&family=Ma+Shan+Zheng&family=Fraunces:ital,opsz,wght@1,9..144,600&display=swap" rel="stylesheet">
 <style>
   *{box-sizing:border-box}
   :root{
@@ -63,11 +63,8 @@
   header{position:sticky;top:0;z-index:50;background:var(--nav-bg);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
   .nav{display:flex;align-items:center;gap:26px;height:64px}
   .logo{display:flex;align-items:center;gap:11px;font-weight:900;font-size:20px;letter-spacing:.02em;min-height:44px}
-  .logo small{font-family:"JetBrains Mono",monospace;font-weight:700;font-size:12px;color:var(--muted);letter-spacing:.14em}
-  .logo-mark{display:grid;grid-template-columns:repeat(3,9px);grid-template-rows:repeat(3,9px);gap:2.5px;padding:6px;background:var(--ink);border-radius:9px}
-  .logo-mark i{background:var(--bg);border-radius:2px}
-  .logo-mark i:nth-child(2),.logo-mark i:nth-child(6),.logo-mark i:nth-child(7){background:var(--amber)}
-  .logo-mark i:nth-child(5){background:var(--coral)}
+  .logo small{font-family:"Fraunces",Georgia,serif;font-style:italic;font-weight:600;font-size:16px;color:var(--muted);letter-spacing:.02em}
+  .logo-svg{flex:none;display:block}
   .nav-links{display:flex;gap:4px;margin-left:8px}
   .nav-links a{padding:10px 13px;border-radius:9px;font-size:15px;font-weight:500;color:var(--ink2);min-height:44px;display:flex;align-items:center}
   .nav-links a:hover{background:var(--surface2);color:var(--ink)}
@@ -405,8 +402,8 @@
 <header>
   <div class="wrap nav">
     <a class="logo" href="index.html" aria-label="数谜 ShuMi 首页">
-      <span class="logo-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-      数谜 <small>SHUMI</small>
+      <svg class="logo-svg" width="40" height="40" viewBox="0 0 120 120" aria-hidden="true"><rect x="12" y="32" width="42" height="42" rx="10" fill="#1d4ed8"/><text x="33" y="61" text-anchor="middle" font-size="24" font-weight="900" fill="#fff" font-family="Arial,sans-serif">1</text><rect x="48" y="12" width="42" height="42" rx="10" fill="#1d4ed8"/><text x="69" y="41" text-anchor="middle" font-size="24" font-weight="900" fill="#fff" font-family="Arial,sans-serif">2</text><rect x="30" y="68" width="42" height="42" rx="10" fill="#1d4ed8"/><text x="51" y="97" text-anchor="middle" font-size="24" font-weight="900" fill="#fff" font-family="Arial,sans-serif">3</text><rect x="68" y="50" width="42" height="42" rx="10" fill="#ff6a1a"/><text x="89" y="79" text-anchor="middle" font-size="24" font-weight="900" fill="#fff" font-family="Arial,sans-serif">?</text></svg>
+      数谜 <small>Logic Puzzles</small>
     </a>
     <nav class="nav-links" aria-label="主导航">
       <a href="#logic">逻辑数谜</a>
@@ -584,7 +581,7 @@
     <div class="wrap">
       <div class="sec-head">
         <div>
-          <div class="sec-kicker">WHY SHUMI</div>
+          <div class="sec-kicker">WHY LOGIC PUZZLES</div>
           <h2>为认真解谜的人而做</h2>
         </div>
       </div>
@@ -621,8 +618,8 @@
     <div class="foot">
       <div>
         <a class="logo" href="index.html">
-          <span class="logo-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-          数谜 <small>SHUMI</small>
+          <svg class="logo-svg" width="40" height="40" viewBox="0 0 120 120" aria-hidden="true"><rect x="12" y="32" width="42" height="42" rx="10" fill="#1d4ed8"/><text x="33" y="61" text-anchor="middle" font-size="24" font-weight="900" fill="#fff" font-family="Arial,sans-serif">1</text><rect x="48" y="12" width="42" height="42" rx="10" fill="#1d4ed8"/><text x="69" y="41" text-anchor="middle" font-size="24" font-weight="900" fill="#fff" font-family="Arial,sans-serif">2</text><rect x="30" y="68" width="42" height="42" rx="10" fill="#1d4ed8"/><text x="51" y="97" text-anchor="middle" font-size="24" font-weight="900" fill="#fff" font-family="Arial,sans-serif">3</text><rect x="68" y="50" width="42" height="42" rx="10" fill="#ff6a1a"/><text x="89" y="79" text-anchor="middle" font-size="24" font-weight="900" fill="#fff" font-family="Arial,sans-serif">?</text></svg>
+          数谜 <small>Logic Puzzles</small>
         </a>
         <p class="about">我要聪明网（51congming.com）·以数启智，以谜养心。于数字间观逻辑，在推演中启灵思。一方线上益智雅堂，人人皆可在此修炼聪慧。</p>
       </div>
