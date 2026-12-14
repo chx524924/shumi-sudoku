@@ -2,8 +2,9 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("shumi_theme")==="dark"?"dark":"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>数和 Kakuro 在线玩 — 数谜 ShuMi</title>
+<title>数和 Kakuro 在线玩 | 数谜 ShuMi</title>
 <meta name="description" content="把 1~9 填进白格，同一段行或列内数字不能重复，且和等于左上/左下的提示数。6×6 到 30×30、三档难度、每日/每周/每月谜题，带候选数与笔记，免费在线玩。">
 <meta name="keywords" content="数和,Kakuro,加法填数,交叉和,数谜,在线解谜">
 <link rel="canonical" href="https://51congming.com/kakuro.html">
@@ -13,8 +14,9 @@
 <meta property="og:url" content="https://51congming.com/kakuro.html">
 <meta property="og:site_name" content="数谜 ShuMi">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Sans+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700;900&family=Noto+Sans+SC:wght@400;500;700;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
+<script src="js/theme.js"></script>
 <link rel="stylesheet" href="css/puzzle.css">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#0e1116">
@@ -27,7 +29,7 @@
 
 <nav class="nav">
   <a class="logo" href="index.html">
-    <span class="logo-mark">数</span>
+    <span class="logo-mark logo-grid" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
     <span class="logo-text">数谜</span>
   </a>
   <div class="nav-links">
@@ -110,6 +112,6 @@ var _hmt = _hmt || [];
   s.parentNode.insertBefore(hm, s);
 })();
 </script>
-<section class="page-intro" data-seo-intro style="margin:18px auto;padding:14px 18px;max-width:920px;border:1px solid #232C3B;border-radius:14px;background:#131822;color:#97A2B3;font-size:13px;line-height:1.8"><strong style="color:#E8ECF4">关于数和 Kakuro</strong>　把 1~9 填进白格，同一段行或列内数字不能重复，且和等于左上/左下的提示数。6×6 到 30×30、三档难度、每日/每周/每月谜题，带候选数与笔记，免费在线玩。 更多规则与技巧见<a href="tutorial.html" style="color:#3E8BFF;text-decoration:none">玩法教程</a>。</section>
+<section class="page-intro" data-seo-intro><strong>关于数和 Kakuro</strong>　把 1~9 填进白格，同一段行或列内数字不能重复，且和等于左上/左下的提示数。6×6 到 30×30、三档难度、每日/每周/每月谜题，带候选数与笔记，免费在线玩。 更多规则与技巧见<a href="tutorial.html">玩法教程</a>。</section>
 </body>
 </html>

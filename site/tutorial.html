@@ -2,15 +2,17 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("shumi_theme")==="dark"?"dark":"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>数独玩法教程 - 数谜 ShuMi</title>
+<title>玩法教程 | 数谜 ShuMi</title>
 <meta property="og:description" content="数独玩法教程：从行、列、宫排除法到唯一候选数、隐性单数等常用解题技巧，配合示例讲解标准数独与常见变形数独的入门方法。">
 <link rel="canonical" href="https://51congming.com/tutorial.html">
 <meta name="keywords" content="数独教程,数独怎么玩,数独技巧,数独入门,数独规则">
 <meta name="description" content="数独玩法教程：从行、列、宫排除法到唯一候选数、隐性单数等常用解题技巧，配合示例讲解标准数独与常见变形数独的入门方法。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Sans+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700;900&family=Noto+Sans+SC:wght@400;500;700;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
+<script src="js/theme.js"></script>
 <style>
   /* 教程页专用样式 */
   .tutorial-hero{
@@ -132,7 +134,7 @@
 <!-- 顶栏 -->
 <div class="game-top">
   <a class="logo" href="index.html">
-    <span class="logo-mark">数</span>
+    <span class="logo-mark logo-grid" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
     <span class="logo-text">数谜</span>
   </a>
   <div style="display:flex;gap:16px;align-items:center">
@@ -407,6 +409,7 @@
   <script>
   if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){});});}
   </script>
-<section class="page-intro" data-seo-intro style="margin:18px auto;padding:14px 18px;max-width:920px;border:1px solid #232C3B;border-radius:14px;background:#131822;color:#97A2B3;font-size:13px;line-height:1.8"><strong style="color:#E8ECF4">关于数独玩法教程</strong>　数独玩法教程：从行、列、宫排除法到唯一候选数、隐性单数等常用解题技巧，配合示例讲解标准数独与常见变形数独的入门方法。 更多规则与技巧见<a href="tutorial.html" style="color:#3E8BFF;text-decoration:none">玩法教程</a>。</section>
+<section class="page-intro" data-seo-intro><strong>关于数独玩法教程</strong>　数独玩法教程：从行、列、宫排除法到唯一候选数、隐性单数等常用解题技巧，配合示例讲解标准数独与常见变形数独的入门方法。 更多规则与技巧见<a href="tutorial.html">玩法教程</a>。</section>
+<script>document.addEventListener("DOMContentLoaded",function(){var b=document.createElement("button");b.className="theme-toggle";b.type="button";b.setAttribute("data-theme-toggle","");b.textContent="☾ 深色";b.style.cssText="position:fixed;right:16px;bottom:16px;z-index:90";document.body.appendChild(b);if(window.__SHUMI_THEME_SYNC__)window.__SHUMI_THEME_SYNC__();});</script>
 </body>
 </html>

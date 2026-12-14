@@ -2,15 +2,17 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("shumi_theme")==="dark"?"dark":"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>变形数独大全 - 13 种数独变体在线玩 | 数谜 ShuMi</title>
+<title>变形数独大全 | 数谜 ShuMi</title>
 <meta property="og:description" content="变形数独大全：杀手、锯齿、蜂巢、窗口、金字塔、对角线、连续、不连续、VX、外提示等 13 种数独变体，规则清晰、难度分级，全部可免费在线挑战。">
 <link rel="canonical" href="https://51congming.com/variants.html">
 <meta name="keywords" content="变形数独,数独变体,杀手数独,锯齿数独,蜂巢数独,金字塔数独,在线数独">
 <meta name="description" content="变形数独大全：杀手、锯齿、蜂巢、窗口、金字塔、对角线、连续、不连续、VX、外提示等 13 种数独变体，规则清晰、难度分级，全部可免费在线挑战。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Sans+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700;900&family=Noto+Sans+SC:wght@400;500;700;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
+<script src="js/theme.js"></script>
 <style>
   /* 变形数独入口页：顶部广告栏 + 右侧贴边广告栏 + 卡片(缩略图+名字)一行6个 */
   .v2-wrap{display:flex;flex-direction:column;min-height:60vh}
@@ -47,7 +49,7 @@
 
 <nav class="nav">
   <a class="logo" href="index.html">
-    <span class="logo-mark">数</span>
+    <span class="logo-mark logo-grid" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
     <span class="logo-text">数谜</span>
   </a>
   <div class="nav-links">
@@ -154,6 +156,7 @@
   <script>
   if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){});});}
   </script>
-<section class="page-intro" data-seo-intro style="margin:18px auto;padding:14px 18px;max-width:920px;border:1px solid #232C3B;border-radius:14px;background:#131822;color:#97A2B3;font-size:13px;line-height:1.8"><strong style="color:#E8ECF4">关于变形数独</strong>　变形数独大全：杀手、锯齿、蜂巢、窗口、金字塔、对角线、连续、不连续、VX、外提示等 13 种数独变体，规则清晰、难度分级，全部可免费在线挑战。 更多规则与技巧见<a href="tutorial.html" style="color:#3E8BFF;text-decoration:none">玩法教程</a>。</section>
+<section class="page-intro" data-seo-intro><strong>关于变形数独</strong>　变形数独大全：杀手、锯齿、蜂巢、窗口、金字塔、对角线、连续、不连续、VX、外提示等 13 种数独变体，规则清晰、难度分级，全部可免费在线挑战。 更多规则与技巧见<a href="tutorial.html">玩法教程</a>。</section>
+<script>document.addEventListener("DOMContentLoaded",function(){var b=document.createElement("button");b.className="theme-toggle";b.type="button";b.setAttribute("data-theme-toggle","");b.textContent="☾ 深色";b.style.cssText="position:fixed;right:16px;bottom:16px;z-index:90";document.body.appendChild(b);if(window.__SHUMI_THEME_SYNC__)window.__SHUMI_THEME_SYNC__();});</script>
 </body>
 </html>

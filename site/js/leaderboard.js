@@ -1,5 +1,5 @@
 /*
- * leaderboard.js — 解谜琅琊榜
+ * leaderboard.js — 群英阁
  * 左栏：玩家信息卡 + 各数谜入口（小号图标+名字）
  * 中栏：广告栏 → 难度选择（全量档位：含尺寸 + 每日/每周/每月）→ 总排名（你±3）→
  *       今日/本周/本月 前20 → AO3/AO5/AO10（N次平均成绩）前20
@@ -216,7 +216,7 @@
     }
     await loadLevels();
     var t = document.getElementById('ly-title');
-    if (t) t.textContent = '琅琊榜 · ' + state.game.name + '榜';
+    if (t) t.textContent = '群英阁 · ' + state.game.name + '榜';
     renderGameList();
     renderDiffs();
     renderAll();

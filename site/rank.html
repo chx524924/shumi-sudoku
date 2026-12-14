@@ -2,15 +2,17 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("shumi_theme")==="dark"?"dark":"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>解谜琅琊榜 - 数谜 ShuMi 多人排行榜</title>
-<meta property="og:description" content="数谜 ShuMi 解谜琅琊榜：按游戏与难度查看总榜、今日榜、本周榜和本月榜，成绩按完成用时与错误数统计，支持 AO3/AO5/AO10 等多项排行。">
+<title>群英阁（排行榜） | 数谜 ShuMi</title>
+<meta property="og:description" content="数谜 ShuMi 群英阁：按游戏与难度查看总榜、今日榜、本周榜和本月榜，成绩按完成用时与错误数统计，支持 AO3/AO5/AO10 等多项排行。">
 <link rel="canonical" href="https://51congming.com/rank.html">
 <meta name="keywords" content="数独排行榜,数谜排行榜,每日数独榜单,逻辑游戏排行">
-<meta name="description" content="数谜 ShuMi 解谜琅琊榜：按游戏与难度查看总榜、今日榜、本周榜和本月榜，成绩按完成用时与错误数统计，支持 AO3/AO5/AO10 等多项排行。">
+<meta name="description" content="数谜 ShuMi 群英阁：按游戏与难度查看总榜、今日榜、本周榜和本月榜，成绩按完成用时与错误数统计，支持 AO3/AO5/AO10 等多项排行。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Sans+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700;900&family=Noto+Sans+SC:wght@400;500;700;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
+<script src="js/theme.js"></script>
 <link rel="stylesheet" href="css/rank.css">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#0e1116">
@@ -22,14 +24,24 @@
 <body>
 
 <!-- 左中右三栏（与数谜首页 / 各游戏页同款布局风格） -->
+<header class="site-nav">
+  <a class="brand" href="index.html"><span class="logo-mark logo-grid" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>数谜<small>SHUMI</small></a>
+  <nav>
+    <a href="index.html#games">游戏库</a>
+    <a href="rank.html" class="on">排行榜</a>
+    <a href="tutorial.html">玩法教程</a>
+    <a href="profile.html">我的档案</a>
+  </nav>
+  <div class="nav-right">
+    <a href="index.html#games" style="font-size:14px;font-weight:600;color:var(--accent)">← 返回游戏库</a>
+    <button class="theme-toggle" type="button" data-theme-toggle>☾ 深色</button>
+  </div>
+</header>
+
 <main class="game-ab">
 
   <!-- 左：玩家信息栏 + 各数谜入口（小号，点得到即可） -->
   <section class="zone-a">
-    <a class="gb-brand" href="index.html#games">
-      <span class="logo-mark">数</span><span class="logo-text">数谜</span>
-      <span class="gb-back">返回游戏库</span>
-    </a>
     <div class="user-card" id="user-card"><!-- JS 渲染 --></div>
     <div class="ly-panel ly-game-panel">
       <div class="ly-panel-head">选择数谜</div>
@@ -42,7 +54,7 @@
   <section class="zone-c">
     <div class="ad-strip"></div>
 
-    <h1 class="ly-title" id="ly-title">琅琊榜 · 数织榜</h1>
+    <h1 class="ly-title" id="ly-title">群英阁 · 数织榜</h1>
 
     <div class="ly-panel">
       <div class="ly-panel-head">选择难度</div>
@@ -115,6 +127,6 @@
 <!-- 备案号（底部展示） -->
 <div class="site-beian"><a class="beian" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">沪ICP备2026058405号</a></div>
 
-<section class="page-intro" data-seo-intro style="margin:18px auto;padding:14px 18px;max-width:920px;border:1px solid #232C3B;border-radius:14px;background:#131822;color:#97A2B3;font-size:13px;line-height:1.8"><strong style="color:#E8ECF4">关于解谜琅琊榜</strong>　数谜 ShuMi 解谜琅琊榜：按游戏与难度查看总榜、今日榜、本周榜和本月榜，成绩按完成用时与错误数统计，支持 AO3/AO5/AO10 等多项排行。 更多规则与技巧见<a href="tutorial.html" style="color:#3E8BFF;text-decoration:none">玩法教程</a>。</section>
+<section class="page-intro" data-seo-intro><strong>关于群英阁</strong>　数谜 ShuMi 群英阁：按游戏与难度查看总榜、今日榜、本周榜和本月榜，成绩按完成用时与错误数统计，支持 AO3/AO5/AO10 等多项排行。 更多规则与技巧见<a href="tutorial.html">玩法教程</a>。</section>
 </body>
 </html>

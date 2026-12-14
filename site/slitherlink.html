@@ -2,8 +2,9 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("shumi_theme")==="dark"?"dark":"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>数回 Slitherlink 在线玩 — 数谜 ShuMi</title>
+<title>数回 Slitherlink 在线玩 | 数谜 ShuMi</title>
 <meta name="description" content="沿着格点连出一条不交叉、不分叉的闭合回路，数字表示该格四周有几条边被回路经过。5×5 到 25×30、每日/每周/每月谜题，拖动即可画线，免费在线玩。">
 <meta name="keywords" content="数回,Slitherlink,回路谜题,一笔画,逻辑谜题,在线解谜">
 <link rel="canonical" href="https://51congming.com/slitherlink.html">
@@ -13,8 +14,9 @@
 <meta property="og:url" content="https://51congming.com/slitherlink.html">
 <meta property="og:site_name" content="数谜 ShuMi">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Sans+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700;900&family=Noto+Sans+SC:wght@400;500;700;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
+<script src="js/theme.js"></script>
 <link rel="stylesheet" href="css/puzzle.css">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#0e1116">
@@ -27,7 +29,7 @@
 
 <nav class="nav">
   <a class="logo" href="index.html">
-    <span class="logo-mark">数</span>
+    <span class="logo-mark logo-grid" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
     <span class="logo-text">数谜</span>
   </a>
   <div class="nav-links">
@@ -77,7 +79,14 @@
   <script src="js/level.js"></script>
 <script src="js/puzzle-bank.js"></script>
   <script src="js/bank.js"></script>
-<script src="js/puzzle-core.js"></script>
+<script src="js/puzzle-core.js"></script>
+
+
+
+
+
+
+
   <script src="js/slitherlink.js"></script>
 <script>window.__PUZZLE_G__ = 'slitherlink';</script>
 <script src="js/games.js"></script>

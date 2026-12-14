@@ -1468,7 +1468,7 @@ async function handleApi(req, res, url) {
     return sendJSON(res, 200, { ok: true, period, board });
   }
 
-  // 难度清单（琅琊榜用）：?game=kakuro → 该游戏全部档位名（含尺寸与每日/每周/每月）
+  // 难度清单（群英阁用）：?game=kakuro → 该游戏全部档位名（含尺寸与每日/每周/每月）
   // 数据源 data/levels.json，由 tools/gen-level-manifest.cjs 从各引擎真实注册表导出
   if (route === '/api/levels' && req.method === 'GET') {
     const game = url.searchParams.get('game') || '';
@@ -1482,7 +1482,7 @@ async function handleApi(req, res, url) {
     }
   }
 
-  // 平均成绩榜（琅琊榜 AO3/AO5/AO10）：?game=&level=&n=3|5|10&clientId=
+  // 平均成绩榜（群英阁 AO3/AO5/AO10）：?game=&level=&n=3|5|10&clientId=
   if (route === '/api/ao' && req.method === 'GET') {
     const n = ['3', '5', '10'].includes(url.searchParams.get('n')) ? Number(url.searchParams.get('n')) : 3;
     const clientId = url.searchParams.get('clientId') || '';

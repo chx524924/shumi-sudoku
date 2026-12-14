@@ -2,13 +2,15 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("shumi_theme")==="dark"?"dark":"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>服务条款 - 数谜 ShuMi</title>
+<title>服务条款 | 数谜 ShuMi</title>
 <meta property="og:description" content="数谜 ShuMi 服务条款说明用户使用本站游戏、排行榜与账号功能时应遵守的规则，以及免责声明与服务变更方式。">
 <link rel="canonical" href="https://51congming.com/terms.html">
 <meta name="keywords" content="数谜服务条款,网站使用协议,用户协议">
 <meta name="description" content="数谜 ShuMi 服务条款说明用户使用本站游戏、排行榜与账号功能时应遵守的规则，以及免责声明与服务变更方式。">
 <link rel="stylesheet" href="css/style.css">
+<script src="js/theme.js"></script>
 <style>
   .doc{max-width:820px;margin:0 auto;padding:48px 24px 80px}
   .doc h1{font-size:30px;font-weight:700;margin-bottom:6px}
@@ -116,6 +118,7 @@
   <script>
   if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){});});}
   </script>
-<section class="page-intro" data-seo-intro style="margin:18px auto;padding:14px 18px;max-width:920px;border:1px solid #232C3B;border-radius:14px;background:#131822;color:#97A2B3;font-size:13px;line-height:1.8"><strong style="color:#E8ECF4">关于服务条款</strong>　数谜 ShuMi 服务条款说明用户使用本站游戏、排行榜与账号功能时应遵守的规则，以及免责声明与服务变更方式。 更多规则与技巧见<a href="tutorial.html" style="color:#3E8BFF;text-decoration:none">玩法教程</a>。</section>
+<section class="page-intro" data-seo-intro><strong>关于服务条款</strong>　数谜 ShuMi 服务条款说明用户使用本站游戏、排行榜与账号功能时应遵守的规则，以及免责声明与服务变更方式。 更多规则与技巧见<a href="tutorial.html">玩法教程</a>。</section>
+<script>document.addEventListener("DOMContentLoaded",function(){var b=document.createElement("button");b.className="theme-toggle";b.type="button";b.setAttribute("data-theme-toggle","");b.textContent="☾ 深色";b.style.cssText="position:fixed;right:16px;bottom:16px;z-index:90";document.body.appendChild(b);if(window.__SHUMI_THEME_SYNC__)window.__SHUMI_THEME_SYNC__();});</script>
 </body>
 </html>

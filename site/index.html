@@ -1,247 +1,974 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>数谜 ShuMi - 在线数独、数织与逻辑谜题免费玩</title>
-<meta property="og:description" content="数谜 ShuMi 提供标准数独、数织 Nonogram、数和 Kakuro 与 13 种变形数独，支持每日/每周/每月挑战、多难度、自动存档和多人实时排行榜，全部免费在线玩。">
-<link rel="canonical" href="https://51congming.com/">
-<meta name="keywords" content="在线数独,数织,数和Kakuro,变形数独,逻辑谜题,每日挑战,数谜">
-<meta name="description" content="数谜 ShuMi 提供标准数独、数织 Nonogram、数和 Kakuro 与 13 种变形数独，支持每日/每周/每月挑战、多难度、自动存档和多人实时排行榜，全部免费在线玩。">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("shumi_theme")==="dark"?"dark":"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
+<link rel="icon" href="icon.svg">
+<title>我要聪明网 · 数谜 ShuMi - 在线数独、数织与逻辑谜题免费玩</title>
+<meta name="description" content="我要聪明网（51congming.com）· 数谜 ShuMi 提供标准数独、数织 Nonogram、数和 Kakuro 与 13 种变形数独，支持每日/每周/每月挑战、多难度、自动存档和多人实时排行榜，全部免费在线玩。">
+<meta name="keywords" content="我要聪明网,51congming,数谜,在线数独,数织,数和Kakuro,变形数独,逻辑谜题,每日挑战">
+<meta property="og:description" content="我要聪明网（51congming.com）· 数谜 ShuMi 提供标准数独、数织 Nonogram、数和 Kakuro 与 13 种变形数独，支持每日/每周/每月挑战、多难度、自动存档和多人实时排行榜，全部免费在线玩。">
+<link rel="canonical" href="index.html">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebSite","name":"数谜 ShuMi","alternateName":"我要聪明网","url":"https://51congming.com/"}
+</script>
 <meta name="baidu_union_verify" content="dc32e0dcd9614786c4fd415736ae0132">
 <meta name="baidu-site-verification" content="codeva-QYRa01Znmt" />
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#f5f6f8">
+<link rel="apple-touch-icon" href="icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Sans+Mono:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css">
-  <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" content="#0e1116">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="apple-touch-icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700;900&family=Noto+Sans+SC:wght@400;500;700;900&family=JetBrains+Mono:wght@500;700&family=Ma+Shan+Zheng&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box}
+  :root{
+    --bg:#f5f6f8; --surface:#ffffff; --surface2:#eef1f6; --ink:#151a22; --ink2:#4c5566; --muted:#7a8496;
+    --line:#e0e5ee; --line2:#ccd4e2; --blue:#2451e6; --blue-soft:#e4ebff; --coral:#f04e30; --amber:#e8930c;
+    --teal:#0a9471; --violet:#6d4bd8; --pink:#d6336c;
+    --gridline:rgba(36,81,230,.055);
+    --shadow:0 1px 2px rgba(21,26,34,.05),0 10px 30px -18px rgba(21,26,34,.25);
+    --shadow-lg:0 2px 4px rgba(21,26,34,.06),0 24px 48px -24px rgba(21,26,34,.35);
+    --nav-bg:rgba(245,246,248,.86);
+    --board-line:#b9c2d4; --board-strong:#151a22; --cell-sel:#ffe9a8; --cell-peer:#eef2ff; --cell-same:#dbe6ff;
+  }
+  [data-theme="dark"]{
+    --bg:#0d1015; --surface:#161b24; --surface2:#1c232f; --ink:#eef1f7; --ink2:#b7c0cf; --muted:#8490a3;
+    --line:#252e3d; --line2:#33405a; --blue:#6f96ff; --blue-soft:#1d2c52; --coral:#ff7a5c; --amber:#ffb02e;
+    --teal:#2fceA5; --teal:#2fcea5; --violet:#a78bfa; --pink:#f472a0;
+    --gridline:rgba(111,150,255,.06);
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px -18px rgba(0,0,0,.7);
+    --shadow-lg:0 2px 4px rgba(0,0,0,.4),0 24px 48px -24px rgba(0,0,0,.8);
+    --nav-bg:rgba(13,16,21,.86);
+    --board-line:#3a465c; --board-strong:#eef1f7; --cell-sel:#5a4a12; --cell-peer:#1e2a44; --cell-same:#2a3d66;
+  }
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; color:var(--ink); background:var(--bg);
+    background-image:linear-gradient(var(--gridline) 1px,transparent 1px),linear-gradient(90deg,var(--gridline) 1px,transparent 1px);
+    background-size:34px 34px;
+    font-family:"Noto Sans SC",system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    line-height:1.65; -webkit-font-smoothing:antialiased;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  a{color:inherit;text-decoration:none}
+  button{font:inherit;cursor:pointer;color:inherit}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 22px}
+  .mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+  :focus-visible{outline:3px solid var(--blue);outline-offset:2px;border-radius:6px}
+
+  /* ---------- nav ---------- */
+  header{position:sticky;top:0;z-index:50;background:var(--nav-bg);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+  .nav{display:flex;align-items:center;gap:26px;height:64px}
+  .logo{display:flex;align-items:center;gap:11px;font-weight:900;font-size:20px;letter-spacing:.02em;min-height:44px}
+  .logo small{font-family:"JetBrains Mono",monospace;font-weight:700;font-size:12px;color:var(--muted);letter-spacing:.14em}
+  .logo-mark{display:grid;grid-template-columns:repeat(3,9px);grid-template-rows:repeat(3,9px);gap:2.5px;padding:6px;background:var(--ink);border-radius:9px}
+  .logo-mark i{background:var(--bg);border-radius:2px}
+  .logo-mark i:nth-child(2),.logo-mark i:nth-child(6),.logo-mark i:nth-child(7){background:var(--amber)}
+  .logo-mark i:nth-child(5){background:var(--coral)}
+  .nav-links{display:flex;gap:4px;margin-left:8px}
+  .nav-links a{padding:10px 13px;border-radius:9px;font-size:15px;font-weight:500;color:var(--ink2);min-height:44px;display:flex;align-items:center}
+  .nav-links a:hover{background:var(--surface2);color:var(--ink)}
+  .nav-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+  .icon-btn{width:44px;height:44px;border:1px solid var(--line);background:var(--surface);border-radius:11px;display:grid;place-items:center;font-size:17px}
+  .icon-btn:hover{border-color:var(--line2)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 22px;border-radius:12px;
+       font-weight:700;font-size:15px;border:1px solid transparent;transition:transform .15s,background .15s,border-color .15s}
+  .btn:active{transform:translateY(1px)}
+  .btn-primary{background:var(--blue);color:#fff}
+  [data-theme="dark"] .btn-primary{color:#0d1015}
+  .btn-primary:hover{filter:brightness(1.08)}
+  .btn-ghost{background:var(--surface);border-color:var(--line2);color:var(--ink)}
+  .btn-ghost:hover{border-color:var(--ink)}
+  .btn-ink{background:var(--ink);color:var(--bg)}
+  .btn-ink:hover{opacity:.88}
+
+  /* ---------- hero ---------- */
+  .hero{padding:56px 0 34px}
+  .hero-grid{display:grid;grid-template-columns:1.04fr .96fr;gap:52px;align-items:start}
+  .hero-tag{display:inline-flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);
+            border-radius:999px;padding:6px 14px 6px 8px;font-size:13px;font-weight:700;color:var(--ink2)}
+  .hero-tag b{background:var(--coral);color:#fff;border-radius:999px;padding:2px 10px;font-size:12px}
+  h1{font-family:"Noto Serif SC",serif;font-weight:900;font-size:clamp(42px,6.2vw,72px);line-height:1.14;margin:22px 0 18px;letter-spacing:.01em}
+  h1 .hl{position:relative;white-space:nowrap;color:var(--blue)}
+  h1 .hl::after{content:"";position:absolute;left:0;right:0;bottom:4px;height:.34em;background:var(--amber);opacity:.38;z-index:-1;border-radius:3px}
+  .lede{font-size:18px;color:var(--ink2);max-width:32em;margin:0 0 28px}
+  .lede b{color:var(--ink)}
+  .hero-cta{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+  .hero-cta .btn{min-height:52px;padding:0 28px;font-size:16px;border-radius:14px}
+  .random-out{font-size:14px;color:var(--ink2);min-height:24px}
+  .random-out a{color:var(--blue);font-weight:700;border-bottom:2px solid var(--amber);padding:2px 0}
+  .hero-points{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:26px;font-size:14px;color:var(--ink2);font-weight:500}
+  .hero-points span{display:inline-flex;gap:7px;align-items:center}
+  .hero-points svg{flex:none}
+
+  /* playable board */
+  .board-card{background:var(--surface);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow-lg);padding:20px}
+  .board-head{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+  .board-head h2{font-size:16px;margin:0;font-weight:900}
+  .board-head .sub{font-size:13px;color:var(--muted)}
+  .board-meta{margin-left:auto;display:flex;gap:14px;white-space:nowrap;flex:none;font-size:13px;color:var(--ink2);font-weight:700}
+  .board-meta .mono{color:var(--ink)}
+  .board{display:grid;grid-template-columns:repeat(9,1fr);border:2.5px solid var(--board-strong);border-radius:8px;overflow:hidden;background:var(--surface)}
+  .cell{aspect-ratio:1;display:grid;place-items:center;font-family:"JetBrains Mono",monospace;font-size:clamp(15px,2.6vw,22px);
+        font-weight:500;border-right:1px solid var(--board-line);border-bottom:1px solid var(--board-line);
+        background:transparent;padding:0;min-height:0;color:var(--blue);user-select:none;-webkit-tap-highlight-color:transparent}
+  .cell.given{color:var(--ink);font-weight:700;cursor:default}
+  .cell:nth-child(3n){border-right:2px solid var(--board-strong)}
+  .cell:nth-child(9n){border-right:none}
+  .cell:nth-child(n+19):nth-child(-n+27),.cell:nth-child(n+46):nth-child(-n+54){border-bottom:2px solid var(--board-strong)}
+  .cell:nth-child(n+73){border-bottom:none}
+  .cell.peer{background:var(--cell-peer)}
+  .cell.same{background:var(--cell-same)}
+  .cell.sel{background:var(--cell-sel);box-shadow:inset 0 0 0 2px var(--amber)}
+  .cell.bad{color:var(--coral)!important;background:rgba(240,78,48,.1)}
+  .pad{display:grid;grid-template-columns:repeat(10,1fr);gap:7px;margin-top:14px}
+  .pad button{min-height:48px;border:1px solid var(--line);background:var(--surface2);border-radius:11px;
+              font-family:"JetBrains Mono",monospace;font-size:18px;font-weight:700}
+  .pad button:hover{border-color:var(--blue);color:var(--blue)}
+  .pad button.done{opacity:.32}
+  .board-foot{display:flex;align-items:center;gap:10px;margin-top:14px;flex-wrap:wrap}
+  .board-foot .btn{min-height:44px;padding:0 18px;font-size:14px}
+  .board-msg{font-size:14px;font-weight:700;color:var(--teal);min-height:24px}
+  .board-msg.warn{color:var(--coral)}
+  .progress{height:6px;background:var(--surface2);border-radius:99px;overflow:hidden;margin-top:12px}
+  .progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--teal),var(--blue));border-radius:99px;transition:width .3s}
+
+  /* ---------- stats strip ---------- */
+  .stats{margin:26px 0 8px;background:var(--ink);color:var(--bg);border-radius:20px;padding:26px 30px;
+         display:grid;grid-template-columns:repeat(4,1fr);gap:20px}
+  .stats .n{font-family:"JetBrains Mono",monospace;font-size:34px;font-weight:700;line-height:1.1}
+  .stats .n em{font-style:normal;color:var(--amber)}
+  .stats .t{font-size:13.5px;opacity:.72;margin-top:3px}
+
+  /* ---------- sections ---------- */
+  section.block{padding:52px 0 6px}
+  .sec-head{display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap;margin-bottom:22px}
+  .sec-head h2{font-family:"Noto Serif SC",serif;font-weight:900;font-size:clamp(28px,3.6vw,38px);margin:0;line-height:1.25}
+  .sec-head p{margin:0;color:var(--ink2);font-size:15px;max-width:36em}
+  .sec-head .more{margin-left:auto;font-weight:700;color:var(--blue);padding:10px 4px;min-height:44px;display:inline-flex;align-items:center}
+  .sec-kicker{font-family:"JetBrains Mono",monospace;font-size:12px;font-weight:700;letter-spacing:.22em;color:var(--coral);margin-bottom:8px}
+
+  /* daily */
+  .daily{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .daily-card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:var(--shadow);
+              display:flex;flex-direction:column;gap:6px;transition:transform .16s,border-color .16s}
+  .daily-card:hover{transform:translateY(-3px);border-color:var(--line2)}
+  .daily-card .when{font-family:"JetBrains Mono",monospace;font-size:12px;font-weight:700;letter-spacing:.16em}
+  .daily-card h3{margin:2px 0 0;font-size:20px;font-weight:900}
+  .daily-card p{margin:0;color:var(--ink2);font-size:14.5px;flex:1}
+  .daily-card .go{margin-top:12px;font-weight:700;color:var(--blue);display:inline-flex;gap:6px;align-items:center}
+  .daily-card.c1 .when{color:var(--coral)} .daily-card.c2 .when{color:var(--teal)} .daily-card.c3 .when{color:var(--violet)}
+
+  /* featured */
+  .featured{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .feat{border-radius:20px;padding:26px;color:#fff;position:relative;overflow:hidden;min-height:252px;
+        display:flex;flex-direction:column;box-shadow:var(--shadow);transition:transform .16s}
+  .feat:hover{transform:translateY(-3px)}
+  .feat .art{position:absolute;right:-14px;bottom:-18px;opacity:.92;pointer-events:none}
+  .feat h3{margin:0;font-size:27px;font-weight:900;position:relative}
+  .feat .en{font-family:"JetBrains Mono",monospace;font-size:12.5px;letter-spacing:.18em;opacity:.85;position:relative}
+  .feat p{margin:10px 0 0;font-size:15px;opacity:.94;max-width:13.5em;position:relative;flex:1}
+  .feat .go{margin-top:18px;align-self:flex-start;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.45);
+            color:#fff;font-weight:700;border-radius:11px;padding:10px 18px;min-height:44px;display:inline-flex;align-items:center;position:relative}
+  .feat.f1{background:linear-gradient(140deg,#2451e6,#173a9e)}
+  .feat.f2{background:linear-gradient(140deg,#0a9471,#066b52)}
+  .feat.f3{background:linear-gradient(140deg,#f04e30,#b52f16)}
+
+  /* game grids */
+  .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:18px}
+  .chip{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line2);background:var(--surface);
+        font-weight:700;font-size:14.5px;color:var(--ink2)}
+  .chip:hover{border-color:var(--ink);color:var(--ink)}
+  .chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .search{margin-left:auto;position:relative}
+  .search input{min-height:44px;width:230px;border:1px solid var(--line2);border-radius:999px;background:var(--surface);
+                color:var(--ink);padding:0 18px 0 40px;font:inherit;font-size:14.5px}
+  .search svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--muted)}
+  .grid{display:grid;gap:16px}
+  .grid-logic{grid-template-columns:repeat(4,1fr)}
+  .grid-sudoku{grid-template-columns:repeat(4,1fr)}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:var(--shadow);
+        display:flex;flex-direction:column;transition:transform .16s,border-color .16s}
+  a.card:hover{transform:translateY(-3px);border-color:var(--line2)}
+  .thumb{aspect-ratio:16/10;display:grid;place-items:center;position:relative}
+  .thumb svg{width:72%;height:82%}
+  .badge{position:absolute;top:11px;right:11px;font-size:11.5px;font-weight:900;letter-spacing:.04em;
+         padding:3px 10px;border-radius:999px;background:var(--ink);color:var(--bg)}
+  .badge.soon{background:var(--amber);color:#241a02}
+  .card-body{padding:15px 17px 17px;display:flex;flex-direction:column;gap:3px;flex:1}
+  .card-body h3{margin:0;font-size:17.5px;font-weight:900;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .card-body h3 .en{font-family:"JetBrains Mono",monospace;font-size:11px;font-weight:700;letter-spacing:.1em;color:var(--muted)}
+  .card-body p{margin:0;font-size:13.5px;color:var(--ink2);flex:1}
+  .card-foot{margin-top:11px;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700}
+  .diff{display:inline-flex;align-items:center;gap:5px;color:var(--ink2)}
+  .diff i{width:7px;height:7px;border-radius:99px;background:var(--line2);display:inline-block}
+  .diff i.on{background:var(--amber)}
+  .card-foot .go{margin-left:auto;color:var(--blue)}
+  .card.soon .thumb svg{opacity:.75}
+  .card.soon .go{color:var(--muted)}
+  .empty{display:none;text-align:center;padding:44px 20px;color:var(--ink2);background:var(--surface);
+         border:1px dashed var(--line2);border-radius:18px;font-size:15px}
+  .empty.show{display:block}
+
+  /* rank + feed */
+  .duo{display:grid;grid-template-columns:1.05fr .95fr;gap:16px}
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:26px;box-shadow:var(--shadow)}
+  .panel h3{margin:0 0 6px;font-size:22px;font-weight:900;font-family:"Noto Serif SC",serif}
+  .panel .desc{color:var(--ink2);font-size:14.5px;margin:0 0 18px}
+  .rank-rows{display:grid;gap:9px;margin-bottom:20px}
+  .rank-row{display:flex;align-items:center;gap:13px;background:var(--surface2);border-radius:13px;padding:12px 16px;font-size:14.5px}
+  .rank-row .k{font-family:"JetBrains Mono",monospace;font-weight:700;color:var(--blue);min-width:52px}
+  .rank-row span{color:var(--ink2)}
+  .feed{display:grid;gap:0}
+  .feed-item{display:flex;gap:13px;padding:13px 2px;border-bottom:1px solid var(--line);font-size:14.5px;align-items:flex-start}
+  .feed-item:last-child{border-bottom:none}
+  .avatar{flex:none;width:36px;height:36px;border-radius:11px;display:grid;place-items:center;font-weight:900;color:#fff;font-size:14px}
+  .feed-item p{margin:0;color:var(--ink2)}
+  .feed-item p b{color:var(--ink)}
+  .feed-item time{margin-left:auto;flex:none;font-size:12.5px;color:var(--muted);padding-top:3px}
+  .feed-item .t{font-family:"JetBrains Mono",monospace;font-weight:700;color:var(--teal)}
+
+  /* features */
+  .feat-list{display:grid;grid-template-columns:1fr 1fr;gap:0 44px}
+  .feat-item{display:flex;gap:18px;padding:22px 2px;border-top:1px solid var(--line)}
+  .feat-item .no{font-family:"JetBrains Mono",monospace;font-weight:700;font-size:14px;color:var(--coral);padding-top:4px}
+  .feat-item h3{margin:0 0 4px;font-size:17.5px;font-weight:900}
+  .feat-item p{margin:0;color:var(--ink2);font-size:14.5px}
+  .tip{margin-top:30px;background:var(--blue-soft);border-radius:18px;padding:24px 28px;display:flex;gap:18px;align-items:flex-start}
+  .tip .bulb{flex:none;width:44px;height:44px;border-radius:13px;background:var(--amber);display:grid;place-items:center}
+  .tip h3{margin:0 0 3px;font-size:16px;font-weight:900}
+  .tip p{margin:0;color:var(--ink2);font-size:14.5px;max-width:52em}
+
+  /* design notes */
+  .notes{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:8px 28px;box-shadow:var(--shadow)}
+  .notes summary{cursor:pointer;font-weight:900;font-size:17px;padding:18px 0;min-height:44px;list-style:none;display:flex;align-items:center;gap:10px}
+  .notes summary::-webkit-details-marker{display:none}
+  .notes summary .chev{margin-left:auto;transition:transform .2s;color:var(--muted)}
+  .notes[open] summary .chev{transform:rotate(180deg)}
+  .notes ul{margin:0 0 22px;padding-left:20px;color:var(--ink2);font-size:14.5px;display:grid;gap:9px}
+  .notes b{color:var(--ink)}
+
+  footer{margin-top:64px;border-top:1px solid var(--line);background:var(--surface)}
+  .foot{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:34px;padding:44px 0 30px}
+  .foot h4{margin:0 0 13px;font-size:14px;font-weight:900;letter-spacing:.06em}
+  .foot a{display:flex;align-items:center;min-height:38px;color:var(--ink2);font-size:14.5px}
+  .foot a:hover{color:var(--blue)}
+  .foot .about{color:var(--ink2);font-size:14.5px;max-width:34em;margin:12px 0 0}
+  .foot-base{border-top:1px solid var(--line);padding:18px 0 26px;display:flex;gap:18px;flex-wrap:wrap;justify-content:space-between;align-items:center;
+             font-size:13px;color:var(--muted)}
+  .foot-base a{color:var(--muted);padding:0}
+  .foot-base a:hover{color:var(--blue)}
+
+  @media (max-width:1020px){
+    .grid-logic,.grid-sudoku{grid-template-columns:repeat(3,1fr)}
+    .hero-grid{gap:36px}
+  }
+  @media (max-width:860px){
+    .nav-links{display:none}
+    .hero{padding:36px 0 22px}
+    .hero-grid{grid-template-columns:1fr;gap:34px}
+    .stats{grid-template-columns:repeat(2,1fr);padding:22px}
+    .daily,.featured{grid-template-columns:1fr}
+    .feat{min-height:210px}
+    .duo{grid-template-columns:1fr}
+    .feat-list{grid-template-columns:1fr}
+    .foot{grid-template-columns:1fr 1fr}
+    .foot>div:first-child{grid-column:1/-1}
+    .search{margin-left:0;width:100%}
+    .search input{width:100%}
+  }
+  @media (max-width:620px){
+    .wrap{padding:0 16px}
+    .grid-logic,.grid-sudoku{grid-template-columns:repeat(2,1fr);gap:11px}
+    .card-body{padding:12px 13px 14px}
+    .card-body h3{font-size:15.5px}
+    .card-body p{font-size:12.5px}
+    .thumb svg{width:80%}
+    .pad{gap:5px}
+    .pad button{min-height:46px;font-size:16px}
+    .board-card{padding:15px}
+    .nav{gap:12px}
+    .logo small{display:none}
+    .btn-login{padding:0 16px}
+    section.block{padding:40px 0 4px}
+    .notes{padding:4px 20px}
+    .tip{padding:20px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{transition:none!important;scroll-behavior:auto!important}
+  }
+
+  /* ===== 真实站点接入（第一版视觉不变）：宽屏 1720 + 右侧 160px 广告栏 ===== */
+  :root{--surface-2:var(--surface2);--text:var(--ink);--text-2:var(--ink2);--text-3:var(--muted);--accent:var(--blue)}
+  header .wrap,footer .wrap{max-width:1720px}
+  .page{max-width:1720px;margin:0 auto;padding:0 22px;display:flex;gap:24px;align-items:flex-start}
+  .page-main{flex:1;min-width:0}
+  .page-main .wrap{max-width:none;padding:0}
+  .board-card{max-width:580px;width:100%;justify-self:end}
+  .grid-logic,.grid-sudoku{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
+  /* 顶部横幅广告位：高 90px、吸顶（导航下方）、空时隐藏 */
+  .ad-strip{min-height:90px;margin-top:18px;border-radius:14px;border:1px dashed var(--line2);
+    background:var(--surface2);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px;letter-spacing:1px;
+    position:sticky;top:64px;z-index:40}
+  .ad-strip:empty{display:none!important}
+  /* 右侧广告栏：宽永远固定 160px，sticky 滚动时永远贴在顶部（导航下方） */
+  .ad-rail{width:160px;flex:0 0 160px;position:sticky;top:76px;align-self:flex-start;margin-top:18px}
+  .ad-box{width:160px;min-height:250px;border:1px dashed var(--line2);border-radius:14px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px;box-sizing:border-box}
+  .ad-box:empty{display:none!important}
+  .ad-box.is-empty{display:none}
+  .ad-box.is-live{min-height:0;padding:0;border:0;background:none;display:block;overflow:hidden;border-radius:12px}
+  .ad-native{position:relative;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .ad-native-media{position:relative;width:100%;display:flex;flex-direction:column;background:#0b0f16;gap:3px}
+  .ad-native-img{display:block;width:100%;height:auto;border:0}
+  .ad-native-video{display:block;width:100%;height:auto;background:#000}
+  .ad-native-badge{position:absolute;left:5px;top:5px;z-index:2;padding:0 4px;font-size:10px;line-height:15px;color:#fff;background:rgba(0,0,0,.5);border-radius:3px;pointer-events:none}
+  .ad-native-close{position:absolute;right:4px;top:4px;z-index:3;width:18px;height:18px;padding:0;border:0;border-radius:50%;cursor:pointer;background:rgba(0,0,0,.45);color:#fff;font-size:13px;line-height:1;display:flex;align-items:center;justify-content:center}
+  .ad-native-text{padding:8px 9px 10px;display:flex;flex-direction:column;gap:5px}
+  .ad-native-title{font-size:12px;line-height:1.45;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .ad-native-desc{font-size:11px;line-height:1.5;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .ad-native-cta{align-self:flex-start;font-size:11px;padding:3px 9px;border-radius:999px;background:var(--blue);color:#fff}
+  /* 真实动态 / 用户卡（home.js + level.js 渲染，第一版配色） */
+  .feed-item .feed-body{flex:1;min-width:0}
+  .feed-line{color:var(--ink2)}
+  .feed-line .feed-mark{color:var(--blue);font-weight:700;margin-right:6px}
+  .feed-line.dim{color:var(--muted)}
+  .feed-time{margin-left:auto;flex:none;font-size:12.5px;color:var(--muted);padding-top:3px;white-space:nowrap}
+  .user-card{margin-bottom:18px}
+  .uc-guest,.uc-logged{display:flex;align-items:center;gap:14px;background:var(--surface2);border-radius:13px;padding:14px 16px}
+  .uc-info{flex:1;min-width:0}
+  .uc-top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .uc-name{font-size:16px;font-weight:900;color:var(--ink)}
+  .uc-name-link:hover{color:var(--blue)}
+  .uc-lv{font-size:13px;color:var(--blue);font-weight:700;font-family:"JetBrains Mono",monospace}
+  .uc-xp{font-size:13px;color:var(--muted);margin-top:2px}
+  .uc-xpbar{height:6px;background:var(--line);border-radius:99px;overflow:hidden;margin-top:8px}
+  .uc-xpbar span{display:block;height:100%;background:linear-gradient(90deg,var(--teal),var(--blue));border-radius:99px}
+  .uc-login{flex:none;background:var(--blue);color:#fff;border:0;border-radius:11px;padding:10px 18px;font-weight:700;font-size:14px;cursor:pointer;min-height:44px}
+  [data-theme="dark"] .uc-login{color:#0d1015}
+  @media (max-width:860px){
+    .page{flex-direction:column;padding:0 22px}
+    .page-main{width:100%}
+    .ad-rail{width:100%;flex:none;position:static;margin-top:0}
+    .ad-box{width:100%}
+    .board-card{justify-self:stretch;max-width:none}
+  }
+  @media (max-width:620px){.page{padding:0 16px}}
+
+  /* ===== 2026-12-14 打磨：右侧三栏 / 隐藏板块 / 卡片减半 ===== */
+  .is-hidden-block{display:none!important}
+  section.block{scroll-margin-top:84px}
+  .ad-rail{height:calc(100vh - 92px);display:flex;flex-direction:column;gap:14px}
+  .ad-rail .ad-box{flex:none}
+  .rail-panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 12px;box-shadow:var(--shadow)}
+  .rail-panel h3{margin:0 0 6px;font-size:15px;font-weight:900;font-family:"Noto Serif SC",serif;line-height:1.4}
+  .rail-rank h3.qyg-title{margin:0 0 12px;line-height:0}
+  .rail-rank h3.qyg-title img{width:100%;height:auto;display:block;border-radius:10px}
+  .rail-panel .desc{color:var(--ink2);font-size:12px;line-height:1.6;margin:0 0 10px}
+  .rail-rank{flex:none}
+  .rail-rank .rank-rows{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+  .rail-rank .rank-row{flex-direction:row;align-items:center;padding:5px 10px;border-radius:999px;font-size:12px;line-height:1.4}
+  .rail-rank .rank-row .k{min-width:0;font-size:12.5px}
+  .rail-btn{width:100%;min-height:40px;padding:0 10px;font-size:13.5px;border-radius:10px}
+  .rail-feed{flex:1;min-height:0;display:flex;flex-direction:column}
+  .rail-feed .user-card{margin-bottom:10px;flex:none}
+  .rail-feed .uc-guest,.rail-feed .uc-logged{flex-direction:column;align-items:stretch;gap:8px;padding:10px}
+  .rail-feed .uc-name{font-size:13.5px}
+  .rail-feed .uc-xp{font-size:11.5px}
+  .rail-feed .uc-login{min-height:38px;padding:8px 10px;font-size:13px}
+  .rail-feed .feed{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line2) transparent;padding-right:2px}
+  .rail-feed .feed-item{gap:7px;padding:9px 1px;font-size:12px;line-height:1.55}
+  .rail-feed .feed-time{margin-left:0;font-size:11px;padding-top:1px}
+  /* 游戏卡片长宽约减半 */
+  .grid-logic,.grid-sudoku{grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px}
+  .grid-logic .card,.grid-sudoku .card{border-radius:12px}
+  .grid-logic .badge,.grid-sudoku .badge{top:6px;right:6px;font-size:10px;padding:2px 7px}
+  .grid-logic .card-body,.grid-sudoku .card-body{padding:8px 10px 10px;gap:2px}
+  .grid-logic .card-body h3,.grid-sudoku .card-body h3{font-size:13.5px;gap:5px}
+  .grid-logic .card-body h3 .en,.grid-sudoku .card-body h3 .en{font-size:9.5px}
+  .grid-logic .card-body p,.grid-sudoku .card-body p{font-size:11.5px;line-height:1.5}
+  .grid-logic .card-foot,.grid-sudoku .card-foot{margin-top:7px;font-size:11px;gap:5px}
+  .grid-logic .diff i,.grid-sudoku .diff i{width:5px;height:5px}
+  @media (max-width:860px){
+    .ad-rail{height:auto}
+    .rail-feed .feed{overflow:visible}
+  }
+  @media (max-width:620px){
+    .grid-logic,.grid-sudoku{grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
+  }
+</style>
 </head>
 <body>
 
-<!-- 主内容：A 区（左）/ B 区（右） -->
-<div class="home-ab">
-
-  <!-- A 区：用户信息 + 实时动态 + 唠叨的AI来捧场 + 脑力小贴士 -->
-  <section class="zone-a">
-
-    <!-- 用户信息卡（游客显示登录/注册；登录后显示名字 + 大脑等级） -->
-    <div class="user-card" id="user-card"><!-- JS 渲染 --></div>
-
-    <!-- 实时动态 -->
-    <div class="sidebar-panel">
-      <div class="sp-header">
-        <span class="sp-title"><span class="sp-icon">&#x23F3;</span> 实时动态</span>
-        <span class="sp-more">更多 &rarr;</span>
-      </div>
-      <div class="feed-list" id="feed-list">
-        <div class="feed-item"><div class="feed-body"><div class="feed-line dim">暂无动态，完成一局后这里会实时更新。</div></div></div>
-      </div>
-    </div>
-
-    <!-- 解谜琅琊榜入口 -->
-    <a class="ly-home-entry" href="rank.html">
-      <span class="ly-btn"><span class="sp-icon">&#x1F3C6;</span> 解谜琅琊榜</span>
-      <p class="ly-home-desc">总排名 · 今日/本周/本月 · AO3/AO5/AO10，各数谜各难度英雄榜。</p>
+<header>
+  <div class="wrap nav">
+    <a class="logo" href="index.html" aria-label="数谜 ShuMi 首页">
+      <span class="logo-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+      数谜 <small>SHUMI</small>
     </a>
-
-    <!-- 我的档案：入口已并入左上角用户名（点昵称直达），不单独列入口 -->
-
-    <!-- 脑力小贴士 -->
-    <div class="sidebar-panel tip-panel">
-      <span class="sp-title" style="color:#7DB4FF;font-size:13px">&#x1F4A1; 脑力小贴士</span>
-      <p style="font-size:13px;color:var(--text-2);line-height:1.7">每天坚持解一道数独，可以有效提升逻辑推理能力和专注力。研究表明，规律性的脑力训练能延缓认知衰退。</p>
-    </div>
-
-  </section>
-
-  <!-- B 区：中部（顶部广告窄条 + 首页内容） + 右侧 D 区 —— 左中右三栏 -->
-  <section class="zone-b">
-
-    <div class="zone-bd">
-
-      <!-- C 区：顶部广告窄条 + 首页描述 + 数谜大集合 -->
-      <div class="zone-c">
-        <div class="ad-strip" id="ad-top"></div>
-        <div class="home-hero">
-          <span class="pill-title">燃烧吧！大脑！</span>
-          <p class="sub">20+ 款经典数谜——数独、数织、数回、点灯、搭桥……每天十分钟专注解谜，让逻辑思维 sharper。随时开一局，随时存档。</p>
-        </div>
-
-        <section id="games">
-          <div class="section-head" style="padding:0">
-            <span class="pill-title">数谜大集合</span>
-            <p class="sec-desc">数谜 7 款 + 数独 14 款，全部一屏览尽 · 点卡片直达对应游戏。</p>
-          </div>
-
-          <div class="games-sub first">
-            <span class="sub-pill">数谜 · 7 款</span>
-            <span class="sub-note">数织 / 温度计 / 划斜线 / 点灯 / 数回 / 搭桥 / 数和</span>
-          </div>
-          <div class="game-grid">
-                        <a class="game-card" href="nonogram.html">
-              <div class="thumb"><svg viewBox="0 0 245 150"><rect width="245" height="150" rx="12" fill="#0F141D"/><g fill="#1B2230"><rect x="60" y="35" width="125" height="105" rx="6"/></g><g fill="#E8ECF4"><rect x="70" y="45" width="18" height="18"/><rect x="106" y="45" width="18" height="18"/><rect x="142" y="63" width="18" height="18"/><rect x="88" y="81" width="18" height="18"/><rect x="124" y="99" width="18" height="18"/><rect x="160" y="99" width="18" height="18"/></g><g font-family="monospace" font-size="10" fill="#7DB4FF"><text x="46" y="56">2</text><text x="46" y="92">3</text><text x="70" y="32">1</text><text x="124" y="32">2</text></g></svg></div>
-              <h3>数织 Nonogram</h3>
-              <span class="meta">像素逻辑画</span>
-            </a>
-            <div class="game-card game-soon" aria-disabled="true" title="内测中，暂未开放" style="opacity:.55;cursor:not-allowed">
-              <div class="thumb"><svg viewBox="0 0 245 150"><rect width="245" height="150" rx="12" fill="#0F141D"/><g transform="translate(122,75)"><rect x="-7" y="-45" width="14" height="70" rx="7" fill="#1B2230" stroke="#3C4A60"/><circle cx="0" cy="35" r="18" fill="#EF4444"/><rect x="-4" y="-40" width="8" height="62" rx="4" fill="#EF4444"/><g stroke="#243044"><line x1="-32" y1="-18" x2="32" y2="-18"/><line x1="-32" y1="2" x2="32" y2="2"/></g></g></svg></div>
-              <h3>温度计 Thermometers</h3>
-              <span class="meta">内测中 · 暂未开放</span>
-            </div>
-            <div class="game-card game-soon" aria-disabled="true" title="内测中，暂未开放" style="opacity:.55;cursor:not-allowed">
-              <div class="thumb"><svg viewBox="0 0 245 150"><rect width="245" height="150" rx="12" fill="#0F141D"/><g transform="translate(70,30)"><g stroke="#3C4A60" stroke-width="1"><line x1="0" y1="0" x2="105" y2="0"/><line x1="0" y1="35" x2="105" y2="35"/><line x1="0" y1="70" x2="105" y2="70"/><line x1="0" y1="0" x2="0" y2="70"/><line x1="35" y1="0" x2="35" y2="70"/><line x1="70" y1="0" x2="70" y2="70"/><line x1="105" y1="0" x2="105" y2="70"/></g><g stroke="#3E8BFF" stroke-width="3"><line x1="2" y1="33" x2="33" y2="2"/><line x1="37" y1="68" x2="68" y2="37"/><line x1="72" y1="33" x2="103" y2="2"/><line x1="72" y1="68" x2="103" y2="37"/></g><g font-family="monospace" font-size="11" fill="#FBBF24"><text x="-3" y="-4">2</text><text x="33" y="-4">1</text><text x="70" y="-4">3</text></g></g></svg></div>
-              <h3>划斜线 Slant</h3>
-              <span class="meta">内测中 · 暂未开放</span>
-            </div>
-            <div class="game-card game-soon" aria-disabled="true" title="内测中，暂未开放" style="opacity:.55;cursor:not-allowed">
-              <div class="thumb"><svg viewBox="0 0 245 150"><rect width="245" height="150" rx="12" fill="#0F141D"/><g transform="translate(70,30)"><g fill="#1B2230"><rect x="35" y="0" width="35" height="35"/><rect x="0" y="70" width="35" height="35"/><rect x="70" y="70" width="35" height="35"/></g><circle cx="52" cy="52" r="11" fill="#FBBF24"/><g stroke="#FBBF24" stroke-width="2" opacity=".7"><line x1="52" y1="52" x2="52" y2="10"/><line x1="52" y1="52" x2="52" y2="115"/><line x1="52" y1="52" x2="10" y2="52"/><line x1="52" y1="52" x2="115" y2="52"/></g></g></svg></div>
-              <h3>点灯 Light Up</h3>
-              <span class="meta">内测中 · 暂未开放</span>
-            </div>
-            <div class="game-card game-soon" aria-disabled="true" title="内测中，暂未开放" style="opacity:.55;cursor:not-allowed">
-              <div class="thumb"><svg viewBox="0 0 245 150"><rect width="245" height="150" rx="12" fill="#0F141D"/><g transform="translate(72,32)" fill="none" stroke="#34D399" stroke-width="3"><polyline points="0,0 70,0 70,35 35,35 35,70 105,70 105,35 105,0 140,0 140,105 0,105 0,0"/></g></svg></div>
-              <h3>数回 Slitherlink</h3>
-              <span class="meta">内测中 · 暂未开放</span>
-            </div>
-            <div class="game-card game-soon" aria-disabled="true" title="内测中，暂未开放" style="opacity:.55;cursor:not-allowed">
-              <div class="thumb"><svg viewBox="0 0 245 150"><rect width="245" height="150" rx="12" fill="#0F141D"/><g transform="translate(75,35)"><g fill="#3E8BFF"><circle cx="20" cy="20" r="13"/><circle cx="100" cy="20" r="13"/><circle cx="60" cy="80" r="13"/><circle cx="140" cy="80" r="13"/></g><g stroke="#E8ECF4" stroke-width="3"><line x1="33" y1="20" x2="87" y2="20"/><line x1="20" y1="33" x2="20" y2="67"/><line x1="100" y1="33" x2="100" y2="67"/><line x1="73" y1="80" x2="127" y2="80"/></g><g font-family="monospace" font-size="12" fill="#fff" text-anchor="middle"><text x="20" y="25">3</text><text x="100" y="25">2</text><text x="60" y="85">4</text><text x="140" y="85">1</text></g></g></svg></div>
-              <h3>搭桥 Bridges</h3>
-              <span class="meta">内测中 · 暂未开放</span>
-            </div>
-            <a class="game-card" href="kakuro.html">
-              <div class="thumb"><svg viewBox="0 0 245 150"><rect width="245" height="150" rx="12" fill="#0F141D"/><g transform="translate(72,33)"><rect x="0" y="0" width="105" height="84" rx="4" fill="#1B2230"/><g fill="#0F141D" stroke="#3C4A60"><rect x="0" y="0" width="35" height="28"/><rect x="0" y="56" width="35" height="28"/><rect x="70" y="0" width="35" height="28"/><rect x="35" y="28" width="35" height="28"/><rect x="70" y="56" width="35" height="28"/></g><g font-family="monospace" font-size="10" fill="#7DB4FF"><text x="4" y="18">12</text><text x="4" y="74">9</text><text x="74" y="18">15</text><text x="74" y="74">7</text></g><g font-family="monospace" font-size="12" fill="#E8ECF4" text-anchor="middle"><text x="52" y="20">3</text><text x="17" y="48">1</text><text x="52" y="48">4</text><text x="87" y="48">2</text><text x="17" y="76">2</text><text x="52" y="76">3</text><text x="87" y="76">1</text></g></g></svg></div>
-              <h3>数和 Kakuro</h3>
-              <span class="meta">加法填空</span>
-            </a>
-          </div>
-
-          <div class="games-sub">
-            <span class="sub-pill">数独 · 14 款</span>
-            <span class="sub-note">标准数独 + 13 种变形，含九联 / 杀手 / 锯齿 / 蜂巢 / 窗口 / 对角线等</span>
-          </div>
-          <div class="game-grid sudoku-grid">
-            <a class="game-card" href="sudoku.html">
-              <div class="thumb"><svg viewBox="0 0 245 120"><rect width="245" height="120" fill="#0F141D"/><g stroke="#4A5A72" stroke-width="1.5"><line x1="81.6" y1="12" x2="81.6" y2="108"/><line x1="163.3" y1="12" x2="163.3" y2="108"/><line x1="12" y1="44" x2="233" y2="44"/><line x1="12" y1="76" x2="233" y2="76"/></g><g stroke="#2A3546" stroke-width="1"><line x1="54.4" y1="12" x2="54.4" y2="108"/><line x1="122.5" y1="12" x2="122.5" y2="108"/><line x1="190.5" y1="12" x2="190.5" y2="108"/><line x1="12" y1="28" x2="233" y2="28"/><line x1="12" y1="60" x2="233" y2="60"/><line x1="12" y1="92" x2="233" y2="92"/></g><g font-family="monospace" font-size="15" font-weight="600" fill="#E8ECF4" text-anchor="middle"><text x="33" y="38">5</text><text x="95" y="38">3</text><text x="150" y="38">8</text><text x="205" y="38">1</text><text x="33" y="70">9</text><text x="70" y="70">7</text><text x="150" y="70">4</text><text x="205" y="70">6</text><text x="95" y="102">2</text></g></svg></div>
-              <h3>标准数独</h3>
-              <span class="meta">经典</span>
-            </a>
-            <a class="game-card" href="genius.html">
-              <div class="thumb"><svg viewBox="0 0 245 120"><rect width="245" height="120" fill="#0F141D"/><g stroke="#2A3546" stroke-width="1"><line x1="13" y1="40" x2="232" y2="40"/><line x1="13" y1="80" x2="232" y2="80"/><line x1="86.6" y1="13" x2="86.6" y2="107"/><line x1="160.3" y1="13" x2="160.3" y2="107"/></g><g stroke="#4A5A72" stroke-width="2"><rect x="13" y="13" width="219" height="94" fill="none"/><line x1="86.6" y1="13" x2="86.6" y2="107"/><line x1="160.3" y1="13" x2="160.3" y2="107"/><line x1="13" y1="40" x2="232" y2="40"/><line x1="13" y1="80" x2="232" y2="80"/></g><g font-family="monospace" font-size="13" font-weight="600" fill="#E8ECF4" text-anchor="middle"><text x="49" y="34">5</text><text x="123" y="34">3</text><text x="196" y="34">8</text><text x="49" y="66">9</text><text x="196" y="66">4</text><text x="49" y="98">7</text><text x="123" y="98">2</text></g></svg></div>
-              <h3>九联数独</h3>
-              <span class="meta">终极</span>
-            </a>
-            <a class="game-card" href="killer.html">
-              <div class="thumb"><svg viewBox="0 0 245 120"><rect width="245" height="120" fill="#0F141D"/><g stroke="#2A3546" stroke-width="1"><line x1="27" y1="13" x2="27" y2="107"/><line x1="54" y1="13" x2="54" y2="107"/><line x1="81" y1="13" x2="81" y2="107"/><line x1="108" y1="13" x2="108" y2="107"/><line x1="135" y1="13" x2="135" y2="107"/><line x1="162" y1="13" x2="162" y2="107"/><line x1="189" y1="13" x2="189" y2="107"/><line x1="216" y1="13" x2="216" y2="107"/><line x1="13" y1="27" x2="232" y2="27"/><line x1="13" y1="54" x2="232" y2="54"/><line x1="13" y1="81" x2="232" y2="81"/></g><g stroke="#7DB4FF" stroke-width="1.5" stroke-dasharray="4 3"><path d="M27 13H81V40H27Z"/><path d="M81 13H135V40H81Z"/><path d="M135 13H216V54H162V40H135Z"/><path d="M27 40H54V67H27Z"/><path d="M54 40H81V67H54Z"/><path d="M81 40H135V67H81Z"/><path d="M135 40H162V67H135Z"/><path d="M162 40H216V67H162Z"/><path d="M27 67H54V107H27Z"/><path d="M54 67H108V107H54Z"/><path d="M108 67H162V107H108Z"/><path d="M162 67H216V107H162Z"/></g><g font-family="monospace" font-size="13" font-weight="600" fill="#FBBF24"><text x="20" y="22">3</text><text x="74" y="22">7</text><text x="128" y="22">9</text><text x="20" y="49">8</text><text x="74" y="49">6</text><text x="128" y="49">11</text><text x="155" y="49">12</text><text x="20" y="76">6</text><text x="155" y="76">10</text></g></svg></div>
-              <h3>杀手数独</h3>
-              <span class="meta">求和</span>
-            </a>
-            <a class="game-card" href="vx.html">
-              <div class="thumb"><svg viewBox="0 0 245 120"><rect width="245" height="120" fill="#0F141D"/><g stroke="#2A3546" stroke-width="1"><line x1="27" y1="13" x2="27" y2="107"/><line x1="54" y1="13" x2="54" y2="107"/><line x1="81" y1="13" x2="81" y2="107"/><line x1="108" y1="13" x2="108" y2="107"/><line x1="135" y1="13" x2="135" y2="107"/><line x1="162" y1="13" x2="162" y2="107"/><line x1="189" y1="13" x2="189" y2="107"/><line x1="216" y1="13" x2="216" y2="107"/><line x1="13" y1="27" x2="232" y2="27"/><line x1="13" y1="54" x2="232" y2="54"/><line x1="13" y1="81" x2="232" y2="81"/></g><g stroke="#34D399" stroke-width="1.5" stroke-dasharray="2 2"><path d="M13 16h12v10H13Z"/><path d="M27 16h12v10H27Z"/><path d="M54 16h12v10H54Z"/><path d="M81 16h12v10H81Z"/></g><g font-family="monospace" font-size="14" fill="#7DB4FF" text-anchor="middle"><text x="19" y="24">V</text><text x="33" y="24">V</text><text x="60" y="24">X</text><text x="87" y="24">X</text><text x="33" y="46">X</text></g><g font-family="monospace" font-size="16" font-weight="600" fill="#E8ECF4" text-anchor="middle"><text x="40" y="100">1</text><text x="67" y="100">4</text><text x="94" y="100">8</text><text x="121" y="100">2</text><text x="148" y="100">3</text><text x="175" y="100">7</text></g></svg></div>
-              <h3>VX 数独</h3>
-              <span class="meta">终极</span>
-            </a>
-            <a class="game-card" href="outside.html">
-              <div class="thumb"><svg viewBox="0 0 245 120"><rect width="245" height="120" fill="#0F141D"/><g stroke="#4A5A72" stroke-width="1.5"><line x1="81.6" y1="12" x2="81.6" y2="108"/><line x1="163.3" y1="12" x2="163.3" y2="108"/><line x1="12" y1="44" x2="233" y2="44"/><line x1="12" y1="76" x2="233" y2="76"/></g><g stroke="#2A3546" stroke-width="1"><line x1="54.4" y1="12" x2="54.4" y2="108"/><line x1="122.5" y1="12" x2="122.5" y2="108"/><line x1="190.5" y1="12" x2="190.5" y2="108"/><line x1="12" y1="28" x2="233" y2="28"/><line x1="12" y1="60" x2="233" y2="60"/><line x1="12" y1="92" x2="233" y2="92"/></g><g font-family="monospace" font-size="11" fill="#FBBF24"><text x="22" y="20">1 4 7</text><text x="22" y="108">2 5 9</text><text x="232" y="20">3 6 8</text><text x="232" y="108">2 4 9</text></g><g font-family="monospace" font-size="14" font-weight="600" fill="#E8ECF4" text-anchor="middle"><text x="33" y="38">5</text><text x="95" y="38">3</text><text x="150" y="38">8</text><text x="205" y="38">1</text><text x="33" y="70">9</text><text x="70" y="70">7</text></g></svg></div>
-              <h3>外提示数 3</h3>
-              <span class="meta">外提示</span>
-            </a>
-            <a class="game-card" href="consecutive.html">
-              <div class="thumb"><svg viewBox="0 0 245 120"><rect width="245" height="120" fill="#0F141D"/><g stroke="#2A3546" stroke-width="1"><line x1="27" y1="13" x2="27" y2="107"/><line x1="54" y1="13" x2="54" y2="107"/><line x1="81" y1="13" x2="81" y2="107"/><line x1="108" y1="13" x2="108" y2="107"/><line x1="135" y1="13" x2="135" y2="107"/><line x1="162" y1="13" x2="162" y2="107"/><line x1="189" y1="13" x2="189" y2="107"/><line x1="216" y1="13" x2="216" y2="107"/><line x1="13" y1="27" x2="232" y2="27"/><line x1="13" y1="54" x2="232" y2="54"/><line x1="13" y1="81" x2="232" y2="81"/></g><g stroke="#34D399" stroke-width="3"><line x1="40" y1="16" x2="40" y2="26"/><line x1="67" y1="43" x2="67" y2="53"/><line x1="94" y1="43" x2="94" y2="53"/><line x1="121" y1="70" x2="121" y2="80"/></g><g font-family="monospace" font-size="16" font-weight="600" fill="#E8ECF4" text-anchor="middle"><text x="33" y="90">3</text><text x="60" y="90">4</text><text x="87" y="90">5</text><text x="114" y="90">7</text><text x="141" y="90">6</text><text x="168" y="90">8</text></g></svg></div>
-              <h3>连续数独</h3>
-              <span class="meta">连续</span>
-            </a>
-            <a class="game-card" href="nonconsecutive.html">
-              <div class="thumb"><svg viewBox="0 0 245 120"><rect width="245" height="120" fill="#0F141D"/><g stroke="#4A5A72" stroke-width="1.5"><line x1="81.6" y1="12" x2="81.6" y2="108"/><line x1="163.3" y1="12" x2="163.3" y2="108"/><line x1="12" y1="44" x2="233" y2="44"/><line x1="12" y1="76" x2="233" y2="76"/></g><g stroke="#2A3546" stroke-width="1"><line x1="54.4" y1="12" x2="54.4" y2="108"/><line x1="122.5" y1="12" x2="122.5" y2="108"/><line x1="190.5" y1="12" x2="190.5" y2="108"/><line x1="12" y1="28" x2="233" y2="28"/><line x1="12" y1="60" x2="233" y2="60"/><line x1="12" y1="92" x2="233" y2="92"/></g><g font-family="monospace" font-size="15" font-weight="600" fill="#E8ECF4" text-anchor="middle"><text x="33" y="38">1</text><text x="95" y="38">6</text><text x="150" y="38">9</text><text x="205" y="38">4</text><text x="33" y="70">7</text><text x="70" y="70">3</text><text x="150" y="70">5</text><text x="205" y="70">2</text><text x="95" y="102">8</text></g></svg></div>
-              <h3>不连续数独</h3>
-              <span class="meta">负约束</span>
-            </a>
-            <a class="game-card" href="jigsaw.html">
-              <div class="thumb"><svg viewBox="0 0 245 120"><rect width="245" height="120" fill="#0F141D"/><g stroke="#2A3546" stroke-width="1"><line x1="27" y1="13" x2="27" y2="107"/><line x1="54" y1="13" x2="54" y2="107"/><line x1="81" y1="13" x2="81" y2="107"/><line x1="108" y1="13" x2="108" y2="107"/><line x1="135" y1="13" x2="135" y2="107"/><line x1="162" y1="13" x2="162" y2="107"/><line x1="189" y1="13" x2="189" y2="107"/><line x1="216" y1="13" x2="216" y2="107"/><line x1="13" y1="27" x2="232" y2="27"/><line x1="13" y1="54" x2="232" y2="54"/><line x1="13" y1="81" x2="232" y2="81"/></g><g stroke="#7DB4FF" stroke-width="2"><path d="M27 13H81V40H54V67H27Z"/><path d="M81 13H135V40H108V67H81Z"/><path d="M135 13H216V54H189V40H135Z"/><path d="M27 67H54V94H27Z"/><path d="M54 94H108V67H135V94H162V107H108V107H54Z"/><path d="M162 94H216V67H189V94H162Z"/></g></svg></div>
-              <h3>锯齿数独</h3>
-              <span class="meta">不规则</span>
-            </a>
-            <a class="game-card" href="diagonal.html">
-              <div class="thumb"><svg viewBox="0 0 245 120"><rect width="245" height="120" fill="#0F141D"/><g stroke="#4A5A72" stroke-width="1.5"><line x1="81.6" y1="12" x2="81.6" y2="108"/><line x1="163.3" y1="12" x2="163.3" y2="108"/><line x1="12" y1="44" x2="233" y2="44"/><line x1="12" y1="76" x2="233" y2="76"/></g><g stroke="#2A3546" stroke-width="1"><line x1="54.4" y1="12" x2="54.4" y2="108"/><line x1="122.5" y1="12" x2="122.5" y2="108"/><line x1="190.5" y1="12" x2="190.5" y2="108"/><line x1="12" y1="28" x2="233" y2="28"/><line x1="12" y1="60" x2="233" y2="60"/><line x1="12" y1="92" x2="233" y2="92"/></g><g stroke="#3E8BFF" stroke-width="3" opacity=".85"><line x1="20" y1="20" x2="225" y2="100"/><line x1="225" y1="20" x2="20" y2="100"/></g><g font-family="monospace" font-size="15" font-weight="600" fill="#E8ECF4" text-anchor="middle"><text x="33" y="38">1</text><text x="95" y="38">8</text><text x="150" y="38">9</text><text x="205" y="38">4</text><text x="33" y="70">7</text><text x="70" y="70">3</text></g></svg></div>
-              <h3>对角线数独</h3>
-              <span class="meta">X 数独</span>
-            </a>
-            <a class="game-card" href="pyramid.html">
-              <div class="thumb"><svg viewBox="0 0 245 120"><rect width="245" height="120" fill="#0F141D"/><g stroke="#2A3546" stroke-width="1"><line x1="27" y1="13" x2="27" y2="107"/><line x1="54" y1="13" x2="54" y2="107"/><line x1="81" y1="13" x2="81" y2="107"/><line x1="108" y1="13" x2="108" y2="107"/><line x1="135" y1="13" x2="135" y2="107"/><line x1="162" y1="13" x2="162" y2="107"/><line x1="189" y1="13" x2="189" y2="107"/><line x1="216" y1="13" x2="216" y2="107"/><line x1="13" y1="27" x2="232" y2="27"/><line x1="13" y1="54" x2="232" y2="54"/><line x1="13" y1="81" x2="232" y2="81"/></g><g stroke="#7DB4FF" stroke-width="2" fill="rgba(62,139,255,.10)"><path d="M54 13h54v54H81V94H54Z"/><path d="M135 13h54v27h-27v27h-27Z"/><path d="M13 54h41v54H13Z"/><path d="M162 67h54v40h-54Z"/></g></svg></div>
-              <h3>金字塔数独</h3>
-              <span class="meta">额外区域</span>
-            </a>
-            <a class="game-card" href="pyramid-diag.html">
-              <div class="thumb"><svg viewBox="0 0 245 120"><rect width="245" height="120" fill="#0F141D"/><g stroke="#2A3546" stroke-width="1"><line x1="27" y1="13" x2="27" y2="107"/><line x1="54" y1="13" x2="54" y2="107"/><line x1="81" y1="13" x2="81" y2="107"/><line x1="108" y1="13" x2="108" y2="107"/><line x1="135" y1="13" x2="135" y2="107"/><line x1="162" y1="13" x2="162" y2="107"/><line x1="189" y1="13" x2="189" y2="107"/><line x1="216" y1="13" x2="216" y2="107"/><line x1="13" y1="27" x2="232" y2="27"/><line x1="13" y1="54" x2="232" y2="54"/><line x1="13" y1="81" x2="232" y2="81"/></g><g stroke="#3E8BFF" stroke-width="2.5" opacity=".9"><line x1="20" y1="20" x2="225" y2="100"/><line x1="225" y1="20" x2="20" y2="100"/></g><g stroke="#7DB4FF" stroke-width="2" fill="rgba(62,139,255,.10)"><path d="M54 13h54v54H81V94H54Z"/><path d="M135 13h54v27h-27v27h-27Z"/><path d="M13 54h41v54H13Z"/><path d="M162 67h54v40h-54Z"/></g></svg></div>
-              <h3>金字塔对角线</h3>
-              <span class="meta">组合</span>
-            </a>
-            <a class="game-card" href="honeycomb.html">
-              <div class="thumb"><svg viewBox="0 0 245 120"><rect width="245" height="120" fill="#0F141D"/><g stroke="#2A3546" stroke-width="1"><line x1="27" y1="13" x2="27" y2="107"/><line x1="54" y1="13" x2="54" y2="107"/><line x1="81" y1="13" x2="81" y2="107"/><line x1="108" y1="13" x2="108" y2="107"/><line x1="135" y1="13" x2="135" y2="107"/><line x1="162" y1="13" x2="162" y2="107"/><line x1="189" y1="13" x2="189" y2="107"/><line x1="216" y1="13" x2="216" y2="107"/><line x1="13" y1="27" x2="232" y2="27"/><line x1="13" y1="54" x2="232" y2="54"/><line x1="13" y1="81" x2="232" y2="81"/></g><g stroke="#7DB4FF" stroke-width="2" opacity=".85"><path d="M13 40L120 13L233 40"/><path d="M13 40L120 54L233 40"/><path d="M13 80L120 107L233 80"/><path d="M13 80L120 67L233 80"/></g></svg></div>
-              <h3>蜂巢数独</h3>
-              <span class="meta">蜂窝</span>
-            </a>
-            <a class="game-card" href="windoku.html">
-              <div class="thumb"><svg viewBox="0 0 245 120"><rect width="245" height="120" fill="#0F141D"/><g stroke="#2A3546" stroke-width="1"><line x1="27" y1="13" x2="27" y2="107"/><line x1="54" y1="13" x2="54" y2="107"/><line x1="81" y1="13" x2="81" y2="107"/><line x1="108" y1="13" x2="108" y2="107"/><line x1="135" y1="13" x2="135" y2="107"/><line x1="162" y1="13" x2="162" y2="107"/><line x1="189" y1="13" x2="189" y2="107"/><line x1="216" y1="13" x2="216" y2="107"/><line x1="13" y1="27" x2="232" y2="27"/><line x1="13" y1="54" x2="232" y2="54"/><line x1="13" y1="81" x2="232" y2="81"/></g><g stroke="#7DB4FF" stroke-width="2.5" fill="rgba(62,139,255,.14)"><rect x="27" y="27" width="81" height="81"/><rect x="135" y="27" width="81" height="81"/></g><g font-family="monospace" font-size="13" fill="#E8ECF4"><text x="42" y="44">3</text><text x="56" y="44">8</text><text x="70" y="44">1</text><text x="150" y="44">5</text><text x="164" y="44">2</text></g></svg></div>
-              <h3>窗口数独</h3>
-              <span class="meta">超数独</span>
-            </a>
-            <a class="game-card" href="window-diag.html">
-              <div class="thumb"><svg viewBox="0 0 245 120"><rect width="245" height="120" fill="#0F141D"/><g stroke="#2A3546" stroke-width="1"><line x1="27" y1="13" x2="27" y2="107"/><line x1="54" y1="13" x2="54" y2="107"/><line x1="81" y1="13" x2="81" y2="107"/><line x1="108" y1="13" x2="108" y2="107"/><line x1="135" y1="13" x2="135" y2="107"/><line x1="162" y1="13" x2="162" y2="107"/><line x1="189" y1="13" x2="189" y2="107"/><line x1="216" y1="13" x2="216" y2="107"/><line x1="13" y1="27" x2="232" y2="27"/><line x1="13" y1="54" x2="232" y2="54"/><line x1="13" y1="81" x2="232" y2="81"/></g><g stroke="#3E8BFF" stroke-width="2.5" opacity=".9"><line x1="20" y1="20" x2="225" y2="100"/><line x1="225" y1="20" x2="20" y2="100"/></g><g stroke="#7DB4FF" stroke-width="2.5" fill="rgba(62,139,255,.14)"><rect x="27" y="27" width="81" height="81"/><rect x="135" y="27" width="81" height="81"/></g></svg></div>
-              <h3>窗口对角线</h3>
-              <span class="meta">组合</span>
-            </a>
-          </div>
-        </section>
-      </div>
-
-      <!-- D 区：广告位（ads.js 无填充时整块隐藏，不留占位） -->
-      <div class="zone-d">
-        <div class="ad-box" id="ad-d"></div>
-      </div>
-
-    </div>
-  </section>
-
-</div><!-- /home-ab -->
-
-<!-- 页脚 -->
-<footer class="footer">
-  <div class="footer-top">
-    <div>
-      <div class="brand-logo">数谜 ShuMi</div>
-      <div class="brand-tag">最强大脑的游乐场 · 2026</div>
-    </div>
-    <div class="footer-links">
-      <div class="footer-col"><span class="ct">资源</span><a href="tutorial.html">玩法说明</a><a href="rank.html">解谜琅琊榜</a></div>
-      <div class="footer-col"><span class="ct">关于</span><a href="#about">关于我们</a><a href="#about">联系我们</a><a href="privacy.html">隐私政策</a><a href="terms.html">服务条款</a></div>
+    <nav class="nav-links" aria-label="主导航">
+      <a href="#logic">逻辑数谜</a>
+      <a href="#sudoku">数独家族</a>
+      <a href="#daily" class="is-hidden-block">每日挑战</a>
+      <a href="rank.html">群英阁</a>
+      <a href="tutorial.html">玩法说明</a>
+    </nav>
+    <div class="nav-right">
+      <button class="icon-btn" id="themeBtn" type="button" aria-label="切换深色 / 浅色">◐</button>
+      <span id="auth-badge"></span>
     </div>
   </div>
-  <div class="footer-bottom">
-    <span>2026 数谜 ShuMi · 保留所有权利</span>
-    <span><a class="beian" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">沪ICP备2026058405号</a></span>
+</header>
+
+<div class="page">
+<div class="page-main">
+<main>
+  <div class="ad-strip" id="ad-top"></div>
+  <!-- HERO -->
+  <div class="wrap hero">
+    <div class="hero-grid">
+      <div>
+        <h1>燃烧吧，<span class="hl">大脑</span>！<br>每天十分钟，<br>越解越聪明。</h1>
+        <p class="lede">标准数独、数织、数和，再加上 <b>13 种变形数独</b>——杀手、九联、蜂巢、窗口……从热身到终极挑战，一屏挑好，随时开一局，随时存档。</p>
+        <div class="hero-cta">
+          <a class="btn btn-primary" href="#logic" id="startBtn">开始解谜 ↓</a>
+          <button class="btn btn-ghost" id="randomBtn" type="button">🎲 随机来一局</button>
+        </div>
+        <p class="random-out" id="randomOut" aria-live="polite"></p>
+        <div class="hero-points">
+          <span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#0a9471" stroke-width="3"><path d="M4 12.5 9.5 18 20 6"/></svg>自动存档，关掉页面不丢进度</span>
+          <span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#0a9471" stroke-width="3"><path d="M4 12.5 9.5 18 20 6"/></svg>每日 / 每周 / 每月挑战</span>
+          <span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#0a9471" stroke-width="3"><path d="M4 12.5 9.5 18 20 6"/></svg>多难度，从新手到终极</span>
+        </div>
+      </div>
+
+      <div class="board-card" aria-label="可玩的数独小样">
+        <div class="board-head">
+          <div>
+            <h2>先热个身</h2>
+            <div class="sub">标准数独 · 只差 18 格，点格子填数字</div>
+          </div>
+          <div class="board-meta">
+            <span>⏱ <span class="mono" id="timer">00:00</span></span>
+          </div>
+        </div>
+        <div class="board" id="board" role="grid" aria-label="数独棋盘"></div>
+        <div class="progress" aria-hidden="true"><i id="progressBar"></i></div>
+        <div class="pad" id="pad" aria-label="数字键盘"></div>
+        <div class="board-foot">
+          <button class="btn btn-ghost" id="hintBtn" type="button">提示一格</button>
+          <button class="btn btn-ghost" id="resetBtn" type="button">重开</button>
+          <a class="btn btn-ink" href="sudoku.html">玩完整版</a>
+          <span class="board-msg" id="boardMsg" aria-live="polite"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="stats" aria-label="数谜概览">
+      <div><div class="n">21<em> 款</em></div><div class="t">数谜 7 款 + 数独 14 款</div></div>
+      <div><div class="n">13<em> 种</em></div><div class="t">变形数独，规则各不相同</div></div>
+      <div><div class="n">3<em> 档</em></div><div class="t">每日 / 每周 / 每月挑战</div></div>
+      <div><div class="n">0<em> 元</em></div><div class="t">全部免费，打开就能玩</div></div>
+    </div>
+  </div>
+
+  <!-- DAILY -->
+  <section class="block is-hidden-block" id="daily" aria-hidden="true"><!-- 暂时隐藏：今日挑战（去掉 is-hidden-block 即可恢复） -->
+    <div class="wrap">
+      <div class="sec-head">
+        <div>
+          <div class="sec-kicker">DAILY CHALLENGE</div>
+          <h2>今日挑战</h2>
+        </div>
+        <p><span id="todayText">今天</span>的题已经备好。同题竞技、统一计时，解完就能在群英阁上看到自己的位置。</p>
+      </div>
+      <div class="daily">
+        <a class="daily-card c1" href="sudoku.html">
+          <span class="when">每日 · DAILY</span>
+          <h3>今日数独</h3>
+          <p>每天一道新题，难度轮换。十分钟专注，比昨天快一点点。</p>
+          <span class="go">开始今日题 →</span>
+        </a>
+        <a class="daily-card c2" href="nonogram.html">
+          <span class="when">每周 · WEEKLY</span>
+          <h3>本周数织</h3>
+          <p>按行列提示涂格子，拼出一幅隐藏的像素画。解完才知道画的是什么。</p>
+          <span class="go">去涂格子 →</span>
+        </a>
+        <a class="daily-card c3" href="killer.html">
+          <span class="when">每月 · MONTHLY</span>
+          <h3>本月杀手数独</h3>
+          <p>虚线笼子给出总和，数字不能重复。数独和加法一起上，专治不服。</p>
+          <span class="go">挑战杀手题 →</span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- FEATURED（暂时隐藏：新手先玩这三款，去掉 is-hidden-block 即可恢复） -->
+  <section class="block is-hidden-block" aria-hidden="true">
+    <div class="wrap">
+      <div class="sec-head">
+        <div>
+          <div class="sec-kicker">START HERE</div>
+          <h2>新手先玩这三款</h2>
+        </div>
+        <p>规则一分钟学会，乐趣能玩很久。已经上手的，直接往下挑变形款。</p>
+      </div>
+      <div class="featured">
+        <a class="feat f1" href="sudoku.html">
+          <span class="en">SUDOKU</span><h3>标准数独</h3>
+          <p>每行、每列、每宫都填入 1–9。所有变形的起点。</p>
+          <span class="go">开一局 →</span>
+          <svg class="art" width="170" height="170" viewBox="0 0 170 170" aria-hidden="true"><g fill="none" stroke="rgba(255,255,255,.5)" stroke-width="2"><rect x="6" y="6" width="158" height="158" rx="6"/><path d="M59 6v158M112 6v158M6 59h158M6 112h158"/></g><g fill="#fff" font-family="JetBrains Mono,monospace" font-size="26" font-weight="700" text-anchor="middle"><text x="32" y="44">5</text><text x="85" y="44">3</text><text x="138" y="97">8</text><text x="32" y="150">9</text><text x="138" y="150">6</text></g></svg>
+        </a>
+        <a class="feat f2" href="nonogram.html">
+          <span class="en">NONOGRAM</span><h3>数织</h3>
+          <p>行列数字告诉你哪里该涂黑。逻辑推理的尽头，是一幅画。</p>
+          <span class="go">开始涂画 →</span>
+          <svg class="art" width="170" height="170" viewBox="0 0 170 170" aria-hidden="true"><g fill="rgba(255,255,255,.9)"><rect x="30" y="30" width="30" height="30" rx="4"/><rect x="95" y="30" width="30" height="30" rx="4"/><rect x="62" y="62" width="30" height="30" rx="4"/><rect x="30" y="95" width="30" height="30" rx="4"/><rect x="95" y="95" width="30" height="30" rx="4"/><rect x="62" y="127" width="30" height="30" rx="4"/></g><g fill="rgba(255,255,255,.28)"><rect x="62" y="30" width="30" height="30" rx="4"/><rect x="30" y="62" width="30" height="30" rx="4"/><rect x="95" y="62" width="30" height="30" rx="4"/><rect x="62" y="95" width="30" height="30" rx="4"/></g></svg>
+        </a>
+        <a class="feat f3" href="kakuro.html">
+          <span class="en">KAKURO</span><h3>数和</h3>
+          <p>像填字游戏一样填数字，每段之和等于提示。</p>
+          <span class="go">来算一算 →</span>
+          <svg class="art" width="170" height="170" viewBox="0 0 170 170" aria-hidden="true"><g fill="none" stroke="rgba(255,255,255,.55)" stroke-width="2"><rect x="14" y="14" width="142" height="142" rx="6"/><path d="M61 14v142M109 14v142M14 61h142M14 109h142M14 14l47 47M109 61l47 47"/></g><g fill="#fff" font-family="JetBrains Mono,monospace" font-size="21" font-weight="700" text-anchor="middle"><text x="85" y="48">3</text><text x="37" y="95">1</text><text x="85" y="95">4</text><text x="133" y="143">1</text></g><g fill="rgba(255,255,255,.85)" font-family="JetBrains Mono,monospace" font-size="14" font-weight="700"><text x="22" y="52">12</text><text x="116" y="99">15</text></g></svg>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- LOGIC -->
+  <section class="block" id="logic">
+    <div class="wrap">
+      <div class="sec-head">
+        <div>
+          <div class="sec-kicker">LOGIC PUZZLES · 7</div>
+          <h2>逻辑数谜</h2>
+        </div>
+        <p>不只有数独。涂画、点灯、搭桥、画回路——每种规则都是一种完全不同的思考方式。</p>
+      </div>
+      <div class="grid grid-logic" id="logicGrid"></div>
+    </div>
+  </section>
+
+  <!-- SUDOKU -->
+  <section class="block" id="sudoku">
+    <div class="wrap">
+      <div class="sec-head">
+        <div>
+          <div class="sec-kicker">SUDOKU FAMILY · 14</div>
+          <h2>数独家族</h2>
+        </div>
+        <p>标准数独加 13 种变形。按难度挑，或直接搜名字——点卡片直达游戏。</p>
+      </div>
+      <div class="toolbar" role="group" aria-label="按难度筛选数独">
+        <button class="chip" type="button" data-filter="all" aria-pressed="true">全部 14 款</button>
+        <button class="chip" type="button" data-filter="1" aria-pressed="false">入门</button>
+        <button class="chip" type="button" data-filter="2" aria-pressed="false">进阶</button>
+        <button class="chip" type="button" data-filter="3" aria-pressed="false">高阶</button>
+        <label class="search">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="searchInput" type="search" placeholder="搜游戏，如：杀手 / 蜂巢" aria-label="搜索游戏">
+        </label>
+      </div>
+      <div class="grid grid-sudoku" id="sudokuGrid"></div>
+      <div class="empty" id="emptyState">没找到这款游戏，换个关键词试试——比如「杀手」「对角线」「数织」。</div>
+    </div>
+  </section>
+
+  <!-- FEATURES -->
+  <section class="block">
+    <div class="wrap">
+      <div class="sec-head">
+        <div>
+          <div class="sec-kicker">WHY SHUMI</div>
+          <h2>为认真解谜的人而做</h2>
+        </div>
+      </div>
+      <div class="feat-list">
+        <div class="feat-item"><span class="no">01</span><div><h3>随时开局，随时存档</h3><p>进度自动保存。通勤路上解一半，回家打开电脑接着来，不用重新开始。</p></div></div>
+        <div class="feat-item"><span class="no">02</span><div><h3>难度有梯度</h3><p>从简单热身到终极挑战，每款游戏都有适合你的那一档，越解越有成就感。</p></div></div>
+        <div class="feat-item"><span class="no">03</span><div><h3>同题竞技更公平</h3><p>每日 / 每周 / 每月挑战全员同题，成绩进群英阁，和高手在同一张棋盘上比。</p></div></div>
+        <div class="feat-item"><span class="no">04</span><div><h3>规则讲得清</h3><p>每款变形都有玩法说明与技巧教程，新规则不用猜，看完就能上手。</p></div></div>
+      </div>
+      <div class="tip">
+        <span class="bulb" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#241a02" stroke-width="2.2"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.7 1 1.5 1 2.5h6c0-1 .2-1.8 1-2.5A6 6 0 0 0 12 3Z"/></svg></span>
+        <div>
+          <h3>脑力小贴士</h3>
+          <p>每天坚持解一道数独，可以有效提升逻辑推理能力和专注力。研究表明，规律性的脑力训练能延缓认知衰退——每天十分钟，就是给大脑的健身房。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+</div>
+<aside class="ad-rail" aria-label="广告与动态">
+  <div class="ad-box" id="ad-d"></div>
+  <div class="rail-panel rail-feed">
+    <h3>实时动态</h3>
+    <div class="user-card" id="user-card"><!-- JS 渲染 --></div>
+    <div class="feed" id="feed-list"></div>
+  </div>
+</aside>
+</div>
+
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <div>
+        <a class="logo" href="index.html">
+          <span class="logo-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+          数谜 <small>SHUMI</small>
+        </a>
+        <p class="about">我要聪明网（51congming.com）·以数启智，以谜养心。于数字间观逻辑，在推演中启灵思。一方线上益智雅堂，人人皆可在此修炼聪慧。</p>
+      </div>
+      <div>
+        <h4>资源</h4>
+        <a href="tutorial.html">玩法说明</a>
+        <a href="rank.html">群英阁</a>
+        <a href="#sudoku">数独家族</a>
+        <a href="#logic">逻辑数谜</a>
+      </div>
+      <div>
+        <h4>关于</h4>
+        <a href="index.html">关于我们</a>
+        <a href="index.html">联系我们</a>
+        <a href="privacy.html">隐私政策</a>
+        <a href="terms.html">服务条款</a>
+      </div>
+    </div>
+    <div class="foot-base">
+      <span>© 2026 数谜 ShuMi · 保留所有权利</span>
+      <a href="https://beian.miit.gov.cn/">沪ICP备2026058405号</a>
+      <span>我要聪明网 · 51congming.com</span>
+    </div>
   </div>
 </footer>
 
+<script>
+(function(){
+  "use strict";
+  var BASE = "";
+
+  /* ---------- theme ---------- */
+  var root = document.documentElement;
+  document.getElementById("themeBtn").addEventListener("click", function(){
+    var t = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    root.setAttribute("data-theme", t);
+    try { localStorage.setItem("shumi_theme", t); } catch(e) {}
+  });
+
+  /* ---------- today ---------- */
+  var now = new Date();
+  var week = ["周日","周一","周二","周三","周四","周五","周六"][now.getDay()];
+  document.getElementById("todayText").textContent =
+    (now.getMonth()+1) + " 月 " + now.getDate() + " 日 " + week;
+
+  /* ---------- game data ---------- */
+  var LOGIC = [
+    {name:"数织", en:"NONOGRAM", url:"nonogram.html", desc:"按行列提示涂格子，拼出隐藏的像素画。", tag:"像素逻辑画", color:"#0a9471", soft:"#e2f4ee", art:"nonogram"},
+    {name:"温度计", en:"THERMOMETERS", desc:"汞柱从球部向外逐格填满，行列数字是线索。", tag:"内测中", soon:true, color:"#f04e30", soft:"#fdeae5", art:"thermo"},
+    {name:"划斜线", en:"SLANT", desc:"每格画一条斜线，满足交点数字且不围成圈。", tag:"内测中", soon:true, color:"#2451e6", soft:"#e4ebff", art:"slant"},
+    {name:"点灯", en:"LIGHT UP", desc:"放灯泡照亮全盘，灯光不能互相照到。", tag:"内测中", soon:true, color:"#e8930c", soft:"#fdf0da", art:"light"},
+    {name:"数回", en:"SLITHERLINK", desc:"沿格线画一条闭合回路，数字表示周围边数。", tag:"内测中", soon:true, color:"#0a9471", soft:"#e2f4ee", art:"loop"},
+    {name:"搭桥", en:"BRIDGES", desc:"用桥连接岛屿，岛上数字就是桥的数量。", tag:"内测中", soon:true, color:"#6d4bd8", soft:"#ede8fd", art:"bridges"},
+    {name:"数和", en:"KAKURO", url:"kakuro.html", desc:"加法填空：每段之和等于提示，数字不重复。", tag:"加法填空", color:"#d6336c", soft:"#fbe7f0", art:"kakuro"}
+  ];
+  var SUDOKU = [
+    {name:"标准数独", en:"CLASSIC", url:"sudoku.html", desc:"行、列、宫各填 1–9，经典中的经典。", diff:1, color:"#2451e6", soft:"#e4ebff", art:"classic"},
+    {name:"对角线数独", en:"SUDOKU X", url:"diagonal.html", desc:"两条对角线也要各填 1–9，多一重约束。", diff:1, color:"#0a9471", soft:"#e2f4ee", art:"diagonal"},
+    {name:"锯齿数独", en:"JIGSAW", url:"jigsaw.html", desc:"宫的形状不规则，推理路线全变了。", diff:1, color:"#e8930c", soft:"#fdf0da", art:"jigsaw"},
+    {name:"连续数独", en:"CONSECUTIVE", url:"consecutive.html", desc:"绿杠相连的两格，数字必然相邻。", diff:1, color:"#0a9471", soft:"#e2f4ee", art:"consecutive"},
+    {name:"窗口数独", en:"WINDOKU", url:"windoku.html", desc:"多出四个窗口区域，也要各填 1–9。", diff:1, color:"#2451e6", soft:"#e4ebff", art:"window"},
+    {name:"杀手数独", en:"KILLER", url:"killer.html", desc:"虚线笼给出总和，笼内数字不能重复。", diff:2, color:"#f04e30", soft:"#fdeae5", art:"killer"},
+    {name:"VX 数独", en:"VX", url:"vx.html", desc:"V 是和为 5，X 是和为 10，标记即线索。", diff:2, color:"#6d4bd8", soft:"#ede8fd", art:"vx"},
+    {name:"外提示数 3", en:"OUTSIDE", url:"outside.html", desc:"盘外数字必须出现在该行列的前三格。", diff:2, color:"#d6336c", soft:"#fbe7f0", art:"outside"},
+    {name:"不连续数独", en:"NONCONSECUTIVE", url:"nonconsecutive.html", desc:"没有标记的相邻格，数字绝不相邻。", diff:2, color:"#2451e6", soft:"#e4ebff", art:"classic"},
+    {name:"金字塔数独", en:"PYRAMID", url:"pyramid.html", desc:"额外金字塔区域加入约束，层层递进。", diff:2, color:"#e8930c", soft:"#fdf0da", art:"pyramid"},
+    {name:"蜂巢数独", en:"HONEYCOMB", url:"honeycomb.html", desc:"蜂窝状额外区域，视角完全不同。", diff:2, color:"#e8930c", soft:"#fdf0da", art:"honeycomb"},
+    {name:"九联数独", en:"GENIUS", url:"genius.html", desc:"九个宫格联动的大棋盘，终极耐力战。", diff:3, color:"#151a22", soft:"#e8ebf1", art:"genius"},
+    {name:"金字塔对角线", en:"PYRAMID X", url:"pyramid-diag.html", desc:"金字塔区域加对角线约束，组合杀招。", diff:3, color:"#f04e30", soft:"#fdeae5", art:"pyramidDiag"},
+    {name:"窗口对角线", en:"WINDOW X", url:"window-diag.html", desc:"窗口区域叠加对角线，高手专场。", diff:3, color:"#6d4bd8", soft:"#ede8fd", art:"windowDiag"}
+  ];
+
+  /* ---------- thumbnail art (inline SVG) ---------- */
+  function gridLines(color, strong){
+    var s = "", i, p;
+    for (i = 1; i < 9; i++){
+      p = 14 + i * 14.5;
+      var w = (i % 3 === 0) ? 2 : .8, o = (i % 3 === 0) ? .75 : .32;
+      s += '<line x1="'+p+'" y1="14" x2="'+p+'" y2="144.5" stroke="'+color+'" stroke-width="'+w+'" opacity="'+o+'"/>';
+      s += '<line x1="14" y1="'+p+'" x2="144.5" y2="'+p+'" stroke="'+color+'" stroke-width="'+w+'" opacity="'+o+'"/>';
+    }
+    return '<rect x="14" y="14" width="130.5" height="130.5" fill="none" stroke="'+color+'" stroke-width="2.4" rx="3"/>' + s;
+  }
+  function nums(color, list){
+    return list.map(function(n){
+      return '<text x="'+(21.25+n[1]*14.5)+'" y="'+(25+n[0]*14.5)+'" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="11" font-weight="700" fill="'+color+'">'+n[2]+'</text>';
+    }).join("");
+  }
+  function art(kind, color){
+    var ink = "currentColor";
+    switch(kind){
+      case "nonogram": return '<svg viewBox="0 0 160 160" aria-hidden="true"><g fill="'+color+'"><rect x="42" y="42" width="24" height="24" rx="3"/><rect x="94" y="42" width="24" height="24" rx="3"/><rect x="68" y="68" width="24" height="24" rx="3"/><rect x="42" y="94" width="24" height="24" rx="3"/><rect x="94" y="94" width="24" height="24" rx="3"/></g><g fill="'+color+'" opacity=".18"><rect x="68" y="42" width="24" height="24" rx="3"/><rect x="42" y="68" width="24" height="24" rx="3"/><rect x="94" y="68" width="24" height="24" rx="3"/><rect x="68" y="94" width="24" height="24" rx="3"/></g><g font-family="JetBrains Mono,monospace" font-size="13" font-weight="700" fill="'+color+'"><text x="48" y="34">1</text><text x="100" y="34">2</text><text x="24" y="60">2</text><text x="24" y="112">3</text></g></svg>';
+      case "thermo": return '<svg viewBox="0 0 160 160" aria-hidden="true"><g stroke="'+color+'" stroke-width="1.4" opacity=".3"><path d="M34 44h92M34 80h92M34 116h92M52 26v108M80 26v108M108 26v108"/></g><rect x="71" y="22" width="18" height="86" rx="9" fill="none" stroke="'+color+'" stroke-width="3"/><rect x="76" y="44" width="8" height="60" rx="4" fill="'+color+'"/><circle cx="80" cy="122" r="19" fill="'+color+'"/></svg>';
+      case "slant": return '<svg viewBox="0 0 160 160" aria-hidden="true"><g stroke="'+color+'" stroke-width="1.2" opacity=".35"><path d="M35 35h90M35 65h90M35 95h90M35 125h90M35 35v90M65 35v90M95 35v90M125 35v90"/></g><g stroke="'+color+'" stroke-width="4" stroke-linecap="round"><path d="M39 61 61 39M69 91l22-22M99 61l22-22M69 121l22-22M99 121l22-22"/></g><g font-family="JetBrains Mono,monospace" font-size="13" font-weight="700" fill="#e8930c"><text x="30" y="28">2</text><text x="60" y="28">1</text><text x="90" y="28">3</text></g></svg>';
+      case "light": return '<svg viewBox="0 0 160 160" aria-hidden="true"><g fill="'+color+'" opacity=".22"><rect x="65" y="35" width="30" height="30" rx="3"/><rect x="35" y="95" width="30" height="30" rx="3"/><rect x="95" y="95" width="30" height="30" rx="3"/></g><g stroke="'+color+'" stroke-width="2.6" opacity=".75"><path d="M80 80V42M80 80v42M80 80H42M80 80h38"/></g><circle cx="80" cy="80" r="12" fill="'+color+'"/><circle cx="80" cy="80" r="5" fill="#fff"/></svg>';
+      case "loop": return '<svg viewBox="0 0 160 160" aria-hidden="true"><g fill="'+color+'" opacity=".35"><circle cx="35" cy="35" r="2.6"/><circle cx="80" cy="35" r="2.6"/><circle cx="125" cy="35" r="2.6"/><circle cx="35" cy="80" r="2.6"/><circle cx="80" cy="80" r="2.6"/><circle cx="125" cy="80" r="2.6"/><circle cx="35" cy="125" r="2.6"/><circle cx="80" cy="125" r="2.6"/><circle cx="125" cy="125" r="2.6"/></g><path d="M35 35h90v45H80v45H35Z" fill="none" stroke="'+color+'" stroke-width="4.5" stroke-linejoin="round"/><g font-family="JetBrains Mono,monospace" font-size="15" font-weight="700" fill="'+color+'"><text x="52" y="63">3</text><text x="97" y="108">2</text></g></svg>';
+      case "bridges": return '<svg viewBox="0 0 160 160" aria-hidden="true"><g stroke="'+color+'" stroke-width="3.4"><path d="M52 45h56M45 58v44M115 58v44M58 115h44"/></g><g fill="'+color+'"><circle cx="45" cy="45" r="14"/><circle cx="115" cy="45" r="14"/><circle cx="45" cy="115" r="14"/><circle cx="115" cy="115" r="14"/></g><g fill="#fff" font-family="JetBrains Mono,monospace" font-size="14" font-weight="700" text-anchor="middle"><text x="45" y="50">3</text><text x="115" y="50">2</text><text x="45" y="120">4</text><text x="115" y="120">1</text></g></svg>';
+      case "kakuro": return '<svg viewBox="0 0 160 160" aria-hidden="true"><g fill="none" stroke="'+color+'" stroke-width="2"><rect x="28" y="28" width="104" height="104" rx="4"/><path d="M62.6 28v104M97.3 28v104M28 62.6h104M28 97.3h104M28 28l34.6 34.6M97.3 97.3 132 132"/></g><g fill="'+color+'" font-family="JetBrains Mono,monospace" font-weight="700"><text x="33" y="56" font-size="12">12</text><text x="102" y="126" font-size="12">7</text><text x="80" y="52" font-size="17" text-anchor="middle">3</text><text x="45" y="87" font-size="17" text-anchor="middle">1</text><text x="80" y="87" font-size="17" text-anchor="middle">4</text><text x="114" y="87" font-size="17" text-anchor="middle">2</text></g></svg>';
+      case "diagonal": return '<svg viewBox="0 0 160 160" aria-hidden="true"><path d="M14 14 144.5 144.5M144.5 14 14 144.5" stroke="'+color+'" stroke-width="3" opacity=".55"/>'+gridLines(color)+nums(ink,[[0,0,5],[0,4,7],[4,4,5],[8,0,3],[8,8,9]])+'</svg>';
+      case "window": case "windowDiag": {
+        var w = '<g fill="'+color+'" opacity=".2"><rect x="28.5" y="28.5" width="43.5" height="43.5"/><rect x="86.5" y="28.5" width="43.5" height="43.5"/><rect x="28.5" y="86.5" width="43.5" height="43.5"/><rect x="86.5" y="86.5" width="43.5" height="43.5"/></g>';
+        var d = kind === "windowDiag" ? '<path d="M14 14 144.5 144.5M144.5 14 14 144.5" stroke="'+color+'" stroke-width="3" opacity=".55"/>' : "";
+        return '<svg viewBox="0 0 160 160" aria-hidden="true">'+w+d+gridLines(color)+nums(ink,[[1,1,3],[1,6,8],[6,2,5],[7,7,1]])+'</svg>';
+      }
+      case "killer": return '<svg viewBox="0 0 160 160" aria-hidden="true">'+gridLines(color)+'<g fill="none" stroke="'+color+'" stroke-width="2" stroke-dasharray="5 4"><rect x="18" y="18" width="40" height="25" rx="4"/><rect x="62" y="18" width="54" height="25" rx="4"/><rect x="18" y="47" width="25" height="40" rx="4"/><rect x="73" y="47" width="68" height="40" rx="4"/><rect x="47" y="91" width="69" height="50" rx="4"/></g><g font-family="JetBrains Mono,monospace" font-size="11" font-weight="700" fill="'+color+'"><text x="21" y="30">3</text><text x="65" y="30">15</text><text x="76" y="59">11</text><text x="50" y="103">20</text></g></svg>';
+      case "vx": return '<svg viewBox="0 0 160 160" aria-hidden="true">'+gridLines(color)+nums(ink,[[0,0,1],[0,3,4],[4,4,8],[8,2,3],[8,7,7]])+'<g font-family="JetBrains Mono,monospace" font-size="12" font-weight="700" fill="'+color+'" text-anchor="middle"><text x="28.5" y="25">V</text><text x="57.5" y="54">X</text><text x="101" y="39">X</text><text x="72" y="112">V</text></g></svg>';
+      case "outside": return '<svg viewBox="0 0 160 160" aria-hidden="true"><g transform="translate(14,8) scale(.82)">'+gridLines(color)+nums(ink,[[0,0,5],[0,4,7],[4,0,4],[8,8,9]])+'</g><g font-family="JetBrains Mono,monospace" font-size="11" font-weight="700" fill="'+color+'"><text x="26" y="16">1 4 7</text><text x="26" y="152">2 5 9</text><text x="128" y="16">3 6</text></g></svg>';
+      case "consecutive": return '<svg viewBox="0 0 160 160" aria-hidden="true">'+gridLines(color)+nums(ink,[[7,0,3],[7,1,4],[7,2,5],[7,4,7],[7,5,6],[7,6,8]])+'<g stroke="'+color+'" stroke-width="5" stroke-linecap="round"><path d="M43 21v14M72 50v14M101 50v14M86 94v14"/></g></svg>';
+      case "jigsaw": return '<svg viewBox="0 0 160 160" aria-hidden="true">'+gridLines(color)+'<path d="M14 57.5h43.5v29H14M57.5 14v43.5h43.5V14M101 72h43.5v43.5H101M43.5 101v43.5M14 115.5h72" fill="none" stroke="'+color+'" stroke-width="3.4"/>'+nums(ink,[[0,0,6],[2,5,2],[6,1,9],[8,7,4]])+'</svg>';
+      case "pyramid": case "pyramidDiag": {
+        var d2 = kind === "pyramidDiag" ? '<path d="M14 14 144.5 144.5M144.5 14 14 144.5" stroke="'+color+'" stroke-width="2.6" opacity=".5"/>' : "";
+        return '<svg viewBox="0 0 160 160" aria-hidden="true"><g fill="'+color+'" opacity=".2"><path d="M79 20 116 72H43Z"/><path d="M43 88h73L79 140Z"/></g>'+d2+gridLines(color)+nums(ink,[[0,4,7],[4,0,4],[4,8,1],[8,4,8]])+'</svg>';
+      }
+      case "honeycomb": return '<svg viewBox="0 0 160 160" aria-hidden="true"><g fill="none" stroke="'+color+'" stroke-width="3"><path d="M79 22 128 50v58l-49 28-49-28V50Z"/><path d="M30 50h98M30 108h98M79 22v114" opacity=".55"/></g>'+nums(ink,[[2,4,5],[4,2,3],[4,6,8],[6,4,2]])+'</svg>';
+      case "genius": return '<svg viewBox="0 0 160 160" aria-hidden="true"><g fill="none" stroke="'+color+'" stroke-width="2.2"><rect x="20" y="20" width="120" height="120" rx="4"/><path d="M60 20v120M100 20v120M20 60h120M20 100h120" stroke-width="2.6"/><path d="M33 20v120M47 20v120M73 20v120M87 20v120M113 20v120M127 20v120M20 33h120M20 47h120M20 73h120M20 87h120M20 113h120M20 127h120" opacity=".3" stroke-width="1"/></g>'+nums(ink,[[0,0,5],[0,4,3],[4,0,9],[8,4,2]])+'</svg>';
+      default: return '<svg viewBox="0 0 160 160" aria-hidden="true">'+gridLines(color)+nums(ink,[[0,0,5],[0,1,3],[0,4,7],[1,0,6],[2,1,9],[2,2,8],[4,0,4],[4,8,1],[8,4,8],[8,7,7]])+'</svg>';
+    }
+  }
+
+  function diffDots(d){
+    var label = ["","入门","进阶","高阶"][d], dots = "";
+    for (var i = 1; i <= 3; i++) dots += '<i class="'+(i <= d ? "on" : "")+'"></i>';
+    return '<span class="diff" aria-label="难度 '+label+'">'+dots+label+'</span>';
+  }
+  function cardHTML(g, isSudoku){
+    var badge = g.soon ? '<span class="badge soon">内测中</span>' : (g.tag ? '<span class="badge">'+g.tag+'</span>' : "");
+    var foot = isSudoku
+      ? diffDots(g.diff) + '<span class="go">开始 →</span>'
+      : (g.soon ? '<span class="diff">内测中 · 白名单开放</span><span class="go">暂未开放</span>'
+                : '<span class="diff">'+g.tag+'</span><span class="go">开始 →</span>');
+    var inner =
+      '<div class="thumb" style="background:'+g.soft+';color:'+g.color+'">'+art(g.art, g.color)+badge+'</div>'+
+      '<div class="card-body"><h3>'+g.name+' <span class="en">'+g.en+'</span></h3><p>'+g.desc+'</p>'+
+      '<div class="card-foot">'+foot+'</div></div>';
+    if (g.soon) return '<div class="card soon" data-name="'+g.name+g.en+'" aria-label="'+g.name+'，内测中暂未开放">'+inner+'</div>';
+    return '<a class="card" data-name="'+g.name+g.en+'" data-diff="'+(g.diff||"")+'" href="'+BASE+g.url+'">'+inner+'</a>';
+  }
+  document.getElementById("logicGrid").innerHTML = LOGIC.map(function(g){return cardHTML(g,false);}).join("");
+  document.getElementById("sudokuGrid").innerHTML = SUDOKU.map(function(g){return cardHTML(g,true);}).join("");
+
+  /* ---------- filter + search ---------- */
+  var activeFilter = "all", query = "";
+  function applyFilter(){
+    var visible = 0;
+    document.querySelectorAll("#sudokuGrid .card").forEach(function(c){
+      var okDiff = activeFilter === "all" || c.getAttribute("data-diff") === activeFilter;
+      var okQ = !query || c.getAttribute("data-name").toLowerCase().indexOf(query) > -1;
+      var show = okDiff && okQ;
+      c.style.display = show ? "" : "none";
+      if (show) visible++;
+    });
+    document.querySelectorAll("#logicGrid .card").forEach(function(c){
+      var okQ = !query || c.getAttribute("data-name").toLowerCase().indexOf(query) > -1;
+      c.style.display = okQ ? "" : "none";
+      if (okQ) visible++;
+    });
+    document.getElementById("emptyState").classList.toggle("show", visible === 0);
+  }
+  document.querySelectorAll("[data-filter]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      document.querySelectorAll("[data-filter]").forEach(function(b){b.setAttribute("aria-pressed","false");});
+      btn.setAttribute("aria-pressed","true");
+      activeFilter = btn.getAttribute("data-filter");
+      applyFilter();
+    });
+  });
+  document.getElementById("searchInput").addEventListener("input", function(e){
+    query = e.target.value.trim().toLowerCase();
+    if (query && activeFilter !== "all"){
+      activeFilter = "all";
+      document.querySelectorAll("[data-filter]").forEach(function(b){
+        b.setAttribute("aria-pressed", b.getAttribute("data-filter") === "all" ? "true" : "false");
+      });
+    }
+    applyFilter();
+  });
+
+  /* ---------- random game ---------- */
+  var open = LOGIC.filter(function(g){return !g.soon;}).concat(SUDOKU);
+  var randomOut = document.getElementById("randomOut"), spinning = false;
+  document.getElementById("randomBtn").addEventListener("click", function(){
+    if (spinning) return;
+    spinning = true;
+    var ticks = 0;
+    var iv = setInterval(function(){
+      var g = open[Math.floor(Math.random()*open.length)];
+      randomOut.textContent = "🎲 " + g.name + " …";
+      if (++ticks > 11){
+        clearInterval(iv); spinning = false;
+        randomOut.innerHTML = '就它了：<a href="'+BASE+g.url+'">'+g.name+'，开始解谜 →</a>';
+      }
+    }, 70);
+  });
+
+  /* ---------- playable sudoku ---------- */
+  var SOLUTION = [
+    [5,3,4,6,7,8,9,1,2],[6,7,2,1,9,5,3,4,8],[1,9,8,3,4,2,5,6,7],
+    [8,5,9,7,6,1,4,2,3],[4,2,6,8,5,3,7,9,1],[7,1,3,9,2,4,8,5,6],
+    [9,6,1,5,3,7,2,8,4],[2,8,7,4,1,9,6,3,5],[3,4,5,2,8,6,1,7,9]
+  ];
+  var BLANKS = [[0,2],[0,5],[1,1],[1,6],[2,0],[2,4],[3,3],[3,7],[4,2],[4,5],[5,1],[5,8],[6,3],[6,6],[7,0],[7,4],[8,2],[8,7]];
+  var blankSet = {};
+  BLANKS.forEach(function(b){ blankSet[b[0]*9+b[1]] = true; });
+
+  var boardEl = document.getElementById("board"), padEl = document.getElementById("pad");
+  var msgEl = document.getElementById("boardMsg"), timerEl = document.getElementById("timer");
+  var mistakesEl = document.getElementById("mistakes"), barEl = document.getElementById("progressBar");
+  var cells = [], state = [], selected = -1, mistakes = 0, seconds = 0, timer = null, started = false, finished = false;
+
+  function fmt(s){ return String(Math.floor(s/60)).padStart(2,"0") + ":" + String(s%60).padStart(2,"0"); }
+  function startTimer(){
+    if (started) return; started = true;
+    timer = setInterval(function(){ seconds++; timerEl.textContent = fmt(seconds); }, 1000);
+  }
+  function conflicts(idx){
+    var r = Math.floor(idx/9), c = idx%9, v = state[idx], bad = [];
+    if (!v) return bad;
+    for (var i = 0; i < 81; i++){
+      if (i === idx || state[i] !== v) continue;
+      var rr = Math.floor(i/9), cc = i%9;
+      if (rr === r || cc === c || (Math.floor(rr/3) === Math.floor(r/3) && Math.floor(cc/3) === Math.floor(c/3))) bad.push(i);
+    }
+    return bad;
+  }
+  function render(){
+    var filled = 0, counts = [0,0,0,0,0,0,0,0,0,0];
+    var badSet = {};
+    for (var i = 0; i < 81; i++){
+      if (state[i]) counts[state[i]]++;
+      if (blankSet[i] && state[i]) filled++;
+      conflicts(i).forEach(function(j){ badSet[j] = true; badSet[i] = true; });
+    }
+    var sr = selected >= 0 ? Math.floor(selected/9) : -1, sc = selected >= 0 ? selected%9 : -1;
+    var sv = selected >= 0 ? state[selected] : 0;
+    cells.forEach(function(cell, i){
+      var r = Math.floor(i/9), c = i%9;
+      cell.textContent = state[i] || "";
+      cell.classList.toggle("peer", selected >= 0 && i !== selected &&
+        (r === sr || c === sc || (Math.floor(r/3) === Math.floor(sr/3) && Math.floor(c/3) === Math.floor(sc/3))));
+      cell.classList.toggle("same", !!sv && state[i] === sv && i !== selected);
+      cell.classList.toggle("sel", i === selected);
+      cell.classList.toggle("bad", !!badSet[i]);
+    });
+    padEl.querySelectorAll("button[data-n]").forEach(function(b){
+      b.classList.toggle("done", counts[+b.getAttribute("data-n")] >= 9);
+    });
+    barEl.style.width = (filled / BLANKS.length * 100) + "%";
+    if (!finished && filled === BLANKS.length && Object.keys(badSet).length === 0){
+      var allRight = BLANKS.every(function(b){ return state[b[0]*9+b[1]] === SOLUTION[b[0]][b[1]]; });
+      if (allRight){
+        finished = true;
+        clearInterval(timer);
+        msgEl.className = "board-msg";
+        msgEl.textContent = "🎉 完成！用时 " + fmt(seconds) + "，失误 " + mistakes + " 次。去玩完整版吧！";
+      }
+    }
+  }
+  function reset(){
+    state = [];
+    for (var r = 0; r < 9; r++) for (var c = 0; c < 9; c++)
+      state.push(blankSet[r*9+c] ? 0 : SOLUTION[r][c]);
+    selected = BLANKS[0][0]*9 + BLANKS[0][1];
+    mistakes = 0; seconds = 0; started = false; finished = false;
+    clearInterval(timer);
+    timerEl.textContent = "00:00"; mistakesEl && (mistakesEl.textContent = "0");
+    msgEl.className = "board-msg"; msgEl.textContent = "";
+    render();
+  }
+  for (var i = 0; i < 81; i++){
+    (function(idx){
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "cell" + (blankSet[idx] ? "" : " given");
+      b.setAttribute("role","gridcell");
+      b.setAttribute("aria-label", "第" + (Math.floor(idx/9)+1) + "行第" + (idx%9+1) + "列");
+      b.addEventListener("click", function(){ selected = idx; startTimer(); render(); });
+      boardEl.appendChild(b); cells.push(b);
+    })(i);
+  }
+  function input(n){
+    if (selected < 0 || !blankSet[selected] || finished) return;
+    startTimer();
+    if (n !== 0 && state[selected] !== n){
+      var r = Math.floor(selected/9), c = selected%9;
+      if (SOLUTION[r][c] !== n){
+        mistakes++; mistakesEl && (mistakesEl.textContent = mistakes);
+        msgEl.className = "board-msg warn";
+        msgEl.textContent = "这一格不是 " + n + "，再想想。";
+      } else if (msgEl.classList.contains("warn")) {
+        msgEl.className = "board-msg"; msgEl.textContent = "";
+      }
+    }
+    state[selected] = n;
+    render();
+    if (n !== 0 && !finished){
+      var next = BLANKS.map(function(b){return b[0]*9+b[1];}).filter(function(j){return !state[j];})[0];
+      if (next !== undefined && state[selected] === SOLUTION[Math.floor(selected/9)][selected%9]){
+        selected = next; render();
+      }
+    }
+  }
+  for (var n = 1; n <= 9; n++){
+    (function(v){
+      var b = document.createElement("button");
+      b.type = "button"; b.textContent = v; b.setAttribute("data-n", v);
+      b.setAttribute("aria-label", "填入 " + v);
+      b.addEventListener("click", function(){ input(v); });
+      padEl.appendChild(b);
+    })(n);
+  }
+  var erase = document.createElement("button");
+  erase.type = "button"; erase.textContent = "⌫"; erase.setAttribute("aria-label","擦除");
+  erase.addEventListener("click", function(){ input(0); });
+  padEl.appendChild(erase);
+
+  document.addEventListener("keydown", function(e){
+    if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+    if (/^[1-9]$/.test(e.key)) input(+e.key);
+    else if (e.key === "Backspace" || e.key === "Delete" || e.key === "0") input(0);
+    else if (selected >= 0 && e.key.indexOf("Arrow") === 0){
+      e.preventDefault();
+      var r = Math.floor(selected/9), c = selected%9;
+      if (e.key === "ArrowUp") r = Math.max(0, r-1);
+      if (e.key === "ArrowDown") r = Math.min(8, r+1);
+      if (e.key === "ArrowLeft") c = Math.max(0, c-1);
+      if (e.key === "ArrowRight") c = Math.min(8, c+1);
+      selected = r*9+c; render();
+    }
+  });
+  document.getElementById("hintBtn").addEventListener("click", function(){
+    if (finished) return;
+    var target = (selected >= 0 && blankSet[selected] && !state[selected]) ? selected
+      : BLANKS.map(function(b){return b[0]*9+b[1];}).filter(function(j){return !state[j];})[0];
+    if (target === undefined) return;
+    startTimer();
+    selected = target;
+    state[target] = SOLUTION[Math.floor(target/9)][target%9];
+    msgEl.className = "board-msg"; msgEl.textContent = "提示：这一格是 " + state[target] + "。";
+    render();
+  });
+  document.getElementById("resetBtn").addEventListener("click", reset);
+  reset();
+})();
+</script>
 <script src="js/auth.js"></script>
 <script src="js/level.js"></script>
 <script src="js/home.js"></script>
 <script src="js/ads.js"></script>
-  <script>
-  if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){});});}
-  </script>
-<script>
-var _hmt = _hmt || [];
-(function() {
-  var hm = document.createElement("script");
-  hm.src = "https://hm.baidu.com/hm.js?ceb12cb996d08f4579398e67719d16f7";
-  var s = document.getElementsByTagName("script")[0];
-  s.parentNode.insertBefore(hm, s);
-})();
-</script>
-<section class="page-intro" data-seo-intro style="margin:18px auto;padding:14px 18px;max-width:920px;border:1px solid #232C3B;border-radius:14px;background:#131822;color:#97A2B3;font-size:13px;line-height:1.8"><strong style="color:#E8ECF4">关于数谜 ShuMi</strong>　数谜 ShuMi 提供标准数独、数织 Nonogram、数和 Kakuro 与 13 种变形数独，支持每日/每周/每月挑战、多难度、自动存档和多人实时排行榜，全部免费在线玩。 更多规则与技巧见<a href="tutorial.html" style="color:#3E8BFF;text-decoration:none">玩法教程</a>。</section>
 </body>
 </html>

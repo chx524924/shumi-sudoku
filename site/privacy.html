@@ -2,13 +2,15 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("shumi_theme")==="dark"?"dark":"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>隐私政策 - 数谜 ShuMi</title>
+<title>隐私政策 | 数谜 ShuMi</title>
 <meta property="og:description" content="数谜 ShuMi 隐私政策说明网站收集哪些信息、如何使用与保护用户数据、Cookie 与本地存储的作用，以及用户可选择的隐私管理方式。">
 <link rel="canonical" href="https://51congming.com/privacy.html">
 <meta name="keywords" content="数谜隐私政策,网站隐私条款,用户数据保护">
 <meta name="description" content="数谜 ShuMi 隐私政策说明网站收集哪些信息、如何使用与保护用户数据、Cookie 与本地存储的作用，以及用户可选择的隐私管理方式。">
 <link rel="stylesheet" href="css/style.css">
+<script src="js/theme.js"></script>
 <style>
   .doc{max-width:820px;margin:0 auto;padding:48px 24px 80px}
   .doc h1{font-size:30px;font-weight:700;margin-bottom:6px}
@@ -93,7 +95,7 @@
   <h2>二、我们如何使用信息</h2>
   <ul>
     <li><strong>成绩与等级：</strong>根据游戏记录计算你的单局成绩、各游戏得分（最佳 / AO3 / AO5 / AO12）与总分，并保存历史成绩供你随时在"我的档案"查看。</li>
-    <li><strong>排行榜与实时动态：</strong>你的昵称与成绩（难度、用时）会展示在"解谜琅琊榜"与首页"实时动态"中，供所有访问者查看。<strong>如你不希望成绩公开展示，请不要登录后游玩，或联系我们删除相关记录。</strong></li>
+    <li><strong>排行榜与实时动态：</strong>你的昵称与成绩（难度、用时）会展示在"群英阁"与首页"实时动态"中，供所有访问者查看。<strong>如你不希望成绩公开展示，请不要登录后游玩，或联系我们删除相关记录。</strong></li>
     <li><strong>账号安全：</strong>用密码哈希验证登录身份；你修改邮箱时需再次核验密码，防止他人误改。</li>
     <li><strong>找回密码：</strong>若你填写了邮箱，本站可通过第三方邮件服务向你发送重置链接，该链接仅用于重设密码，有效期有限。</li>
   </ul>
@@ -179,6 +181,7 @@
   <script>
   if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){});});}
   </script>
-<section class="page-intro" data-seo-intro style="margin:18px auto;padding:14px 18px;max-width:920px;border:1px solid #232C3B;border-radius:14px;background:#131822;color:#97A2B3;font-size:13px;line-height:1.8"><strong style="color:#E8ECF4">关于隐私政策</strong>　数谜 ShuMi 隐私政策说明网站收集哪些信息、如何使用与保护用户数据、Cookie 与本地存储的作用，以及用户可选择的隐私管理方式。 更多规则与技巧见<a href="tutorial.html" style="color:#3E8BFF;text-decoration:none">玩法教程</a>。</section>
+<section class="page-intro" data-seo-intro><strong>关于隐私政策</strong>　数谜 ShuMi 隐私政策说明网站收集哪些信息、如何使用与保护用户数据、Cookie 与本地存储的作用，以及用户可选择的隐私管理方式。 更多规则与技巧见<a href="tutorial.html">玩法教程</a>。</section>
+<script>document.addEventListener("DOMContentLoaded",function(){var b=document.createElement("button");b.className="theme-toggle";b.type="button";b.setAttribute("data-theme-toggle","");b.textContent="☾ 深色";b.style.cssText="position:fixed;right:16px;bottom:16px;z-index:90";document.body.appendChild(b);if(window.__SHUMI_THEME_SYNC__)window.__SHUMI_THEME_SYNC__();});</script>
 </body>
 </html>

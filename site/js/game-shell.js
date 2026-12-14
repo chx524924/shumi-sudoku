@@ -113,10 +113,6 @@
     ab.className = 'game-ab game-mode';
     ab.innerHTML =
       '<section class="zone-a">' +
-        '<a class="gb-brand" href="index.html#games">' +
-          '<span class="logo-mark">数</span><span class="logo-text">数谜</span>' +
-          '<span class="gb-back">返回游戏库</span>' +
-        '</a>' +
         '<div class="user-card" id="user-card"></div>' +
         '<div class="panel game-rules" id="game-rules">' +
           '<h4 class="gr-title">' + esc(gameName) + ' · 玩法</h4>' +
@@ -127,8 +123,8 @@
           '<div class="dp-pills" id="dp-pills"></div>' +
           '<div class="dp-challenge" id="dp-challenge"></div>' +
         '</div>' +
-        '<a class="gb-brand ly-entry" href="rank.html?g=' + encodeURIComponent(key) + '" title="查看本游戏琅琊榜">' +
-          '<span class="ly-icon">🏆</span><span class="logo-text">解谜琅琊榜</span>' +
+        '<a class="gb-brand ly-entry" href="rank.html?g=' + encodeURIComponent(key) + '" title="查看本游戏群英阁">' +
+          '<span class="ly-icon">🏆</span><span class="logo-text">群英阁</span>' +
         '</a>' +
       '</section>' +
       '<section class="zone-c" id="zone-c">' +
@@ -533,10 +529,30 @@
     bottom.className = 'games-bottom';
     bottom.id = 'games-bottom';
 
-    // 组装：清空 body，放入框架 + 底部
+    // 组装：清空 body，放入统一顶部导航 + 框架 + 页脚（备案号全站可见）
     body.classList.add('game-page');
     body.innerHTML = '';
+    var siteNav = document.createElement('header');
+    siteNav.className = 'site-nav';
+    siteNav.innerHTML =
+      '<a class="brand" href="index.html"><span class="logo-mark logo-grid" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>数谜<small>SHUMI</small></a>' +
+      '<nav>' +
+        '<a href="index.html#games">游戏库</a>' +
+        '<a href="rank.html?g=' + encodeURIComponent(key) + '">排行榜</a>' +
+        '<a href="tutorial.html">玩法教程</a>' +
+        '<a href="profile.html">我的档案</a>' +
+      '</nav>' +
+      '<div class="nav-right">' +
+        '<a href="index.html#games" style="font-size:14px;font-weight:600;color:var(--accent)">← 返回游戏库</a>' +
+        '<button class="theme-toggle" type="button" data-theme-toggle>☾ 深色</button>' +
+      '</div>';
+    body.appendChild(siteNav);
     body.appendChild(ab);
+    var foot = document.createElement('footer');
+    foot.className = 'site-beian';
+    foot.innerHTML = '2026 数谜 ShuMi · <a class="beian" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">沪ICP备2026058405号</a>';
+    body.appendChild(foot);
+    if (window.__SHUMI_THEME_SYNC__) window.__SHUMI_THEME_SYNC__();
 
     /* 广告：游戏页统一接入。必须等外壳生成 #ad-d 后再加载 ads.js，
        否则脚本启动时找不到容器。首页自己单独引 ads.js，这里不会重复。 */

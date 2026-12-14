@@ -2,15 +2,17 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("shumi_theme")==="dark"?"dark":"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>九联数独在线玩 - 数谜 ShuMi</title>
+<title>九联数独在线玩 | 数谜 ShuMi</title>
 <meta property="og:description" content="九联数独（Genius Sudoku）在标准数独基础上增加额外区域约束，九个九宫格相互关联，需用更强的逻辑推理完成。支持多难度与每日挑战。">
 <link rel="canonical" href="https://51congming.com/genius.html">
 <meta name="keywords" content="九联数独,天才数独,数独变体,高难度数独,在线数独">
 <meta name="description" content="九联数独（Genius Sudoku）在标准数独基础上增加额外区域约束，九个九宫格相互关联，需用更强的逻辑推理完成。支持多难度与每日挑战。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Sans+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700;900&family=Noto+Sans+SC:wght@400;500;700;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
+<script src="js/theme.js"></script>
 
 <style>
   /* ===== 九联数独专属：21×21 棋盘（9 张标准数独 3×3 拼接） ===== */
@@ -97,7 +99,7 @@
 <!-- 顶栏 -->
 <div class="game-top">
   <a class="logo" href="index.html">
-    <span class="logo-mark">数</span>
+    <span class="logo-mark logo-grid" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
     <span class="logo-text">数谜</span>
   </a>
   <div style="display:flex;gap:16px;align-items:center">
@@ -370,6 +372,6 @@ var _hmt = _hmt || [];
   s.parentNode.insertBefore(hm, s);
 })();
 </script>
-<section class="page-intro" data-seo-intro style="margin:18px auto;padding:14px 18px;max-width:920px;border:1px solid #232C3B;border-radius:14px;background:#131822;color:#97A2B3;font-size:13px;line-height:1.8"><strong style="color:#E8ECF4">关于九联数独</strong>　九联数独（Genius Sudoku）在标准数独基础上增加额外区域约束，九个九宫格相互关联，需用更强的逻辑推理完成。支持多难度与每日挑战。 更多规则与技巧见<a href="tutorial.html" style="color:#3E8BFF;text-decoration:none">玩法教程</a>。</section>
+<section class="page-intro" data-seo-intro><strong>关于九联数独</strong>　九联数独（Genius Sudoku）在标准数独基础上增加额外区域约束，九个九宫格相互关联，需用更强的逻辑推理完成。支持多难度与每日挑战。 更多规则与技巧见<a href="tutorial.html">玩法教程</a>。</section>
 </body>
 </html>

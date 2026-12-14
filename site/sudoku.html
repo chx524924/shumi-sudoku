@@ -2,15 +2,17 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("shumi_theme")==="dark"?"dark":"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>标准数独在线玩 - 数独大本营 | 数谜 ShuMi</title>
+<title>标准数独在线玩 | 数谜 ShuMi</title>
 <meta property="og:description" content="标准数独免费在线玩：在 9×9 棋盘中按行、列和 3×3 宫填入 1-9 且不重复。提供多档难度、每日每周每月题目、计时与排行榜，随时开一局。">
 <link rel="canonical" href="https://51congming.com/sudoku.html">
 <meta name="keywords" content="标准数独,在线数独,9x9数独,每日数独,数独技巧,数独排行榜">
 <meta name="description" content="标准数独免费在线玩：在 9×9 棋盘中按行、列和 3×3 宫填入 1-9 且不重复。提供多档难度、每日每周每月题目、计时与排行榜，随时开一局。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Sans+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700;900&family=Noto+Sans+SC:wght@400;500;700;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
+<script src="js/theme.js"></script>
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#0e1116">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -23,7 +25,7 @@
 <!-- 顶栏 -->
 <div class="game-top">
   <a class="logo" href="index.html">
-    <span class="logo-mark">数</span>
+    <span class="logo-mark logo-grid" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
     <span class="logo-text">数谜</span>
   </a>
   <div style="display:flex;gap:16px;align-items:center">
@@ -301,6 +303,6 @@ var _hmt = _hmt || [];
   s.parentNode.insertBefore(hm, s);
 })();
 </script>
-<section class="page-intro" data-seo-intro style="margin:18px auto;padding:14px 18px;max-width:920px;border:1px solid #232C3B;border-radius:14px;background:#131822;color:#97A2B3;font-size:13px;line-height:1.8"><strong style="color:#E8ECF4">关于标准数独</strong>　标准数独免费在线玩：在 9×9 棋盘中按行、列和 3×3 宫填入 1-9 且不重复。提供多档难度、每日每周每月题目、计时与排行榜，随时开一局。 更多规则与技巧见<a href="tutorial.html" style="color:#3E8BFF;text-decoration:none">玩法教程</a>。</section>
+<section class="page-intro" data-seo-intro><strong>关于标准数独</strong>　标准数独免费在线玩：在 9×9 棋盘中按行、列和 3×3 宫填入 1-9 且不重复。提供多档难度、每日每周每月题目、计时与排行榜，随时开一局。 更多规则与技巧见<a href="tutorial.html">玩法教程</a>。</section>
 </body>
 </html>
