@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# 手动更新脚本（在服务器上运行）：拉取 Gitee 最新代码并重启服务
+# 手动更新脚本（在服务器上运行）：拉取 GitHub 最新代码并重启服务
 # 用法：  bash update.sh
 set -e
 cd "$(dirname "$0")"          # 切到仓库根目录
-echo "==> 拉取 Gitee 最新代码"
+echo "==> 拉取 GitHub 最新代码"
 git pull --ff-only
 echo "==> 重启服务 (PM2)"
 if command -v pm2 >/dev/null 2>&1; then
