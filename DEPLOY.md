@@ -191,3 +191,38 @@ cat site/deploy.secret      # 复制这串字符
 | `update.sh` | 手动更新脚本（拉代码+重启） |
 | `site/deploy.secret` | 部署令牌（本地生成，不入库） |
 | `.gitignore` | 已排除 `site/data/`（线上成绩不丢失）与 `site/deploy.secret` |
+
+---
+
+## 十一、切换到 GitHub 自动部署（2026-12-14 起）
+
+代码主仓库改为 GitHub `chx524924/shumi-sudoku`，Gitee 保留为备用。`/api/deploy` 已同时支持 GitHub 签名校验（只部署 `main` 分支）与旧 Gitee 令牌。
+
+### 11.1 服务器切换拉取来源（宝塔终端执行一次）
+```bash
+cd /www/wwwroot/puzzle
+git remote -v
+git remote rename origin gitee
+git remote add origin https://github.com/chx524924/shumi-sudoku.git
+git fetch origin
+git branch --set-upstream-to=origin/main main
+git pull --ff-only
+pm2 restart shumi
+cat site/deploy.secret   # 复制这串，下一步填 WebHook Secret；不要发给任何人
+```
+仓库目前公开，服务器 HTTPS 拉取无需登录。改私有前需先给服务器配 GitHub 只读部署公钥，另行操作，不要直接改私有。
+
+### 11.2 在 GitHub 加 WebHook
+1. 打开仓库 → Settings → Webhooks → Add webhook。
+2. 填写：
+   - **Payload URL**：`https://51congming.com/api/deploy`
+   - **Content type**：`application/json`
+   - **Secret**：粘贴 11.1 里 `site/deploy.secret` 的内容
+   - **事件**：Just the push event
+   - **Active**：勾选
+3. 保存后 GitHub 会发 ping，Recent Deliveries 里返回 200 `{"ok":true,"ping":true}` 即通。
+
+### 11.3 验证与回滚
+- 验证：向 GitHub `main` 推一个小提交，几秒后线上应自动更新；`pm2 logs shumi` 能看到 `[deploy] GitHub main 推送校验通过`。
+- 验证通过后停用 Gitee 的 WebHook，避免双触发。
+- 回滚到 Gitee：服务器执行 `git remote rename origin github && git remote rename gitee origin && git pull --ff-only && pm2 restart shumi`，并重新启用 Gitee WebHook。

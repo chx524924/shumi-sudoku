@@ -863,10 +863,14 @@ function safePath(urlPath) {
   return full;
 }
 
-/* ============ 自动部署（Gitee WebHook） ============
- * 推送到 Gitee 后，Gitee 自动 POST 到本接口 → 拉取最新代码 → 重启服务（若用 PM2）。
- * 校验：Gitee WebHook 的「密码」会放在 X-Gitee-Token 请求头，需与本机密钥一致。
+/* ============ 自动部署（GitHub / Gitee WebHook） ============
+ * 推送后，GitHub（或旧的 Gitee）自动 POST 到本接口 → 拉取最新代码 → 重启服务（若用 PM2）。
+ * 校验：
+ *  - GitHub：X-Hub-Signature-256 为用 WebHook Secret 对原始请求体做的 HMAC-SHA256；
+ *    只部署 main 分支（ref=refs/heads/main），其他分支与 ping 事件直接返回 200 不部署。
+ *  - Gitee（过渡期兼容）：X-Gitee-Token 请求头需与本机密钥一致。
  * 密钥优先级：环境变量 DEPLOY_TOKEN > site/deploy.secret 文件（已被 .gitignore 排除，不入库）。
+ * GitHub WebHook 的 Secret 就填这同一把密钥。
  * 适用：宝塔反代 + PM2 常驻；纯前端改动（HTML/JS/CSS）git pull 后即生效，无需重启。
  */
 function readDeploySecret() {
@@ -876,6 +880,23 @@ function readDeploySecret() {
     if (fs.existsSync(f)) return fs.readFileSync(f, 'utf8').trim();
   } catch {}
   return '';
+}
+
+// 读取原始请求体（Buffer），GitHub 签名校验必须用未解析的原始字节
+function readRawBody(req) {
+  return new Promise((resolve) => {
+    const chunks = [];
+    let size = 0;
+    req.on('data', c => { size += c.length; if (size > 1e6) { req.destroy(); resolve(Buffer.alloc(0)); } else chunks.push(c); });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', () => resolve(Buffer.alloc(0)));
+  });
+}
+
+// 常量时间比较两个字符串，避免令牌被逐字符试探
+function safeEqualStr(a, b) {
+  const x = Buffer.from(String(a)), y = Buffer.from(String(b));
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
 
 function pullCode() {
@@ -1290,13 +1311,32 @@ async function handleApi(req, res, url) {
   // 超级管理员看板：统一鉴权入口（登录接口除外，其余都必须持有效会话）
   if (route.startsWith('/api/admin/')) return handleAdminApi(req, res, url, route);
 
-  // 自动部署（Gitee WebHook）：校验令牌后拉取最新代码并重载
+  // 自动部署（GitHub / Gitee WebHook）：校验通过后拉取最新代码并重载
   if (route === '/api/deploy' && req.method === 'POST') {
     const secret = readDeploySecret();
-    const token = req.headers['x-gitee-token'] || url.searchParams.get('token') || '';
-    console.log('[deploy] 收到部署请求，来源 token 长度=', String(token).length);
-    if (!secret || token !== secret) return sendJSON(res, 403, { ok: false, error: 'forbidden' });
-    console.log('[deploy] 令牌校验通过，开始 git pull + 重启');
+    if (!secret) return sendJSON(res, 403, { ok: false, error: 'forbidden' });
+    const ghSig = req.headers['x-hub-signature-256'];
+    if (ghSig) {
+      // GitHub：HMAC-SHA256 签名校验（对原始请求体）
+      const raw = await readRawBody(req);
+      const expect = 'sha256=' + crypto.createHmac('sha256', secret).update(raw).digest('hex');
+      if (!safeEqualStr(ghSig, expect)) return sendJSON(res, 403, { ok: false, error: 'forbidden' });
+      const event = req.headers['x-github-event'] || '';
+      if (event === 'ping') return sendJSON(res, 200, { ok: true, ping: true });
+      let payload = {};
+      try { payload = JSON.parse(raw.toString('utf8') || '{}'); } catch {}
+      if (event !== 'push' || payload.ref !== 'refs/heads/main') {
+        console.log('[deploy] GitHub 事件跳过部署:', event, payload.ref || '');
+        return sendJSON(res, 200, { ok: true, skipped: true, event, ref: payload.ref || null });
+      }
+      console.log('[deploy] GitHub main 推送校验通过，开始 git pull + 重启');
+    } else {
+      // Gitee（过渡期兼容）：令牌头或 ?token= 校验
+      const token = req.headers['x-gitee-token'] || url.searchParams.get('token') || '';
+      console.log('[deploy] 收到部署请求，来源 token 长度=', String(token).length);
+      if (!safeEqualStr(token, secret)) return sendJSON(res, 403, { ok: false, error: 'forbidden' });
+      console.log('[deploy] 令牌校验通过，开始 git pull + 重启');
+    }
     try {
       const pull = pullCode();
       // 关键：先发响应，再延迟重启——否则 pm2 restart 会杀掉正在处理本次请求的进程，
