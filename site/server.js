@@ -1337,17 +1337,21 @@ async function handleApi(req, res, url) {
       if (!safeEqualStr(token, secret)) return sendJSON(res, 403, { ok: false, error: 'forbidden' });
       console.log('[deploy] 令牌校验通过，开始 git pull + 重启');
     }
-    try {
-      const pull = pullCode();
-      // 关键：先发响应，再延迟重启——否则 pm2 restart 会杀掉正在处理本次请求的进程，
-      // 导致 Gitee/Curl 收到空响应（curl: (52) Empty reply from server）
-      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-      res.end(JSON.stringify({ ok: true, pull, restart: 'pm2', at: new Date().toISOString() }));
-      setTimeout(() => { restartService(); }, 800);
-      return;
-    } catch (e) {
-      return sendJSON(res, 500, { ok: false, error: String(e.message || e) });
-    }
+    // 先回 200 再异步 pull：服务器拉 GitHub 慢时同步 pull 会超过 GitHub webhook
+    // 的超时（约 10 秒），导致投递失败。响应先行，部署在后台完成。
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({ ok: true, queued: true, at: new Date().toISOString() }));
+    setTimeout(() => {
+      try {
+        const pull = pullCode();
+        console.log('[deploy] git pull 完成:', pull);
+      } catch (e) {
+        console.error('[deploy] git pull 失败:', String(e.message || e));
+        return;
+      }
+      restartService();
+    }, 300);
+    return;
   }
 
   // 登录 / 注册（昵称 + 密码，scrypt 加盐哈希；返回 uid 并绑定当前设备）
