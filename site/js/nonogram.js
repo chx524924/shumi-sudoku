@@ -774,9 +774,12 @@
     // 格子尺寸：在「不横向溢出」的前提下尽量大（50x50 保持 15px，
     // 两位数靠字号比例 0.50 装进单格，见 .nm-*-clue span.wide）
     // 格子尺寸：window 宽 ≥1400 时 50x50 用 16px（两位数更好认），窄屏回退 15px 防横向溢出
-    const wideScreen = (window.innerWidth || 1440) >= 1400;
-    // 按需求定尺寸：5/10/15 → 25px；20 → 27px；25/30（25x25、每日、每周）→ 18px；50（每月）→ 16/15px
-    const cell = C <= 15 ? 25 : C <= 20 ? 27 : C <= 30 ? 18 : (wideScreen ? 16 : 15);
+    // 适宽放大（2026-12-15 游戏页标准）：中间列 = 视口 - 左右栏各160 - 间隔36 - 边距10，
+    // 含提示区深度一起算，格子尽量大且不横向溢出；小盘封顶避免过大。
+    const depthFitR = rowClues.reduce((m, cl) => Math.max(m, cl.length), 1);
+    const availW = Math.max(300, (window.innerWidth || 1440) - 366);
+    const cap = C <= 15 ? 34 : C <= 20 ? 34 : C <= 30 ? 30 : 28;
+    const cell = Math.max(12, Math.min(cap, Math.floor(availW / (C + depthFitR))));
 
     let state = Array.from({ length: R }, () => new Array(C).fill(0)); // 0未知 1黑 2叉
     const rowDone = rowClues.map(cl => new Array(cl.length).fill(false));

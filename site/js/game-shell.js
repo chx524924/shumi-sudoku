@@ -113,6 +113,10 @@
     ab.className = 'game-ab game-mode';
     ab.innerHTML =
       '<section class="zone-a">' +
+        '<div class="rail-brand">' +
+          '<a class="brand" href="index.html" title="返回首页"><svg class="logo-svg" width="34" height="34" viewBox="0 0 120 120" aria-hidden="true"><rect x="12" y="32" width="42" height="42" rx="10" fill="#1d4ed8"/><text x="33" y="61" text-anchor="middle" font-size="24" font-weight="900" fill="#fff" font-family="Arial,sans-serif">1</text><rect x="48" y="12" width="42" height="42" rx="10" fill="#1d4ed8"/><text x="69" y="41" text-anchor="middle" font-size="24" font-weight="900" fill="#fff" font-family="Arial,sans-serif">2</text><rect x="30" y="68" width="42" height="42" rx="10" fill="#1d4ed8"/><text x="51" y="97" text-anchor="middle" font-size="24" font-weight="900" fill="#fff" font-family="Arial,sans-serif">3</text><rect x="68" y="50" width="42" height="42" rx="10" fill="#ff6a1a"/><text x="89" y="79" text-anchor="middle" font-size="24" font-weight="900" fill="#fff" font-family="Arial,sans-serif">?</text></svg><span class="rb-name">数谜<small>Logic Puzzles</small></span></a>' +
+          '<button class="theme-toggle" type="button" data-theme-toggle>☾ 深色</button>' +
+        '</div>' +
         '<div class="user-card" id="user-card"></div>' +
         '<div class="panel game-rules" id="game-rules">' +
           '<h4 class="gr-title">' + esc(gameName) + ' · 玩法</h4>' +
@@ -127,9 +131,7 @@
           '<span class="ly-icon">🏆</span><span class="logo-text">群英阁</span>' +
         '</a>' +
       '</section>' +
-      '<section class="zone-c" id="zone-c">' +
-        '<div class="ad-strip" id="ad-top"></div>' +
-      '</section>' +
+      '<section class="zone-c" id="zone-c"></section>' +
       '<section class="zone-d" id="zone-d">' +
         /* D 区顺序：广告位 → 最快榜单 → 进度/快捷键等辅助卡 */
         '<div class="ad-box" id="ad-d"></div>' +
@@ -356,6 +358,12 @@
           head.insertBefore(outside[0], head.firstChild);
         }
         if (!head.querySelector('.ops-bar')) return;
+        if (!head.querySelector('.ops-gname')) {
+          var gn = document.createElement('span');
+          gn.className = 'ops-gname';
+          gn.textContent = gameName;
+          head.insertBefore(gn, head.firstChild);
+        }
         syncStats(head);
         // 统计栏搬空后，原来的 .game-header 壳子直接删掉，省下一整行高度
         var gh = ab.querySelector('.game-header');
@@ -529,24 +537,15 @@
     bottom.className = 'games-bottom';
     bottom.id = 'games-bottom';
 
-    // 组装：清空 body，放入统一顶部导航 + 框架 + 页脚（备案号全站可见）
+    // 组装：清空 body，放入顶部广告条 + 三栏框架 + 页脚（备案号全站可见）
+    // 游戏页无导航栏：最上面是 #ad-top（固定上端、空时隐藏），操作栏紧挨其下；
+    // 品牌与主题切换已移入左栏顶部。
     body.classList.add('game-page');
     body.innerHTML = '';
-    var siteNav = document.createElement('header');
-    siteNav.className = 'site-nav';
-    siteNav.innerHTML =
-      '<a class="brand" href="index.html"><svg class="logo-svg" width="40" height="40" viewBox="0 0 120 120" aria-hidden="true"><rect x="12" y="32" width="42" height="42" rx="10" fill="#1d4ed8"/><text x="33" y="61" text-anchor="middle" font-size="24" font-weight="900" fill="#fff" font-family="Arial,sans-serif">1</text><rect x="48" y="12" width="42" height="42" rx="10" fill="#1d4ed8"/><text x="69" y="41" text-anchor="middle" font-size="24" font-weight="900" fill="#fff" font-family="Arial,sans-serif">2</text><rect x="30" y="68" width="42" height="42" rx="10" fill="#1d4ed8"/><text x="51" y="97" text-anchor="middle" font-size="24" font-weight="900" fill="#fff" font-family="Arial,sans-serif">3</text><rect x="68" y="50" width="42" height="42" rx="10" fill="#ff6a1a"/><text x="89" y="79" text-anchor="middle" font-size="24" font-weight="900" fill="#fff" font-family="Arial,sans-serif">?</text></svg>数谜<small>Logic Puzzles</small></a>' +
-      '<nav>' +
-        '<a href="index.html#games">游戏库</a>' +
-        '<a href="rank.html?g=' + encodeURIComponent(key) + '">排行榜</a>' +
-        '<a href="tutorial.html">玩法教程</a>' +
-        '<a href="profile.html">我的档案</a>' +
-      '</nav>' +
-      '<div class="nav-right">' +
-        '<a href="index.html#games" style="font-size:14px;font-weight:600;color:var(--accent)">← 返回游戏库</a>' +
-        '<button class="theme-toggle" type="button" data-theme-toggle>☾ 深色</button>' +
-      '</div>';
-    body.appendChild(siteNav);
+    var adTop = document.createElement('div');
+    adTop.className = 'ad-strip';
+    adTop.id = 'ad-top';
+    body.appendChild(adTop);
     body.appendChild(ab);
     var foot = document.createElement('footer');
     foot.className = 'site-beian';

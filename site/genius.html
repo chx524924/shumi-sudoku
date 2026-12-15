@@ -17,7 +17,7 @@
 <style>
   /* ===== 九联数独专属：21×21 棋盘（9 张标准数独 3×3 拼接） ===== */
   /* 侧栏收窄约 1/3（A区 213→140、D区 200→130），给棋盘让出最大宽度 */
-  .game-ab .zone-a{width:140px}
+  .game-ab .zone-a{width:160px}
   .game-ab .zone-d{width:160px}
   .game-ab .zone-a .panel{padding:10px}
   .game-ab .zone-a .dp-head,.game-ab .zone-a .gr-title{font-size:11px}
@@ -35,7 +35,7 @@
   .game-main .control-col .new-game{padding:10px;font-size:13px}
   .board-col{align-items:stretch}
   .genius-board{
-    --gs:32px;
+    --gs:clamp(20px,calc((100vw - 402px) / 21),40px);
     position:relative;
     box-sizing:border-box;
     width:calc(21 * var(--gs) + 6px);
@@ -54,13 +54,13 @@
     box-sizing:border-box;
     border-right:1px solid #D1D5DB;
     border-bottom:1px solid #D1D5DB;
-    font-size:17px; font-family:var(--mono);
+    font-size:calc(var(--gs) * .53); font-family:var(--mono);
     color:#111827;                  /* 黑字 */
     display:flex;align-items:center;justify-content:center;
     position:relative; background:transparent;
   }
   .genius-board .cell.given{background:transparent;color:#111827;font-weight:700}
-  .genius-board .cell.user{color:#1A73E8;font-weight:600}
+  .genius-board .cell.user{color:#1d4ed8;font-weight:600}
   .genius-board .cell.br{border-right:2px solid #1F2937}
   .genius-board .cell.bb{border-bottom:2px solid #1F2937}
   .genius-board .cell:nth-child(21n){border-right:none}
@@ -69,9 +69,9 @@
   .genius-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4}
   /* 高亮：整张子数独浅黄 → 行/列/宫用更明显的琥珀色（后定义覆盖） */
   .genius-board .cell.sub-hl{background:#FFF4C2}
-  .genius-board .cell.peer{background:#FFD966}
-  .genius-board .cell.same{background:#FFD966}
-  .genius-board .cell.selected{background:#FFC94D;box-shadow:inset 0 0 0 2px #D97706}
+  .genius-board .cell.peer{background:#fff3d6}
+  .genius-board .cell.same{background:#ffe9a8}
+  .genius-board .cell.selected{background:#ffe9a8;box-shadow:inset 0 0 0 2px #ff6a1a}
   .genius-board .cell.error{color:#DC2626}
   /* 九联页不需要数字键盘与进度条（与其他数独页一致），给棋盘腾空间 */
   .game-play-state .num-pad,.game-play-state .progress-card{display:none}

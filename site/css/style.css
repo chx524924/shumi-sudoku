@@ -1530,3 +1530,154 @@ html[data-theme="dark"] .warmup{background:var(--surface);box-shadow:var(--shado
 .thumb.c-ink{background:#e8ebf1}
 @media(max-width:1020px){.hero{grid-template-columns:1.04fr .96fr;gap:32px}.hero h1{font-size:clamp(38px,5vw,50px)}}
 @media(max-width:860px){.hero{grid-template-columns:1fr}.site-nav{height:60px}}
+
+/* ============================================================
+   2026-12-15 游戏页改版（数和样板标准 · 全站游戏页统一）
+   左右栏各160px、距两端各5px、中间全给棋盘居中；
+   无导航栏，顶部广告条固定上端（空时隐藏），操作栏紧挨其下；
+   宝蓝 #1d4ed8 + 活力橙 #ff6a1a，浅色棋盘纸。
+   只动视觉/布局，不动出题、题库、广告与功能逻辑。
+   ============================================================ */
+:root{--blue:#1d4ed8;--accent:#1d4ed8;--orange:#ff6a1a;--orange-soft:#fff4ec;--orange-ink:#c24e10}
+html[data-theme="dark"]{--orange:#ff8a4d;--orange-soft:#3a2415;--orange-ink:#ffb287}
+
+/* 顶部广告条：页面最上端全宽固定（容器/尺寸不变，空时隐藏见上文规则） */
+body.game-page>#ad-top{
+  position:sticky;top:0;z-index:90;width:100%;min-height:90px;
+  border:0;border-bottom:1px solid var(--line);border-radius:0;
+  background:var(--surface);background-image:none;
+}
+/* 三栏：左160 / 中弹性 / 右160，两侧各5px */
+body.game-page .game-ab{gap:18px;padding:14px 5px 60px;flex-wrap:wrap}
+body.game-page .game-ab .zone-a{width:160px;flex:0 0 160px;gap:14px}
+body.game-page .game-ab .zone-c{flex:1 1 0;min-width:0;gap:12px}
+body.game-page .game-ab .zone-d{width:160px;flex:0 0 160px;top:8px;max-height:calc(100vh - 16px)}
+body.game-page:has(>#ad-top:not(:empty)) .game-ab .zone-d{top:98px;max-height:calc(100vh - 106px)}
+body.game-page{background-image:linear-gradient(to right,transparent calc(100% - 165px),var(--surface2) calc(100% - 165px))}
+body.game-page .games-bottom{flex:0 0 calc(100% - 178px)}
+
+/* 左栏品牌（替代导航栏） */
+.rail-brand{display:flex;flex-direction:column;gap:10px;background:var(--surface);
+  border:1px solid var(--line);border-radius:16px;padding:12px}
+.rail-brand .brand{display:flex;align-items:center;gap:9px;text-decoration:none;color:var(--ink)}
+.rail-brand .rb-name{font-family:var(--serif);font-size:20px;font-weight:900;line-height:1.15}
+.rail-brand .rb-name small{display:block;font-family:"Fraunces",Georgia,serif;font-style:italic;
+  font-size:12.5px;font-weight:600;color:var(--blue);letter-spacing:.02em}
+.rail-brand .theme-toggle{width:100%;padding:7px 10px;font-size:12.5px}
+
+/* 侧栏配色（样板：白卡、细边、16px圆角） */
+body.game-page .game-ab .zone-a .panel,
+body.game-page .game-ab .zone-a .user-card,
+body.game-page .game-ab .zone-d .rank-d,
+body.game-page .game-ab .zone-d .shortcuts-card{
+  background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px;
+}
+body.game-page .game-ab .game-rules .gr-title{font-family:var(--serif);font-size:15px;font-weight:900}
+body.game-page .game-ab .diff-panel .dp-head{font-size:12px;font-weight:900;letter-spacing:.14em;color:var(--muted)}
+body.game-page .game-ab .pills .pill,
+body.game-page .game-ab .lobby-pills .lobby-pill{
+  border:1px solid var(--line);background:var(--surface);color:var(--ink2);
+  border-radius:11px;font-weight:700;padding:8px 10px;
+}
+body.game-page .game-ab .pills .pill:hover,
+body.game-page .game-ab .lobby-pills .lobby-pill:hover{border-color:var(--blue);color:var(--blue);background:var(--surface)}
+body.game-page .game-ab .dp-pills .pill.active,
+body.game-page .game-ab .dp-pills .lobby-pill.active{
+  border-color:var(--blue);background:var(--blue-soft);color:var(--blue);box-shadow:none;
+}
+body.game-page .game-ab .lobby-chal{
+  border:1px solid #ffd9c4;background:var(--orange-soft);color:var(--orange-ink);border-radius:11px;
+}
+body.game-page .game-ab .dp-challenge .lobby-chal.active{
+  border-color:var(--orange);background:var(--orange);color:#fff;
+}
+body.game-page .game-ab .gb-brand.ly-entry{
+  background:var(--ink);border:0;color:var(--bg);border-radius:14px;padding:14px 10px;
+}
+body.game-page .game-ab .zone-d .rank-row b,
+body.game-page .game-ab .zone-d .rank-pos{color:var(--blue)}
+
+/* 操作栏：紧挨顶部广告条下方、棋盘上方，吸顶常驻 */
+body.game-page .play-head{
+  position:sticky;top:8px;z-index:70;width:100%;max-width:none;margin:0;
+  align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);
+  border-radius:14px;padding:9px 12px;box-shadow:0 10px 30px -22px rgba(21,26,34,.4);
+}
+body.game-page:has(>#ad-top:not(:empty)) .play-head{top:98px}
+body.game-page .play-head .ops-bar{flex:1 1 auto;max-width:none;background:transparent;border:0;padding:0;box-shadow:none}
+body.game-page .ops-gname{font-family:var(--serif);font-weight:900;font-size:17px;white-space:nowrap;color:var(--ink)}
+body.game-page .play-head .stats{gap:8px}
+body.game-page .play-head .stat{background:var(--surface2);border:1px solid var(--line);border-radius:10px}
+body.game-page .ops-bar .action-btn{
+  background:var(--surface2);border:1px solid var(--line);border-radius:9px;
+  color:var(--ink2);font-weight:700;min-width:0;height:36px;padding:0 11px;
+}
+body.game-page .ops-bar .action-btn:hover{border-color:var(--blue);color:var(--blue);background:var(--surface)}
+body.game-page .ops-btn-new{background:var(--blue)!important;border-color:var(--blue)!important;color:#fff!important}
+body.game-page .ops-btn-restart,body.game-page .ops-btn-back{background:var(--surface2)!important;border-color:var(--line)!important;color:var(--ink2)!important}
+body.game-page .ops-bar .mode-toggle{background:var(--surface2);border:1px solid var(--line);border-radius:9px;color:var(--ink2);font-weight:700}
+body.game-page .ops-bar .mode-toggle.on,body.game-page .ops-bar .mode-toggle.active{
+  background:var(--orange);border-color:var(--orange);color:#fff;
+}
+
+/* 棋盘区：中间全给棋盘、居中；大棋盘适宽、区内滚动 */
+body.game-page .game-ab .game-main{padding:0 0 48px}
+body.game-page .game-ab .board-col{align-items:center;min-width:0;width:100%}
+body.game-page .game-ab.game-mode .board-wrap{
+  --b:clamp(280px,min(calc(100vw - 396px),calc(100vh - 210px)),820px);
+  margin:0 auto;max-width:100%;
+}
+body.game-page.variant-outside .game-ab.game-mode .board-wrap{
+  --b:clamp(220px,min(calc(100vw - 500px),calc(100vh - 270px)),760px);
+}
+body.game-page .game-ab .board-mount{overflow:auto;max-height:calc(100vh - 190px);scrollbar-width:thin}
+body.game-page .board-wrap:has(.board-mount){background:var(--surface);border:1px solid var(--line);
+  border-radius:20px;box-shadow:var(--shadow)}
+
+/* 数独家族棋盘配色（样板：白格、宝蓝玩家字、暖黄高亮、橙选中环） */
+body.game-page .game-mode .sudoku-board{background:#fff;border:3px solid #20293a;border-radius:10px;
+  box-shadow:0 18px 44px -28px rgba(21,26,34,.35)}
+body.game-page .game-mode .sudoku-board .cell{background:#fff;color:#151a22;
+  border-right:1px solid #ccd4e2;border-bottom:1px solid #ccd4e2}
+body.game-page .game-mode .sudoku-board .cell.br{border-right:3px solid #20293a}
+body.game-page .game-mode .sudoku-board .cell.bb{border-bottom:3px solid #20293a}
+body.game-page .game-mode .sudoku-board .cell.given{background:transparent;color:#151a22;font-weight:900}
+body.game-page .game-mode .sudoku-board .cell.user{color:var(--blue);font-weight:700}
+body.game-page .game-mode .sudoku-board .cell.peer{background:#fff3d6}
+body.game-page .game-mode .sudoku-board .cell.same{background:#ffe9a8}
+body.game-page .game-mode .sudoku-board .cell.selected{background:#ffe9a8;box-shadow:inset 0 0 0 2px var(--orange)}
+body.game-page .game-mode .sudoku-board .cell.nm-on.selected{box-shadow:none}
+body.game-page .game-mode .sudoku-board .cell.cage-hl{background:#ffe9a8!important}
+body.game-page .hex-cell{fill:#fff;stroke:#ccd4e2}
+body.game-page .hex-cell.peer{fill:#fff3d6}
+body.game-page .hex-cell.same{fill:#ffe9a8}
+body.game-page .hex-cell.sel{fill:#ffe9a8;stroke:var(--orange);stroke-width:2}
+body.game-page .hex-num.user{fill:var(--blue)}
+
+/* 数和棋盘配色（覆盖 kakuro.js 注入样式，仅颜色） */
+body.game-page .kk-grid{background:#20293a;border-color:#20293a;border-radius:8px}
+body.game-page .kk-white{background:#fff;color:#151a22}
+body.game-page .kk-white:hover{background:#eef4ff}
+body.game-page .kk-white.kk-peer{background:#fff3d6}
+body.game-page .kk-white.selected{background:#ffe9a8;box-shadow:inset 0 0 0 2px var(--orange)}
+body.game-page .kk-white.filled{color:var(--blue)}
+body.game-page .kk-black{background:#20293a;color:#fff}
+body.game-page .kk-black.kk-wall{background:#20293a}
+body.game-page .kk-scroll{max-height:calc(100vh - 210px)}
+
+/* 逻辑谜题选中反馈与样板一致 */
+body.game-page .pa-cur{box-shadow:inset 0 0 0 3px var(--orange)!important}
+
+/* 移动端：堆叠不溢出，侧栏满宽，广告条与操作栏吸顶保留 */
+@media(max-width:1100px){
+  body.game-page .game-ab{flex-direction:column;padding:12px 5px 48px}
+  body.game-page .game-ab .zone-a,
+  body.game-page .game-ab .zone-c,
+  body.game-page .game-ab .zone-d{width:100%;flex:none}
+  body.game-page .game-ab .zone-d{position:static;max-height:none}
+  body.game-page .games-bottom{flex:0 0 100%}
+  body.game-page{background-image:none}
+  body.game-page .game-ab.game-mode .board-wrap{--b:min(calc(100vw - 26px),820px)}
+  body.game-page .play-head{flex-wrap:wrap}
+  body.game-page .ops-gname{font-size:15px}
+}

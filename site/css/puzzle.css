@@ -1,16 +1,29 @@
-/* puzzle.css — 数谜 ShuMi 通用逻辑谜题页样式 */
+/* puzzle.css — 数谜 ShuMi 通用逻辑谜题页样式
+   2026-12-15 游戏页改版：与 style.css 同步浅色棋盘纸（宝蓝+活力橙），深色主题适配 */
 
 :root {
-  --accent: #3E8BFF;
-  --accent-deep: #16243d;
-  --bg: #0B0F16;
-  --panel: #111826;
-  --panel-2: #0F141D;
-  --line: #243044;
-  --text: #E8ECF4;
-  --text-2: #93A1B8;
-  --good: #34D399;
-  --bad: #EF4444;
+  --accent: #1d4ed8;
+  --accent-deep: #e4ebff;
+  --bg: #f5f6f8;
+  --panel: #ffffff;
+  --panel-2: #eef1f6;
+  --line: #e0e5ee;
+  --text: #151a22;
+  --text-2: #4c5566;
+  --good: #0a9471;
+  --bad: #dc2626;
+}
+html[data-theme="dark"] {
+  --accent: #6f96ff;
+  --accent-deep: #1d2c52;
+  --bg: #0d1015;
+  --panel: #161b24;
+  --panel-2: #1c232f;
+  --line: #252e3d;
+  --text: #eef1f7;
+  --text-2: #b7c0cf;
+  --good: #2fcea5;
+  --bad: #f87171;
 }
 
 * { box-sizing: border-box; }
@@ -155,9 +168,9 @@ body { margin: 0; background: var(--bg); color: var(--text);
   height: calc(var(--depth-c, 1) * var(--cell, 26px) + 2px);
   padding: 2px 2px 0;
   box-shadow:
-    inset 0 2px 0 #6E81A0,   /* 顶端封口线（以提示数最多的那一条为界） */
-    inset 2px 0 0 #6E81A0,   /* 左边界，接棋盘左边框 */
-    inset -2px 0 0 #6E81A0;  /* 右边界，接棋盘右边框 */
+    inset 0 2px 0 #20293a,   /* 顶端封口线（以提示数最多的那一条为界） */
+    inset 2px 0 0 #20293a,   /* 左边界，接棋盘左边框 */
+    inset -2px 0 0 #20293a;  /* 右边界，接棋盘右边框 */
 }
 
 .nm-left-clues {
@@ -169,9 +182,9 @@ body { margin: 0; background: var(--bg); color: var(--text);
   height: calc(var(--rows, 10) * var(--cell, 26px) + 4px);
   padding: 2px 0 2px 2px;
   box-shadow:
-    inset 2px 0 0 #6E81A0,   /* 最左封口线（以提示数最多的那一条为界） */
-    inset 0 2px 0 #6E81A0,   /* 顶端封口线，接棋盘上边框 */
-    inset 0 -2px 0 #6E81A0;  /* 下边界，接棋盘下边框 */
+    inset 2px 0 0 #20293a,   /* 最左封口线（以提示数最多的那一条为界） */
+    inset 0 2px 0 #20293a,   /* 顶端封口线，接棋盘上边框 */
+    inset 0 -2px 0 #20293a;  /* 下边界，接棋盘下边框 */
 }
 
 /* 一列提示：整列满深度，只画右竖线（= 棋盘列线的延长），数字贴着棋盘往上叠 */
@@ -181,11 +194,11 @@ body { margin: 0; background: var(--bg); color: var(--text);
   justify-content: flex-end;
   align-items: center;
   box-sizing: border-box;
-  box-shadow: inset -1px 0 0 #46587A;
+  box-shadow: inset -1px 0 0 #ccd4e2;
   cursor: pointer;
 }
 
-.nm-col-clue.thick-r { box-shadow: inset -2px 0 0 #6E81A0; }
+.nm-col-clue.thick-r { box-shadow: inset -2px 0 0 #20293a; }
 
 /* 一行提示：整行满宽度，只画下横线（= 棋盘行线的延长），数字贴着棋盘往左排 */
 .nm-row-clue {
@@ -194,11 +207,11 @@ body { margin: 0; background: var(--bg); color: var(--text);
   justify-content: flex-end;
   align-items: center;
   box-sizing: border-box;
-  box-shadow: inset 0 -1px 0 #46587A;
+  box-shadow: inset 0 -1px 0 #ccd4e2;
   cursor: pointer;
 }
 
-.nm-row-clue.thick-b { box-shadow: inset 0 -2px 0 #6E81A0; }
+.nm-row-clue.thick-b { box-shadow: inset 0 -2px 0 #20293a; }
 
 /* 提示数字本身不带任何格子边框，直接落在延长线划出的空位里 */
 .nm-col-clue span,
@@ -211,7 +224,7 @@ body { margin: 0; background: var(--bg); color: var(--text);
   align-items: center;
   justify-content: center;
   font-size: calc(var(--cell, 26px) * 0.54);
-  color: #F2F6FC;
+  color: #151a22;
   font-weight: 700;
   font-family: "Noto Sans Mono", monospace;
   line-height: 1;
@@ -234,7 +247,7 @@ body { margin: 0; background: var(--bg); color: var(--text);
 .nm-col-clue span.done,
 .nm-row-clue span.done {
   color: var(--accent);
-  background: rgba(62, 139, 255, 0.16);
+  background: #e4ebff;
   border-radius: 3px;
 }
 
@@ -246,14 +259,14 @@ body { margin: 0; background: var(--bg); color: var(--text);
   display: grid;
   grid-template-columns: repeat(var(--cols, 10), var(--cell, 26px));
   grid-template-rows: repeat(var(--rows, 10), var(--cell, 26px));
-  border: 2px solid #6E81A0;
-  background: var(--panel);
+  border: 2px solid #20293a;
+  background: #fff;
 }
 
 .nm-cell {
-  border-right: 1px solid #46587A;
-  border-bottom: 1px solid #46587A;
-  background: var(--panel);
+  border-right: 1px solid #ccd4e2;
+  border-bottom: 1px solid #ccd4e2;
+  background: #fff;
   cursor: pointer;
   display: grid;
   place-items: center;
@@ -264,33 +277,33 @@ body { margin: 0; background: var(--bg); color: var(--text);
 
 .nm-cell.thick-r {
   border-right-width: 2px;
-  border-right-color: #6E81A0;
+  border-right-color: #20293a;
 }
 .nm-cell.thick-b {
   border-bottom-width: 2px;
-  border-bottom-color: #6E81A0;
+  border-bottom-color: #20293a;
 }
 
 /* 悬停高亮：当前行、列以及对应提示区（加深 + 暖琥珀色，明显区别于蓝色棋盘与白色填充） */
 .nm-cell.highlight {
-  box-shadow: inset 0 0 0 1000px rgba(245, 158, 11, 0.32);
+  box-shadow: inset 0 0 0 1000px rgba(255,233,168,.75);
 }
 .nm-col-clue.highlight,
 .nm-row-clue.highlight {
-  background: rgba(245, 158, 11, 0.24);
-  color: #FFE2B0;
+  background: #fff3d6;
+  color: #151a22;
 }
 
 /* 涂白（填充）格：白色面积基本不变，用内嵌 1px 细线留出边框，
    保证涂白后格线与每 5 格粗线仍然清晰可见 */
 .nm-cell.filled {
-  background: var(--text);
+  background: #20293a;
   box-shadow: inset 0 0 0 1px rgba(15, 23, 42, .38);
 }
-.nm-cell.marked { background: var(--panel-2); }
+.nm-cell.marked { background: #eef1f6; }
 .nm-cell.marked::after {
   content: "✕";
-  color: var(--text-2);
+  color: #7a8496;
   font-size: max(10px, calc(var(--cell, 26px) * 0.55));
 }
 .nm-cell.done { cursor: default; }
@@ -328,7 +341,7 @@ body { margin: 0; background: var(--bg); color: var(--text);
 }
 
 /* 历史谜题重玩列表（棋盘下方） */
-.nm-replay { margin-top: 18px; padding-top: 14px; border-top: 1px solid #46587A; max-width: 100%; }
+.nm-replay { margin-top: 18px; padding-top: 14px; border-top: 1px solid #ccd4e2; max-width: 100%; }
 .nm-replay-title { font-size: 13px; color: #9FB2CE; margin-bottom: 8px; letter-spacing: .04em; }
 .nm-replay-list { display: flex; flex-wrap: wrap; gap: 6px; }
 .nm-replay-item {
@@ -336,7 +349,7 @@ body { margin: 0; background: var(--bg); color: var(--text);
   padding: 5px 10px; font-size: 12px; cursor: pointer; transition: .15s;
 }
 .nm-replay-item:hover { background: #1d2a3a; border-color: #E85D04; color: #fff; }
-.nm-replay-empty { font-size: 12px; color: #6E81A0; }
+.nm-replay-empty { font-size: 12px; color: #20293a; }
 
 /* 历史题赞助弹窗（未赞助玩家选历史期时） */
 .sponsor-pop {
