@@ -1681,3 +1681,98 @@ body.game-page .pa-cur{box-shadow:inset 0 0 0 3px var(--orange)!important}
   body.game-page .play-head{flex-wrap:wrap}
   body.game-page .ops-gname{font-size:15px}
 }
+
+/* ============================================================
+   2026-12-16 游戏页细节一轮
+   玩法悬停弹出 / 主题入操作栏 / 操作栏对齐 / 群英阁入口配色 /
+   底部游戏卡换首页同款小卡。只动视觉层。
+   ============================================================ */
+/* 3 左栏玩法说明：只留入口按钮，悬停/点击弹出毛玻璃卡 */
+body.game-page .rules-wrap{position:relative}
+body.game-page .rules-btn{
+  width:100%;display:flex;align-items:center;gap:8px;cursor:pointer;
+  background:var(--surface);border:1px solid var(--line);border-radius:14px;
+  padding:12px;font-family:inherit;font-size:14px;font-weight:800;color:var(--ink);
+  transition:border-color .15s,color .15s;
+}
+body.game-page .rules-btn:hover{border-color:var(--blue);color:var(--blue)}
+body.game-page .rules-btn-arrow{margin-left:auto;color:var(--muted);font-size:16px;line-height:1}
+body.game-page .rules-pop{
+  position:absolute;left:calc(100% + 12px);top:0;width:308px;z-index:85;
+  background:color-mix(in srgb,var(--surface) 88%,transparent);
+  -webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);
+  border:1px solid var(--line);border-radius:16px;padding:16px 18px;
+  box-shadow:0 24px 50px -18px rgba(21,26,34,.35);
+  opacity:0;visibility:hidden;transform:translateX(-6px);
+  transition:opacity .18s,transform .18s,visibility .18s;pointer-events:none;
+}
+body.game-page .rules-wrap:hover .rules-pop,
+body.game-page .rules-wrap:focus-within .rules-pop,
+body.game-page .rules-wrap.open .rules-pop{
+  opacity:1;visibility:visible;transform:none;pointer-events:auto;
+}
+body.game-page .rules-pop .gr-title{font-family:var(--serif);font-size:16px;font-weight:900;margin:0 0 8px;color:var(--ink)}
+body.game-page .rules-pop .gr-body{font-size:13.5px;line-height:1.75;color:var(--ink2);margin:0}
+body.game-page .rules-pop .rules-more{display:inline-block;margin-top:10px;font-size:13px;font-weight:700;color:var(--blue);text-decoration:none}
+body.game-page .rules-pop .rules-more:hover{text-decoration:underline}
+/* 悬停桥：避免鼠标从按钮移到弹窗时闪退 */
+body.game-page .rules-pop::before{content:"";position:absolute;left:-12px;top:0;width:12px;height:100%}
+
+/* 6 群英阁入口：宝蓝渐变底 + 白字，奖杯与文字清晰可见 */
+body.game-page .game-ab .gb-brand.ly-entry{
+  background:linear-gradient(135deg,#1d4ed8,#17409f);border:0;color:#fff;
+  border-radius:14px;padding:14px 10px;box-shadow:0 12px 24px -14px rgba(29,78,216,.65);
+}
+body.game-page .game-ab .gb-brand.ly-entry .logo-text{color:#fff}
+body.game-page .game-ab .gb-brand.ly-entry:hover{background:linear-gradient(135deg,#2563eb,#1d4ed8);filter:brightness(1.05)}
+
+/* 4 操作栏：按钮等高、等宽分组对齐；主题切换在栏内右侧 */
+body.game-page .play-head{align-items:stretch}
+body.game-page .ops-bar .ops-row{gap:8px;flex-wrap:nowrap}
+body.game-page .ops-bar .action-btn{
+  flex:1 1 0;min-width:0;height:38px;padding:0 8px;
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;
+}
+body.game-page .ops-bar .mode-toggle{
+  flex:1.4 1 0;min-width:0;height:38px;padding:0 10px;justify-content:center;white-space:nowrap;
+}
+body.game-page .ops-bar .mode-hint{display:none}
+body.game-page .play-head .ops-theme{
+  flex:0 0 auto;align-self:stretch;display:inline-flex;align-items:center;
+  background:var(--surface2);border:1px solid var(--line);border-radius:10px;
+  padding:0 14px;font-family:inherit;font-size:13px;font-weight:700;color:var(--ink2);cursor:pointer;
+}
+body.game-page .play-head .ops-theme:hover{border-color:var(--blue);color:var(--blue)}
+/* 数和自建工具栏同规：按钮等高对齐 */
+body.game-page .kk-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
+body.game-page .kk-tools .action-btn{flex:1 1 auto;height:38px;min-width:84px}
+
+/* 5 底部游戏区：首页同款小卡网格 */
+body.game-page .games-bottom{padding:30px 18px 56px}
+body.game-page .games-bottom .gb-head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:6px}
+body.game-page .games-bottom .gb-title{font-family:var(--serif);font-size:26px;font-weight:900;color:var(--ink);margin:0}
+body.game-page .games-bottom .gb-desc{font-size:13.5px;color:var(--muted)}
+body.game-page .games-bottom .gb-sub{font-size:13px;font-weight:900;letter-spacing:.14em;color:var(--orange-ink);margin:22px 0 10px}
+body.game-page .games-bottom .gb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px}
+body.game-page .games-bottom .gb-card{
+  display:flex;flex-direction:column;gap:2px;text-decoration:none;position:relative;
+  background:var(--surface);border:1px solid var(--line);border-radius:12px;
+  padding:10px 10px 11px;transition:transform .15s,border-color .15s,box-shadow .15s;
+}
+body.game-page .games-bottom a.gb-card:hover{transform:translateY(-2px);border-color:var(--blue);box-shadow:var(--shadow)}
+body.game-page .games-bottom .gb-art{height:44px;border-radius:8px;display:flex;align-items:center;justify-content:center;
+  font-family:var(--mono);font-size:17px;font-weight:900;letter-spacing:.08em;margin-bottom:7px}
+body.game-page .games-bottom .gb-name{font-size:13.5px;font-weight:800;color:var(--ink);line-height:1.35}
+body.game-page .games-bottom .gb-en{font-size:9.5px;letter-spacing:.12em;color:var(--muted);text-transform:uppercase}
+body.game-page .games-bottom .gb-desc2{font-size:11.5px;line-height:1.5;color:var(--ink2)}
+body.game-page .games-bottom .gb-badge{position:absolute;top:6px;right:6px;font-size:10px;font-weight:800;
+  padding:2px 7px;border-radius:999px;background:var(--orange);color:#fff}
+body.game-page .games-bottom .gb-card.is-current{outline:2px solid var(--orange);outline-offset:-2px}
+body.game-page .games-bottom .gb-card.is-beta{opacity:.75}
+
+@media(max-width:1100px){
+  body.game-page .rules-pop{left:0;top:calc(100% + 8px);width:min(320px,calc(100vw - 26px))}
+  body.game-page .rules-pop::before{left:0;top:-8px;width:100%;height:8px}
+  body.game-page .ops-bar .ops-row{flex-wrap:wrap}
+  body.game-page .ops-bar .action-btn{flex:1 1 30%}
+}

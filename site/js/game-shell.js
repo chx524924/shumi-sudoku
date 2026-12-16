@@ -115,12 +115,17 @@
       '<section class="zone-a">' +
         '<div class="rail-brand">' +
           '<a class="brand" href="index.html" title="返回首页"><svg class="logo-svg" width="34" height="34" viewBox="0 0 120 120" aria-hidden="true"><rect x="12" y="32" width="42" height="42" rx="10" fill="#1d4ed8"/><text x="33" y="61" text-anchor="middle" font-size="24" font-weight="900" fill="#fff" font-family="Arial,sans-serif">1</text><rect x="48" y="12" width="42" height="42" rx="10" fill="#1d4ed8"/><text x="69" y="41" text-anchor="middle" font-size="24" font-weight="900" fill="#fff" font-family="Arial,sans-serif">2</text><rect x="30" y="68" width="42" height="42" rx="10" fill="#1d4ed8"/><text x="51" y="97" text-anchor="middle" font-size="24" font-weight="900" fill="#fff" font-family="Arial,sans-serif">3</text><rect x="68" y="50" width="42" height="42" rx="10" fill="#ff6a1a"/><text x="89" y="79" text-anchor="middle" font-size="24" font-weight="900" fill="#fff" font-family="Arial,sans-serif">?</text></svg><span class="rb-name">数谜<small>Logic Puzzles</small></span></a>' +
-          '<button class="theme-toggle" type="button" data-theme-toggle>☾ 深色</button>' +
         '</div>' +
         '<div class="user-card" id="user-card"></div>' +
-        '<div class="panel game-rules" id="game-rules">' +
-          '<h4 class="gr-title">' + esc(gameName) + ' · 玩法</h4>' +
-          '<p class="gr-body">' + esc(rules) + '</p>' +
+        '<div class="rules-wrap" id="game-rules">' +
+          '<button class="rules-btn" type="button" aria-expanded="false" aria-haspopup="true">' +
+            '<span class="rules-btn-icon" aria-hidden="true">📖</span>玩法说明<span class="rules-btn-arrow" aria-hidden="true">›</span>' +
+          '</button>' +
+          '<div class="rules-pop" role="tooltip">' +
+            '<h4 class="gr-title">' + esc(gameName) + ' · 玩法</h4>' +
+            '<p class="gr-body">' + esc(rules) + '</p>' +
+            '<a class="rules-more" href="tutorial.html">全部游戏玩法 →</a>' +
+          '</div>' +
         '</div>' +
         '<div class="panel diff-panel" id="diff-panel">' +
           '<div class="dp-head">选择难度（点击即开局）</div>' +
@@ -358,6 +363,15 @@
           head.insertBefore(outside[0], head.firstChild);
         }
         if (!head.querySelector('.ops-bar')) return;
+        if (!head.querySelector('.ops-theme')) {
+          var tb = document.createElement('button');
+          tb.className = 'theme-toggle ops-theme';
+          tb.type = 'button';
+          tb.setAttribute('data-theme-toggle', '');
+          tb.textContent = '☾ 深色';
+          head.appendChild(tb);
+          if (window.__SHUMI_THEME_SYNC__) window.__SHUMI_THEME_SYNC__();
+        }
         if (!head.querySelector('.ops-gname')) {
           var gn = document.createElement('span');
           gn.className = 'ops-gname';
@@ -549,7 +563,7 @@
     body.appendChild(ab);
     var foot = document.createElement('footer');
     foot.className = 'site-beian';
-    foot.innerHTML = '2026 数谜 ShuMi · <a class="beian" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">沪ICP备2026058405号</a>';
+    foot.innerHTML = '© 2026 我要聪明 · <a class="beian" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">沪ICP备2026058405号</a>';
     body.appendChild(foot);
     if (window.__SHUMI_THEME_SYNC__) window.__SHUMI_THEME_SYNC__();
 
@@ -562,6 +576,24 @@
     }
     // 底部游戏网格放进同一个 flex 容器：右侧栏（sticky）能一直冻结到页面最底部
     ab.appendChild(bottom);
+
+    // 玩法说明：桌面悬停显示（CSS），触屏点击切换、点外关闭
+    (function rulesPop() {
+      var wrap = ab.querySelector('.rules-wrap');
+      if (!wrap) return;
+      var btn = wrap.querySelector('.rules-btn');
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var open = wrap.classList.toggle('open');
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      });
+      document.addEventListener('click', function (e) {
+        if (!wrap.contains(e.target)) {
+          wrap.classList.remove('open');
+          btn.setAttribute('aria-expanded', 'false');
+        }
+      });
+    })();
 
     // 渲染账号卡（极简版）与底部游戏网格
     if (window.Level) Level.renderInto(ab.querySelector('#user-card'));

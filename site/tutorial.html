@@ -5,122 +5,45 @@
 <script>try{document.documentElement.dataset.theme=localStorage.getItem("shumi_theme")==="dark"?"dark":"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>玩法教程 | 数谜 ShuMi</title>
-<meta property="og:description" content="数独玩法教程：从行、列、宫排除法到唯一候选数、隐性单数等常用解题技巧，配合示例讲解标准数独与常见变形数独的入门方法。">
+<meta property="og:description" content="我要聪明网全部游戏玩法说明：数织、数和、标准数独与13种变形数独、温度计、划斜线、点灯、数回、搭桥的规则与目标，清晰明了。">
 <link rel="canonical" href="https://51congming.com/tutorial.html">
 <meta name="keywords" content="数独教程,数独怎么玩,数独技巧,数独入门,数独规则">
-<meta name="description" content="数独玩法教程：从行、列、宫排除法到唯一候选数、隐性单数等常用解题技巧，配合示例讲解标准数独与常见变形数独的入门方法。">
+<meta name="description" content="我要聪明网全部游戏玩法说明：数织、数和、标准数独与13种变形数独、温度计、划斜线、点灯、数回、搭桥的规则与目标，清晰明了。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700;900&family=Noto+Sans+SC:wght@400;500;700;900&family=JetBrains+Mono:wght@500;700&family=Fraunces:ital,opsz,wght@1,9..144,600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 <script src="js/theme.js"></script>
 <style>
-  /* 教程页专用样式 */
-  .tutorial-hero{
-    padding:60px 120px 48px;text-align:center;
-    background:radial-gradient(100% 100% at 50% -10%, rgba(62,139,255,.12), transparent 60%);
-  }
-  .tutorial-hero h1{font-size:40px;font-weight:700;margin-bottom:12px}
-  .tutorial-hero p{font-size:17px;color:var(--text-2);max-width:560px;margin:0 auto;line-height:1.7}
-
-  .toc{
-    max-width:800px;margin:0 auto;padding:24px 32px;
-    background:var(--surface);border:1px solid var(--line);border-radius:16px;
-    display:flex;flex-wrap:wrap;gap:8px 24px;
-  }
-  .toc a{font-size:14px;color:var(--accent);text-decoration:none}
-  .toc a:hover{text-decoration:underline}
-
-  .t-section{max-width:780px;margin:0 auto;padding:48px 24px}
-  .t-section h2{
-    font-size:26px;font-weight:700;display:flex;align-items:center;gap:10px;
-    margin-bottom:20px;padding-bottom:12px;border-bottom:1px solid var(--line);
-  }
-  .t-section h2 .num{
-    width:32px;height:32px;border-radius:8px;background:var(--accent);
-    color:#fff;font-size:16px;font-weight:700;
-    display:flex;align-items:center;justify-content:center;flex-shrink:0;
-  }
-  .t-section h3{font-size:18px;font-weight:600;margin:24px 0 10px;color:var(--accent)}
-  .t-section p{font-size:15px;color:var(--text-2);line-height:1.8;margin-bottom:12px}
-  .t-section ul{padding-left:20px;margin:0 0 16px}
-  .t-section li{font-size:15px;color:var(--text-2);line-height:1.8;margin-bottom:4px}
-
-  /* 规则卡片 */
-  .rule-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:20px 0}
-  .rule-card{
-    background:var(--surface);border:1px solid var(--line);border-radius:14px;
-    padding:20px;display:flex;flex-direction:column;gap:8px;
-  }
-  .rule-card .rc-icon{font-size:28px}
-  .rule-card h4{font-size:16px;font-weight:600}
-  .rule-card p{font-size:14px;color:var(--text-3);margin:0;line-height:1.6}
-
-  /* 示例棋盘 */
-  .example-board{
-    display:inline-grid;grid-template-columns:repeat(9,36px);grid-template-rows:repeat(9,36px);
-    gap:0;background:var(--surface-2);border-radius:10px;overflow:hidden;
-    border:2px solid #3C4A60;margin:16px 0;
-  }
-  .ex-cell{
-    display:flex;align-items:center;justify-content:center;
-    font-family:var(--mono);font-size:17px;font-weight:600;
-    border-right:1px solid var(--line-2);border-bottom:1px solid var(--line-2);
-  }
-  .ex-cell:nth-child(9n){border-right:none}
-  .ex-cell.br{border-right:2.5px solid #3C4A60}
-  .ex-cell.bb{border-bottom:2.5px solid #3C4A60}
-  .ex-cell:nth-last-child(-n+9){border-bottom:none}
-  .ex-cell.given{color:var(--text)}
-  .ex-cell.user{color:var(--accent)}
-  .ex-cell.highlight{background:var(--accent-soft)}
-  .ex-cell.peer{background:rgba(62,139,255,.06)}
-
-  /* 技巧列表 */
-  .tip-list{display:flex;flex-direction:column;gap:12px;margin:16px 0}
-  .tip-item{
-    background:var(--surface);border:1px solid var(--line);border-radius:12px;
-    padding:16px 20px;display:flex;gap:14px;align-items:flex-start;
-  }
-  .tip-item .ti-num{
-    width:26px;height:26px;border-radius:6px;background:var(--accent-deep);
-    color:var(--accent);font-size:13px;font-weight:700;
-    display:flex;align-items:center;justify-content:center;flex-shrink:0;
-  }
-  .tip-item h4{font-size:15px;font-weight:600;margin:0 0 4px}
-  .tip-item p{font-size:14px;color:var(--text-3);margin:0;line-height:1.6}
-
-  /* 难度说明表 */
-  .diff-table{width:100%;border-collapse:collapse;margin:16px 0}
-  .diff-table th{
-    text-align:left;font-size:13px;font-weight:600;color:var(--text-3);
-    padding:10px 14px;border-bottom:1px solid var(--line);
-  }
-  .diff-table td{
-    font-size:14px;padding:12px 14px;border-bottom:1px solid var(--line-2);
-    color:var(--text-2);
-  }
-  .diff-table tr:hover td{background:rgba(62,139,255,.03)}
-  .diff-badge-inline{
-    display:inline-block;padding:2px 8px;border-radius:4px;
-    font-size:11px;font-weight:700;
-  }
-  .db-easy{background:#13233F;color:#7DB4FF}
-  .db-mid{background:#2a1f0a;color:#FBBF24}
-  .db-hard{background:#2a0d0d;color:#F87171}
-  .db-chal{background:#1a1a2e;color:#A78BFA}
-
-  /* 底部 CTA */
-  .t-play-cta{
-    text-align:center;padding:56px 24px 80px;
-  }
-  .t-play-cta h2{font-size:28px;font-weight:700;margin-bottom:10px}
-  .t-play-cta p{font-size:15px;color:var(--text-3);margin-bottom:24px}
-
-  @media(max-width:768px){
-    .tutorial-hero,.t-section,.t-play-cta{padding-left:24px;padding-right:24px}
-    .rule-grid{grid-template-columns:1fr}
-    .diff-table{font-size:13px}
-  }
+  .tut-wrap{max-width:1720px;margin:0 auto;padding:36px 22px 70px}
+  .tut-hero{text-align:center;padding:26px 0 8px}
+  .tut-hero h1{font-family:var(--serif);font-size:clamp(30px,4vw,44px);font-weight:900;color:var(--ink);margin:0 0 10px}
+  .tut-hero p{color:var(--ink2);font-size:16px;margin:0 auto;max-width:640px;line-height:1.7}
+  .tut-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:center;margin:26px 0 8px}
+  .tut-chip{height:40px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--surface);
+    color:var(--ink2);font-family:inherit;font-size:14px;font-weight:700;cursor:pointer}
+  .tut-chip.active{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+  .tut-search{height:40px;width:230px;border-radius:999px;border:1px solid var(--line);background:var(--surface);
+    color:var(--ink);padding:0 16px;font-family:inherit;font-size:14px}
+  .tut-sec{font-size:13px;font-weight:900;letter-spacing:.16em;color:var(--orange-ink,#c24e10);margin:34px 0 12px}
+  .tut-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
+  .tut-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px;
+    display:flex;flex-direction:column;gap:8px;position:relative}
+  .tut-card:hover{border-color:var(--blue)}
+  .tut-art{height:56px;border-radius:10px;display:flex;align-items:center;justify-content:center;
+    font-family:var(--mono);font-size:21px;font-weight:900;letter-spacing:.08em}
+  .tut-name{font-size:18px;font-weight:900;color:var(--ink);margin:2px 0 0}
+  .tut-name small{font-size:11px;letter-spacing:.12em;color:var(--muted);text-transform:uppercase;margin-left:6px}
+  .tut-goal{font-size:14px;font-weight:700;color:var(--blue);margin:0;line-height:1.6}
+  .tut-rules{margin:0;padding-left:18px}
+  .tut-rules li{font-size:13.5px;line-height:1.75;color:var(--ink2)}
+  .tut-play{margin-top:auto;padding-top:8px}
+  .tut-play a{display:inline-flex;align-items:center;height:38px;padding:0 18px;border-radius:10px;
+    background:var(--blue);color:#fff;font-size:14px;font-weight:800;text-decoration:none}
+  .tut-play a:hover{filter:brightness(1.08)}
+  .tut-badge{position:absolute;top:10px;right:10px;font-size:11px;font-weight:800;padding:3px 9px;
+    border-radius:999px;background:var(--orange,#ff6a1a);color:#fff}
+  .tut-beta-note{font-size:13px;color:var(--muted)}
+  @media(max-width:620px){.tut-grid{grid-template-columns:1fr}.tut-search{width:100%}}
 </style>
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#0e1116">
@@ -130,286 +53,154 @@
   <link rel="apple-touch-icon" href="icon.svg">
 </head>
 <body>
-
-<!-- 顶栏 -->
 <div class="game-top">
   <a class="logo" href="index.html">
     <svg class="logo-svg" width="40" height="40" viewBox="0 0 120 120" aria-hidden="true"><rect x="12" y="32" width="42" height="42" rx="10" fill="#1d4ed8"/><text x="33" y="61" text-anchor="middle" font-size="24" font-weight="900" fill="#fff" font-family="Arial,sans-serif">1</text><rect x="48" y="12" width="42" height="42" rx="10" fill="#1d4ed8"/><text x="69" y="41" text-anchor="middle" font-size="24" font-weight="900" fill="#fff" font-family="Arial,sans-serif">2</text><rect x="30" y="68" width="42" height="42" rx="10" fill="#1d4ed8"/><text x="51" y="97" text-anchor="middle" font-size="24" font-weight="900" fill="#fff" font-family="Arial,sans-serif">3</text><rect x="68" y="50" width="42" height="42" rx="10" fill="#ff6a1a"/><text x="89" y="79" text-anchor="middle" font-size="24" font-weight="900" fill="#fff" font-family="Arial,sans-serif">?</text></svg>
     <span class="logo-text">数谜</span>
   </a>
   <div style="display:flex;gap:16px;align-items:center">
-    <a class="btn btn-primary" href="sudoku.html" style="padding:8px 20px;font-size:14px">开始玩数独</a>
+    <button class="theme-toggle" type="button" data-theme-toggle>☾ 深色</button>
     <a class="btn btn-ghost" href="index.html" style="padding:8px 14px;font-size:14px">返回首页</a>
   </div>
 </div>
 
-<!-- Hero -->
-<div class="tutorial-hero">
-  <h1>数独玩法教程</h1>
-  <p>从零开始学会数独。不需要数学天赋，只需要逻辑和一点点耐心。</p>
-</div>
-
-<!-- 目录 -->
-<div class="wrap" style="margin-top:-20px">
-  <div class="toc">
-    <span style="font-size:13px;color:var(--text-3);width:100%;margin-bottom:4px">快速跳转</span>
-    <a href="#rules">基本规则</a>
-    <a href="#howto">怎么玩</a>
-    <a href="#tips">解题技巧</a>
-    <a href="#difficulty">难度说明</a>
-    <a href="#notes">笔记功能</a>
+<main class="tut-wrap">
+  <div class="tut-hero">
+    <h1>玩法说明</h1>
+    <p>全部 21 款游戏的规则都在这里：先看一句话目标，再看核心规则，点「去玩」直接开局。数独家族都以标准数独为底，只多一条变形规则。</p>
   </div>
-</div>
-
-<!-- ===== 1. 基本规则 ===== -->
-<div class="t-section" id="rules">
-  <h2><span class="num">1</span> 基本规则</h2>
-  <p>数独是一个 9×9 的方格游戏，目标很简单：<strong>让每一行、每一列、每一个 3×3 的粗线宫格内，数字 1–9 各出现一次，不重复、不遗漏。</strong></p>
-
-  <div class="rule-grid">
-    <div class="rule-card">
-      <span class="rc-icon">&#128200;</span>
-      <h4>行规则</h4>
-      <p>每一行（横向 9 格）必须包含 1–9，每个数字只能出现一次。</p>
-    </div>
-    <div class="rule-card">
-      <span class="rc-icon">&#128200;</span>
-      <h4>列规则</h4>
-      <p>每一列（纵向 9 格）必须包含 1–9，每个数字只能出现一次。</p>
-    </div>
-    <div class="rule-card">
-      <span class="rc-icon">&#128200;</span>
-      <h4>宫规则</h4>
-      <p>每个 3×3 的粗线宫格（共 9 个）必须包含 1–9，不重复。</p>
-    </div>
-    <div class="rule-card">
-      <span class="rc-icon">&#128161;</span>
-      <h4>给定数字</h4>
-      <p>题目开始时已经填好的数字不能修改，它们是你推理的起点。</p>
-    </div>
+  <div class="tut-bar" id="tut-bar">
+    <button class="tut-chip active" type="button" data-filter="all">全部 21 款</button>
+    <button class="tut-chip" type="button" data-filter="logic">逻辑数谜</button>
+    <button class="tut-chip" type="button" data-filter="sudoku">数独家族</button>
+    <button class="tut-chip" type="button" data-filter="beta">内测中</button>
+    <input class="tut-search" id="tut-search" type="search" placeholder="搜游戏名，如：杀手">
   </div>
+  <div id="tut-list"></div>
+</main>
 
-  <h3>示例棋盘</h3>
-  <p>下面是一盘简化示例。注意观察：每一行、每一列、每个 3×3 宫内都没有重复数字。</p>
-  <div class="example-board">
-    <!-- Row 1 -->
-    <div class="ex-cell given br">5</div><div class="ex-cell given">3</div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given">7</div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given bb">9</div>
-    <!-- Row 2 -->
-    <div class="ex-cell given br">6</div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given">1</div><div class="ex-cell given">9</div><div class="ex-cell given">5</div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given bb"></div>
-    <!-- Row 3 -->
-    <div class="ex-cell given br"></div><div class="ex-cell given">9</div><div class="ex-cell given">8</div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given">6</div><div class="ex-cell given bb"></div>
-    <!-- Row 4 -->
-    <div class="ex-cell given br bb">8</div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given">6</div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given bb">3</div>
-    <!-- Row 5 -->
-    <div class="ex-cell given br">4</div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given">8</div><div class="ex-cell user highlight">3</div><div class="ex-cell given"></div><div class="ex-cell given"></td><div class="ex-cell given"></div><div class="ex-cell given bb">1</div>
-    <!-- Row 6 -->
-    <div class="ex-cell given br">7</div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given">2</div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given bb">6</div>
-    <!-- Row 7 -->
-    <div class="ex-cell given br bb"></div><div class="ex-cell given">6</div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given">2</div><div class="ex-cell given">8</div><div class="ex-cell given"></div>
-    <!-- Row 8 -->
-    <div class="ex-cell given br"></div><div class="ex-cell given"></div><div class="ex-cell given"></div><div class="ex-cell given">4</div><div class="ex-cell given">1</div><div class="ex-cell given">9</div><div class="ex-cell given"></td><div class="ex-cell given"></div><div class="ex-cell given bb">5</div>
-    <!-- Row 9 -->
-    <div class="ex-cell given br"></div><div class="ex-cell given"></td><div class="ex-cell given"></td><div class="ex-cell given"></td><div class="ex-cell user peer">8</div><td class="ex-cell given"></td><td class="ex-cell given">1</td><td class="ex-cell given">7</td><td class="ex-cell given">9</td>
-  </div>
-  <p style="font-size:13px;color:var(--text-3)">蓝色高亮 = 你填入的数字 | 浅蓝背景 = 同行/同列/同宫提示</p>
-</div>
-
-<!-- ===== 2. 怎么玩 ===== -->
-<div class="t-section" id="howto">
-  <h2><span class="num">2</span> 怎么开始一局</h2>
-
-  <h3>第一步：选择难度</h3>
-  <p>在数独页面顶部选择适合你的难度级别：</p>
-  <ul>
-    <li><strong>入门</strong> — 挖空少，大量给定数字，适合第一次接触数独</li>
-    <li><strong>简单 / 中等 / 困难</strong> — 逐步增加挖空数量，需要更多推理</li>
-    <li><strong>每日 / 每周 / 每月数独</strong> — 挑战模式，难度超过常规「困难」，适合有经验的玩家</li>
-  </ul>
-
-  <h3>第二步：观察与填数</h3>
-  <ul>
-    <li><strong>点击格子</strong>选中它（蓝色高亮），然后点击下方数字键盘或按键盘 1–9 填入数字</li>
-    <li><strong>再次点击相同数字</strong>可以擦除它</li>
-    <li>如果不确定，开启<strong>笔记模式</strong>，在格子里记录候选数</li>
-  </ul>
-
-  <h3>第三步：利用辅助功能</h3>
-  <ul>
-    <li><strong>提示</strong>：随机填入一个正确数字（每局 3 次）</li>
-    <li><strong>撤销</strong>：回退上一步操作</li>
-    <li><strong>检查</strong>：标记所有错误的格子为红色</li>
-    <li><strong>高亮</strong>：自动高亮同行/同列/同宫和相同数字的格子</li>
-  </ul>
-
-  <h3>胜利条件</h3>
-  <p>填满所有 81 个格子，且<strong>错误不超过 3 个</strong>，即视为完成。错误越少、用时越短，排名越靠前。</p>
-</div>
-
-<!-- ===== 3. 解题技巧 ===== -->
-<div class="t-section" id="tips">
-  <h2><span class="num">3</span> 解题技巧</h2>
-  <p>数独不需要猜测——每一步都可以通过逻辑推导出来。以下是几个最常用的技巧：</p>
-
-  <div class="tip-list">
-    <div class="tip-item">
-      <span class="ti-num">1</span>
-      <div>
-        <h4>唯一候选数法（Naked Single）</h4>
-        <p>如果一个格子的同行、同列、同宫已经出现了 8 个不同数字，那么这个格子只能填剩下的那个数字。这是最基本的技巧。</p>
-      </div>
-    </div>
-    <div class="tip-item">
-      <span class="ti-num">2</span>
-      <div>
-        <h4>排除法（Hidden Single）</h4>
-        <p>在某一行/列/宫中，如果某个数字只能放在一个位置（其他位置都被同行/列/宫的已有数字排除了），那它就属于这里。</p>
-      </div>
-    </div>
-    <div class="tip-item">
-      <span class="ti-num">3</span>
-      <div>
-        <h4>数对法（Naked Pairs）</h4>
-        <p>如果某行/列/宫中有两个格子都只能填同样的两个候选数（比如都只能是 3 或 7），那么这两个数字就被"锁定"在这两个格里了，该区域的其他格子不能再填 3 或 7。</p>
-      </div>
-    </div>
-    <div class="tip-item">
-      <span class="ti-num">4</span>
-      <div>
-        <h4>区块排除（Box/Line Reduction）</h4>
-        <p>如果某个数字在某一行/列中只能出现在某个 3×3 宫内的两个或三个格子里，那么这个宫的其他行/列就可以排除这个数字了。</p>
-      </div>
-    </div>
-    <div class="tip-item">
-      <span class="ti-num">5</span>
-      <div>
-        <h4>从"只有一个解的地方"开始</h4>
-        <p>不要试图从头到尾按顺序填。先扫描整个棋盘，找到最容易确定的格子（候选数最少或唯一的位置），从这里开始会事半功倍。</p>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- ===== 4. 难度说明 ===== -->
-<div class="t-section" id="difficulty">
-  <h2><span class="num">4</span> 难度说明</h2>
-  <p>不同难度的区别在于<strong>初始给定数字的数量</strong>。给定越少，需要推理的步骤越多，难度越高。</p>
-
-  <table class="diff-table">
-    <thead>
-      <tr>
-        <th>难度</th>
-        <th>类型</th>
-        <th>给定数字约</th>
-        <th>需填数字</th>
-        <th>预计用时</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td><strong>入门</strong></td>
-        <td><span class="diff-badge-inline db-easy">常规</span></td>
-        <td>46 个</td>
-        <td>35 格</td>
-        <td>5–10 分钟</td>
-      </tr>
-      <tr>
-        <td><strong>简单</strong></td>
-        <td><span class="diff-badge-inline db-easy">常规</span></td>
-        <td>36 个</td>
-        <td>45 格</td>
-        <td>10–15 分钟</td>
-      </tr>
-      <tr>
-        <td><strong>中等</strong></td>
-        <td><span class="diff-badge-inline db-mid">常规</span></td>
-        <td>29 个</td>
-        <td>52 格</td>
-        <td>15–25 分钟</td>
-      </tr>
-      <tr>
-        <td><strong>困难</strong></td>
-        <td><span class="diff-badge-inline db-mid">常规</span></td>
-        <td>23 个</td>
-        <td>58 格</td>
-        <td>25–45 分钟</td>
-      </tr>
-      <tr>
-        <td><strong>每日数独</strong></td>
-        <td><span class="diff-badge-inline db-chal">挑战</span></td>
-        <td>19 个</td>
-        <td>62 格</td>
-        <td>30–60 分钟</td>
-      </tr>
-      <tr>
-        <td><strong>每周数独</strong></td>
-        <td><span class="diff-badge-inline db-chal">挑战</span></td>
-        <td>16 个</td>
-        <td>65 格</td>
-        <td>45–90 分钟</td>
-      </tr>
-      <tr>
-        <td><strong>每月数独</strong></td>
-        <td><span class="diff-badge-inline db-chal">挑战</span></td>
-        <td>13 个</td>
-        <td>68 格</td>
-        <td>60–120 分钟</td>
-      </tr>
-    </tbody>
-  </table>
-</div>
-
-<!-- ===== 5. 笔记功能 ===== -->
-<div class="t-section" id="notes">
-  <h2><span class="num">5</span> 笔记功能</h2>
-  <p>当某个格子无法确定唯一答案时，可以使用<strong>笔记模式</strong>记录候选数：</p>
-  <ul>
-    <li>点击右侧面板中的「笔记模式」开关将其打开</li>
-    <li>选中一个空白格子后，点击数字键盘上的数字，该数字会以小字形式记在格子里</li>
-    <li>再次点击已记录的数字可以取消它</li>
-    <li>当你在非笔记模式下填入一个确定数字时，该格子的笔记会被自动清除</li>
-  </ul>
-  <p>笔记是高级玩家的必备工具——它能帮你同时追踪多个可能性，避免遗漏。</p>
-</div>
-
-<!-- 底部 CTA -->
-<div class="t-play-cta">
-  <h2>看懂了吗？来试一局吧</h2>
-  <p>理论再多不如动手实践。从「入门」开始，十分钟你就会上瘾。</p>
-  <a class="btn btn-primary" href="sudoku.html" style="padding:14px 36px;font-size:16px">开始数独</a>
-</div>
-
-<!-- 页脚 -->
 <div class="footer">
-  <div class="footer-top">
-    <div class="brand-col">
-      <div class="brand-logo">数谜</div>
-      <div class="brand-tag">爱健康，多动脑 · 数谜出品</div>
-    </div>
-    <div class="footer-links">
-      <div class="footer-col">
-        <div class="ct">帮助</div>
-        <a href="tutorial.html">玩法教程</a>
-        <a href="index.html#games">数谜大集合</a>
-      </div>
-      <div class="footer-col">
-        <div class="ct">关于</div>
-        <a href="index.html#about">关于我们</a>
-        <a href="index.html#about">联系我们</a>
-        <a href="privacy.html">隐私政策</a>
-        <a href="terms.html">服务条款</a>
-      </div>
-    </div>
-  </div>
   <div class="footer-bottom">
-    <span>2026 数谜 ShuMi · 保留所有权利</span>
+    <span>© 2026 我要聪明 · 保留所有权利</span>
     <span><a class="beian" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">沪ICP备2026058405号</a></span>
   </div>
 </div>
 
-  <script>
-  if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){});});}
-  </script>
-<section class="page-intro" data-seo-intro><strong>关于数独玩法教程</strong>　数独玩法教程：从行、列、宫排除法到唯一候选数、隐性单数等常用解题技巧，配合示例讲解标准数独与常见变形数独的入门方法。 更多规则与技巧见<a href="tutorial.html">玩法教程</a>。</section>
-<script>document.addEventListener("DOMContentLoaded",function(){var b=document.createElement("button");b.className="theme-toggle";b.type="button";b.setAttribute("data-theme-toggle","");b.textContent="☾ 深色";b.style.cssText="position:fixed;right:16px;bottom:16px;z-index:90";document.body.appendChild(b);if(window.__SHUMI_THEME_SYNC__)window.__SHUMI_THEME_SYNC__();});</script>
+<script>
+/* 玩法数据（唯一维护点）：新游戏正式上线时在此追加一条即可，
+   group: logic 逻辑数谜 / sudoku 数独家族；beta:true 为内测中，开放后去掉 beta。
+   规则文案须与游戏代码一致，改规则时同步改这里。 */
+var GAMES = [
+  {key:'nonogram',group:'logic',name:'数织',en:'Nonogram',url:'nonogram.html',art:'▦',bg:'#e4ebff',fg:'#1d4ed8',
+   goal:'按数字提示涂黑格子，还原隐藏的像素图案。',
+   rules:['每行、每列边缘的数字表示该行/列中连续涂黑格的段长，按顺序排列','相邻两段黑格之间至少留一格空白','左键涂黑、右键打叉标记空白，可拖动连续标记','5×5 到 50×50，另有每日/每周/每月谜题']},
+  {key:'kakuro',group:'logic',name:'数和',en:'Kakuro',url:'kakuro.html',art:'∑',bg:'#fff4ec',fg:'#c24e10',
+   goal:'把 1–9 填进白格，让每一段的和等于提示数。',
+   rules:['黑格斜线右上是右侧一段的和，左下是下方一段的和','同一段（连续白格）内数字不能重复','每格只能填 1–9','6×6 到 30×30 三档难度；每日 40×40、每周 50×50、每月 60×60']},
+  {key:'thermometers',group:'logic',beta:true,name:'温度计',en:'Thermometers',url:'thermometers.html',art:'🌡',bg:'#fdeae5',fg:'#c2410c',
+   goal:'给每支温度计注水，满足行列边上的计数。',
+   rules:['水银从球泡一端开始填充，必须连续、不能跳格','行/列边缘数字表示该行/列被水银填满的格数','有直管与弯曲管两种题型','4×4 到 30×30，另有每日/每周/每月谜题']},
+  {key:'slant',group:'logic',beta:true,name:'划斜线',en:'Slant',url:'slant.html',art:'╱╲',bg:'#e2f4ee',fg:'#0a7d6c',
+   goal:'每格画一条斜线，让角上的数字全部对上。',
+   rules:['每个格子画一条斜线：╱ 或 ╲','格子角上的数字表示交汇到该角的斜线数量','斜线不能围成封闭的环','5×5 到 20×20，另有每日/每周/每月谜题']},
+  {key:'lightup',group:'logic',beta:true,name:'点灯',en:'Light Up',url:'lightup.html',art:'💡',bg:'#fdf0da',fg:'#b45309',
+   goal:'在空格放灯泡，照亮整盘每一格。',
+   rules:['灯泡沿横竖方向照亮，直到被黑格挡住','两盏灯不能互相照到（同一行/列无黑格相隔不行）','黑格上的数字表示其上下左右相邻格中需要的灯数','7×7 到 50×40，另有每日/每周/每月谜题']},
+  {key:'slitherlink',group:'logic',beta:true,name:'数回',en:'Slitherlink',url:'slitherlink.html',art:'⬡',bg:'#ede8fd',fg:'#6d4bd8',
+   goal:'沿格点连出一条不交叉、不分叉的闭合回路。',
+   rules:['回路沿格子边走，最终首尾相连成一个环','格内数字表示该格四条边中被回路经过的边数（0–3）','没有数字的格子边数不限','5×5 到 25×30，另有每日/每周/每月谜题']},
+  {key:'bridges',group:'logic',beta:true,name:'搭桥',en:'Bridges',url:'bridges.html',art:'⚉',bg:'#e4ebff',fg:'#1d4ed8',
+   goal:'在数字岛之间搭桥，把所有岛连成一片。',
+   rules:['桥只能横向或纵向搭，两岛之间最多 2 座桥','桥不能交叉，也不能穿过其他岛','岛上数字表示连到该岛的桥的总数','最终所有岛必须连通成一个整体','7×7 到 25×25，另有每日/每周/每月谜题']},
+  {key:'sudoku',group:'sudoku',name:'标准数独',en:'Classic',url:'sudoku.html',art:'9×9',bg:'#e4ebff',fg:'#1d4ed8',
+   goal:'让每行、每列、每宫都是 1–9 各一次。',
+   rules:['9×9 棋盘，填入 1–9','每一行、每一列数字不重复','每个 3×3 粗线宫内数字不重复','题目给定的数字不能修改']},
+  {key:'genius',group:'sudoku',name:'九联数独',en:'Genius',url:'genius.html',art:'21²',bg:'#e8ebf1',fg:'#151a22',
+   goal:'九张标准数独拼成一张 21×21 大盘，全部解完。',
+   rules:['9 张 9×9 数独以 3×3 拼接，相邻子盘共享边界宫','每张子盘各自满足行、列、宫 1–9 不重复','共享的「重复宫」数字被相邻两张数独共用，牵一发动全身']},
+  {key:'killer',group:'sudoku',name:'杀手数独',en:'Killer',url:'killer.html',art:'∑9',bg:'#fdeae5',fg:'#c2410c',
+   goal:'标准数独之外，每个虚线笼的和也要对上。',
+   rules:['先满足标准数独：行、列、宫 1–9 不重复','虚线笼内数字之和等于笼角的小数字','同一笼内数字不能重复']},
+  {key:'vx',group:'sudoku',name:'VX 数独',en:'VX',url:'vx.html',art:'VX',bg:'#ede8fd',fg:'#6d4bd8',
+   goal:'看相邻格之间的 V / X 标记推数字。',
+   rules:['先满足标准数独规则','相邻两格标 V，两数之和为 5；标 X，和为 10','没有标记的相邻两格，和不能是 5 也不能是 10']},
+  {key:'outside',group:'sudoku',name:'外提示数 3',en:'Outside',url:'outside.html',art:'↥3',bg:'#fbe7f0',fg:'#be185d',
+   goal:'盘外提示决定每行每列开头三格装什么。',
+   rules:['先满足标准数独规则','棋盘外围每行/每列给出 3 个数字','这 3 个数字必须出现在该行/列的前 3 格中，顺序不限']},
+  {key:'consecutive',group:'sudoku',name:'连续数独',en:'Consecutive',url:'consecutive.html',art:'3·4',bg:'#e2f4ee',fg:'#0a7d6c',
+   goal:'标记处相邻差 1，没标记处绝不差 1。',
+   rules:['先满足标准数独规则','有白点/短线标记的相邻两格，数字相差恰好 1','没有标记的相邻两格，数字差不能是 1']},
+  {key:'nonconsecutive',group:'sudoku',name:'不连续数独',en:'Nonconsecutive',url:'nonconsecutive.html',art:'1≠2',bg:'#e4ebff',fg:'#1d4ed8',
+   goal:'所有相邻格都不能是连续数字。',
+   rules:['先满足标准数独规则','任意上下左右相邻的两格，数字差不能是 1']},
+  {key:'jigsaw',group:'sudoku',name:'锯齿数独',en:'Jigsaw',url:'jigsaw.html',art:'🧩',bg:'#fdf0da',fg:'#b45309',
+   goal:'宫的形状不规则，推理路线全变。',
+   rules:['每一行、每一列 1–9 不重复','9 个不规则锯齿区域（代替 3×3 宫）内各填 1–9 不重复']},
+  {key:'diagonal',group:'sudoku',name:'对角线数独',en:'Sudoku X',url:'diagonal.html',art:'✕',bg:'#e2f4ee',fg:'#0a7d6c',
+   goal:'标准数独再加上两条长对角线。',
+   rules:['先满足标准数独规则','两条长对角线（左上-右下、右上-左下）也各填 1–9 不重复']},
+  {key:'pyramid',group:'sudoku',name:'金字塔数独',en:'Pyramid',url:'pyramid.html',art:'△',bg:'#fdf0da',fg:'#b45309',
+   goal:'标准数独再加上四个金字塔区域。',
+   rules:['先满足标准数独规则','盘面 4 个金字塔形阴影区域内各填 1–9 不重复']},
+  {key:'pyramid-diag',group:'sudoku',name:'金字塔对角线',en:'Pyramid X',url:'pyramid-diag.html',art:'△✕',bg:'#fdeae5',fg:'#c2410c',
+   goal:'金字塔区域与对角线约束叠加。',
+   rules:['先满足标准数独规则','4 个金字塔区域各填 1–9 不重复','两条长对角线也各填 1–9 不重复']},
+  {key:'honeycomb',group:'sudoku',name:'蜂巢数独',en:'Honeycomb',url:'honeycomb.html',art:'⬢',bg:'#fdf0da',fg:'#b45309',
+   goal:'61 格蜂窝盘，每条线都是连续数字。',
+   rules:['六边形蜂窝盘共 61 格','横向行、左斜列、右斜列三个方向各成一条线','每条线里的数字互不重复，且恰好组成一组连续数字（不一定从 1 开始，如 3,5,4,6,7）']},
+  {key:'windoku',group:'sudoku',name:'窗口数独',en:'Windoku',url:'windoku.html',art:'⊞',bg:'#e4ebff',fg:'#1d4ed8',
+   goal:'标准数独再加上四个窗口区域。',
+   rules:['先满足标准数独规则','盘面 4 个阴影 3×3 窗口区域内各填 1–9 不重复']},
+  {key:'window-diag',group:'sudoku',name:'窗口对角线',en:'Window X',url:'window-diag.html',art:'⊞✕',bg:'#ede8fd',fg:'#6d4bd8',
+   goal:'窗口区域与对角线约束叠加。',
+   rules:['先满足标准数独规则','4 个窗口区域各填 1–9 不重复','两条长对角线也各填 1–9 不重复']}
+];
+
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function card(g){
+  return '<article class="tut-card" data-group="'+g.group+'" data-beta="'+(g.beta?1:0)+'" data-name="'+esc(g.name+g.en)+'">'
+    +(g.beta?'<span class="tut-badge">内测中</span>':'')
+    +'<div class="tut-art" style="background:'+g.bg+';color:'+g.fg+'">'+g.art+'</div>'
+    +'<h3 class="tut-name">'+esc(g.name)+'<small>'+esc(g.en)+'</small></h3>'
+    +'<p class="tut-goal">'+esc(g.goal)+'</p>'
+    +'<ul class="tut-rules">'+g.rules.map(function(r){return '<li>'+esc(r)+'</li>';}).join('')+'</ul>'
+    +'<div class="tut-play">'+(g.beta?'<span class="tut-beta-note">内测中，正式开放后可玩</span>':'<a href="'+g.url+'">去玩 →</a>')+'</div>'
+    +'</article>';
+}
+function render(){
+  var logic=GAMES.filter(function(g){return g.group==='logic';});
+  var sudoku=GAMES.filter(function(g){return g.group==='sudoku';});
+  document.getElementById('tut-list').innerHTML =
+    '<div class="tut-sec" data-sec="logic">逻辑数谜 · '+logic.length+' 款</div><div class="tut-grid" data-grid="logic">'
+    +logic.map(card).join('')+'</div>'
+    +'<div class="tut-sec" data-sec="sudoku">数独家族 · '+sudoku.length+' 款</div><div class="tut-grid" data-grid="sudoku">'
+    +sudoku.map(card).join('')+'</div>';
+}
+render();
+
+var filter='all', query='';
+function apply(){
+  document.querySelectorAll('.tut-card').forEach(function(c){
+    var ok=(filter==='all'||c.dataset.group===filter||(filter==='beta'&&c.dataset.beta==='1'))
+      &&(!query||c.dataset.name.toLowerCase().indexOf(query)>=0);
+    c.style.display=ok?'':'none';
+  });
+  document.querySelectorAll('[data-sec]').forEach(function(sec){
+    var grid=document.querySelector('[data-grid="'+sec.dataset.sec+'"]');
+    var any=[].some.call(grid.children,function(c){return c.style.display!=='none';});
+    sec.style.display=any?'':'none'; grid.style.display=any?'':'none';
+  });
+}
+document.getElementById('tut-bar').addEventListener('click',function(e){
+  var b=e.target.closest('.tut-chip'); if(!b)return;
+  document.querySelectorAll('.tut-chip').forEach(function(x){x.classList.remove('active');});
+  b.classList.add('active'); filter=b.dataset.filter; apply();
+});
+document.getElementById('tut-search').addEventListener('input',function(e){
+  query=e.target.value.trim().toLowerCase(); apply();
+});
+</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){});});}</script>
+<section class="page-intro" data-seo-intro><strong>关于玩法说明</strong>　我要聪明网全部游戏玩法：数织、数和、标准数独与变形数独、温度计、划斜线、点灯、数回、搭桥的规则与目标。</section>
 </body>
 </html>
