@@ -2605,9 +2605,10 @@
 .kk-cell{width:var(--kk);height:var(--kk);box-sizing:border-box;position:relative;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:calc(var(--kk) * 0.46);background:#fff;color:#1c2430;border-radius:0;}
 .kk-white{cursor:pointer;transition:background .12s,box-shadow .12s;}
 .kk-white:hover{background:#eef4ff;}
-/* 选中格：数独同款的「细蓝线」贴边框（1.5px 内环），不挤占内容空间 */
-/* 选中格：黄底（与数统一致 #FFE9A8）+ 蓝色 1.5px 细环，不压数字 */
-.kk-white.selected{background:#FFE9A8;box-shadow:inset 0 0 0 1px #3E8BFF;}
+/* 选中格：黄底 + 活力橙 1px 实线。线画在格外 1px 网格缝上（::after inset:-1px 与格线重合），
+   格内零占用，大棋盘不挡候选数；旧版 inset 内环紧挨深色网格缝，视觉叠成粗框。 */
+.kk-white.selected{background:#FFE9A8;box-shadow:none;}
+.kk-white.selected::after{content:'';position:absolute;inset:-1px;box-sizing:border-box;border:1px solid #FF6A1A;pointer-events:none;z-index:3;}
 /* ③ 当前行和列：选中格所在的横向段 + 纵向段（不跨越到别的笼子） */
 .kk-white.kk-peer{background:#FFD966;}
 /* 填入的确认数字：与「标准数独」玩家数字同色（浅色盘 #1A73E8 / 加粗） */
@@ -2615,12 +2616,12 @@
 /* ① 同一笼内重复数字标红 */
 .kk-white.kk-dup{color:#DC2626;}
 .kk-white.done{background:#e8f7ee;color:#1a7f43;}
-/* 笔记模式开：关掉蓝色实环，改用「覆盖格线本身」的红色细虚线框 */
+/* 笔记模式选中：与普通选中三重区分——浅蓝底 + 亮蓝 1px 虚线（普通为黄底+橙实线）。
+   虚线同样画在格外网格缝上（inset:-1px），格内零占用；亮蓝 #3E8BFF 在深色网格缝上对比度约4.4，
+   深宝蓝 #1D4ED8 只有约2.2 会看不清，故不用。 */
 .kk-white.nm-on{outline:none;}
-/* 虚线用绝对定位伪元素贴在格子最外沿（与格线重合），完全不占格子内部空间；
-   z-index 保证虚线压在候选数之上，但只在最外 1px，不遮数字 */
-.kk-white.nm-on.selected{background:#FFE9A8;box-shadow:none;outline:none;}
-.kk-white.nm-on.selected::after{content:'';position:absolute;inset:0;box-sizing:border-box;border:1px dashed #EF4444;pointer-events:none;z-index:2;}
+.kk-white.nm-on.selected{background:#E4EBFF;box-shadow:none;outline:none;}
+.kk-white.nm-on.selected::after{content:'';position:absolute;inset:-1px;box-sizing:border-box;border:1px dashed #3E8BFF;pointer-events:none;z-index:3;}
 /* 提示格：黑底白字（对齐参考站） */
 .kk-black{background:#20293a;color:#eef3fa;}
 /* 无提示数的纯墙：更深，不画斜线 */

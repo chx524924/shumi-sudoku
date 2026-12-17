@@ -1799,3 +1799,18 @@ body.variant-killer .game-mode .sudoku-board .notes{
   padding:20% 8% 8% 22%;
   font-size:calc(var(--b,540px) * 0.018);
 }
+
+/* ============================================================
+   2026-12-17 数和选中/笔记框改最细且可区分
+   普通选中：黄底 + 活力橙 1px 实线；笔记选中：浅蓝底 + 亮蓝 1px 虚线。
+   两框都用 ::after 画在格外 1px 网格缝上（inset:-1px 与格线重合），
+   格内零占用，30/40/50/60 大棋盘不挡候选数。
+   旧版选中是格内 1px 内环紧挨深色网格缝，视觉叠成约2px粗框；
+   笔记红虚线贴格内沿且与普通选中同为黄底，两者难分。
+   亮蓝 #3E8BFF 在深色网格缝(#20293a)上对比度约4.4，深宝蓝仅约2.2。
+   （kakuro.js 注入样式已同步，本层负责压过上方 2px/1px 内环旧规则。）
+   ============================================================ */
+body.game-page .kk-white.selected{background:#ffe9a8;box-shadow:none}
+body.game-page .kk-white.selected::after{content:'';position:absolute;inset:-1px;box-sizing:border-box;border:1px solid var(--orange);pointer-events:none;z-index:3}
+body.game-page .kk-white.nm-on.selected{background:#e4ebff;box-shadow:none;outline:none}
+body.game-page .kk-white.nm-on.selected::after{content:'';position:absolute;inset:-1px;box-sizing:border-box;border:1px dashed #3e8bff;pointer-events:none;z-index:3}

@@ -89,7 +89,8 @@
         if (m.type === 'con') {
           svg.appendChild(el('circle', { cx: x, cy: y, r: 4.5, fill: '#0E9F6E', stroke: '#fff', 'stroke-width': 1.2 }));
         } else {
-          const t = el('text', { x: x, y: y + 7, 'font-family': 'Noto Sans SC,sans-serif', 'font-size': 18, 'font-weight': 700, fill: m.type === 'V' ? '#0E9F6E' : '#2563EB', 'text-anchor': 'middle' });
+          // 字号 16（原 18）：字母半宽约 6px，候选字形距格边约 8px，间隙由约1.3px放宽到约2px，不贴候选数
+          const t = el('text', { x: x, y: y + 6, 'font-family': 'Noto Sans SC,sans-serif', 'font-size': 16, 'font-weight': 700, fill: m.type === 'V' ? '#0E9F6E' : '#2563EB', 'text-anchor': 'middle' });
           t.textContent = m.type; svg.appendChild(t);
         }
       }
