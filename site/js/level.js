@@ -49,11 +49,15 @@ window.Level = (function () {
     return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
   /* 极简玩家卡：只保留昵称 + 等级 + 进度条（无图标、无称谓、无 XP 文案）
-   * 昵称即「我的档案」入口（点左上角用户名直达本页） */
-  function loggedCard(i) {
+   * 默认昵称即「我的档案」入口；首页传 linkName:false 时只展示不跳转
+   * （首页个人中心入口在顶部「当前：用户名」处）。 */
+  function loggedCard(i, linkName) {
+    var nameHtml = linkName === false
+      ? '<span class="uc-name">' + esc(Auth.getName()) + '</span>'
+      : '<a class="uc-name uc-name-link" href="profile.html" title="查看我的档案">' + esc(Auth.getName()) + '</a>';
     return '<div class="uc-logged uc-slim">'
       + '<div class="uc-info">'
-      + '<div class="uc-top"><a class="uc-name uc-name-link" href="profile.html" title="查看我的档案">' + esc(Auth.getName()) + '</a>'
+      + '<div class="uc-top">' + nameHtml
       + '<span class="uc-lv">Lv.' + i.level + '</span></div>'
       + '<div class="uc-xpbar"><span style="width:' + i.pct + '%"></span></div>'
       + '</div></div>';
@@ -69,11 +73,11 @@ window.Level = (function () {
    * 注册过的容器会在登录/退出后自动重绘（见下方 shumi:auth 监听），
    * 保证「上传记录」里注册登录成功后，左上角立刻显示当前玩家。 */
   var mounts = [];
-  function paint(el, gameId) {
+  function paint(el, gameId, linkName) {
     if (!window.Auth || !Auth.isLoggedIn()) {
       el.innerHTML = guestCard();
       const b = el.querySelector('.uc-login');
-      if (b) b.onclick = () => Auth.open().then(() => paint(el, gameId));
+      if (b) b.onclick = () => Auth.open().then(() => paint(el, gameId, linkName));
       return;
     }
     const cid = Auth.clientId();
@@ -81,22 +85,24 @@ window.Level = (function () {
       const p = (d && d.profile) || {};
       const g = (p.perGame && gameId && p.perGame[gameId]) || null;
       const i = (gameId && g) ? fromGame(g) : fromProfile(p);
-      el.innerHTML = loggedCard(i);
+      el.innerHTML = loggedCard(i, linkName);
     }).catch(() => {
-      el.innerHTML = loggedCard(info(0));
+      el.innerHTML = loggedCard(info(0), linkName);
     });
   }
-  function renderInto(el, gameId) {
+  function renderInto(el, gameId, opts) {
     if (!el) return;
+    var linkName = !(opts && opts.linkName === false);
     var hit = null;
     for (var k = 0; k < mounts.length; k++) if (mounts[k].el === el) { hit = mounts[k]; break; }
-    if (hit) hit.gameId = gameId; else mounts.push({ el: el, gameId: gameId });
-    paint(el, gameId);
+    if (hit) { hit.gameId = gameId; hit.linkName = linkName; }
+    else mounts.push({ el: el, gameId: gameId, linkName: linkName });
+    paint(el, gameId, linkName);
   }
   if (typeof window !== 'undefined') {
     window.addEventListener('shumi:auth', function () {
       for (var k = 0; k < mounts.length; k++) {
-        if (mounts[k].el && document.body.contains(mounts[k].el)) paint(mounts[k].el, mounts[k].gameId);
+        if (mounts[k].el && document.body.contains(mounts[k].el)) paint(mounts[k].el, mounts[k].gameId, mounts[k].linkName);
       }
     });
   }

@@ -91,6 +91,8 @@
 .auth-badge{display:flex;align-items:center;gap:10px}
 .auth-label{font-size:13px;color:var(--text-2,#9aa6b6)}
 .auth-label b{color:var(--text,#e8ecf4)}
+.auth-name-link{color:inherit;text-decoration:none;cursor:pointer}
+.auth-name-link:hover b{color:var(--blue,var(--accent,#3E8BFF));text-decoration:underline}
 .btn-sm{padding:8px 14px;font-size:13px}`;
     document.head.appendChild(style);
 
@@ -200,7 +202,7 @@
     btn.className = 'btn btn-ghost btn-sm';
     function update() {
       if (isLoggedIn()) {
-        label.innerHTML = '当前：<b>' + escapeHtml(getName()) + '</b>';
+        label.innerHTML = '当前：<a class="auth-name-link" href="profile.html" title="进入个人中心"><b>' + escapeHtml(getName()) + '</b></a>';
         btn.textContent = '退出';
         btn.onclick = () => { logout(); update(); };
       } else {

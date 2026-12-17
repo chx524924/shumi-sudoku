@@ -46,7 +46,7 @@
   // 用户等级卡（首页显示总等级；由 Level 模块渲染大脑 + 等级）
   function refreshUserCard() {
     const el = document.getElementById('user-card');
-    if (el && window.Level) Level.renderInto(el);
+    if (el && window.Level) Level.renderInto(el, null, { linkName: false }); // 首页入口在顶部用户名，动态卡只展示
   }
 
   load();
