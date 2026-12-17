@@ -110,14 +110,19 @@
         const cells = cage.cells.map(rc);
         let tl = cells[0];
         cells.forEach(p => { if (p.r < tl.r || (p.r === tl.r && p.c < tl.c)) tl = p; });
-        const sx = tl.c * CELL + 4, sy = tl.r * CELL + 15;
-        // 先画一块白底小圆角方块，遮住穿过此角的虚线（重叠处只显示数字，不显示虚线）
+        const sx = tl.c * CELL + 2.5, sy = tl.r * CELL + 11;
+        // 先画一块白底小圆角方块，遮住穿过此角的虚线（重叠处只显示数字，不显示虚线）。
+        // 框宽按位数收紧（旧版固定 22×16，一位数也占两位数宽，右缘盖住候选数 1）：
+        // 11px 等宽字每位约 6.6px，框 = 位数×6.6 + 2.6 内边距，高 12.3。
+        // 以 60px 格计：两位数框右缘在格内 16.8px、下缘 13.5px，
+        // 候选 1 字形约在 x 17.3–23.1 / y 14.4–24.1（见 style.css 杀手候选内边距），不重叠。
+        const digits = String(cage.sum).length;
         svg.appendChild(el('rect', {
-          x: sx - 2, y: sy - 12, width: 22, height: 16, rx: 3, fill: '#FFFFFF', opacity: 0.95
+          x: sx - 1.5, y: sy - 9.8, width: digits * 6.6 + 2.6, height: 12.3, rx: 2, fill: '#FFFFFF', opacity: 0.96
         }));
         const sumText = el('text', {
           x: sx, y: sy,
-          'font-family': 'monospace', 'font-size': 12, 'font-weight': 700, fill: '#C2410C'
+          'font-family': 'monospace', 'font-size': 11, 'font-weight': 700, fill: '#C2410C'
         });
         sumText.textContent = cage.sum;
         svg.appendChild(sumText);

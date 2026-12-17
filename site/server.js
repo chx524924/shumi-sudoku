@@ -11,7 +11,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { URL } = require('url');
-const { execSync } = require('child_process');
+const { execSync, exec } = require('child_process');
 
 const PORT = process.env.PORT || 4000;
 const ROOT = __dirname;                 // site/ 目录
@@ -899,10 +899,27 @@ function safeEqualStr(a, b) {
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
 
-function pullCode() {
+// 服务器连 github.com:443 时好时坏（2026-12-15、12-17 两次部署都卡在这里），
+// 单次 pull 失败就放弃会让 webhook 显示成功、线上却没更新，只能人工进宝塔重拉。
+// 改为后台异步重试：最多 6 次、间隔 15 秒，期间不阻塞网站正常访问；
+// 拉取成功才重启，6 次都失败才放弃并在日志里留痕。
+function pullCodeWithRetry(attempt = 1) {
   const repoRoot = path.join(ROOT, '..'); // 仓库根目录（含 site/ 子目录）
   // 仅快进合并，避免服务器端有本地改动时产生冲突把服务搞挂
-  return execSync('git pull --ff-only', { cwd: repoRoot, timeout: 60000, encoding: 'utf8' }).trim();
+  exec('git pull --ff-only', { cwd: repoRoot, timeout: 90000, encoding: 'utf8' }, (err, stdout, stderr) => {
+    if (!err) {
+      console.log(`[deploy] git pull 完成（第 ${attempt} 次）:`, String(stdout || '').trim());
+      restartService();
+      return;
+    }
+    const detail = String(stderr || err.message || err).trim().split('\n').pop();
+    if (attempt < 6) {
+      console.error(`[deploy] git pull 第 ${attempt} 次失败：${detail}，15 秒后重试`);
+      setTimeout(() => pullCodeWithRetry(attempt + 1), 15000);
+    } else {
+      console.error(`[deploy] git pull 连续 6 次失败，放弃本次部署：${detail}`);
+    }
+  });
 }
 
 // 重启服务（异步触发，由调用方在 HTTP 响应发出后再调用，避免自杀式重启打断响应）
@@ -1341,16 +1358,7 @@ async function handleApi(req, res, url) {
     // 的超时（约 10 秒），导致投递失败。响应先行，部署在后台完成。
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify({ ok: true, queued: true, at: new Date().toISOString() }));
-    setTimeout(() => {
-      try {
-        const pull = pullCode();
-        console.log('[deploy] git pull 完成:', pull);
-      } catch (e) {
-        console.error('[deploy] git pull 失败:', String(e.message || e));
-        return;
-      }
-      restartService();
-    }, 300);
+    setTimeout(() => pullCodeWithRetry(), 300);
     return;
   }
 

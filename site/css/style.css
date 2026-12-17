@@ -1791,9 +1791,11 @@ body.game-page .hex-cell.sel{stroke-width:1.5}
 .game-mode .sudoku-board .notes{padding:2px;line-height:1}
 .game-mode .sudoku-board .notes span{min-height:0;min-width:0;line-height:1}
 /* 杀手数独候选数：内边距改百分比随格子缩放（旧固定 px 在大棋盘上
-   上/左让位不足、下排压笼虚线）；上18%避笼和、左20%避笼和、
-   右/下各8%避笼虚线，字号略收保证九宫完整清晰 */
+   上/左让位不足、下排压笼虚线）；上20%避笼和、左22%避笼和、
+   右/下各8%避笼虚线，字号略收保证九宫完整清晰。
+   2026-12-17 再收：笼和白框已按位数缩小（variants-render.js），
+   上/左各多让 2%，候选 1 与两位数笼和框右/下缘都留出间隙。 */
 body.variant-killer .game-mode .sudoku-board .notes{
-  padding:18% 8% 8% 20%;
+  padding:20% 8% 8% 22%;
   font-size:calc(var(--b,540px) * 0.018);
 }
