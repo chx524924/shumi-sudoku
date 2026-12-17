@@ -186,8 +186,23 @@
       // 外提示数独：棋盘四周一圈都有提示数（上/下/左/右），提示数可有可无（空缺不渲染）
       if (rule.type === 'outside' && gameExtra.outside) {
         const o = gameExtra.outside;
-        const put = (el, arr) => { if (!el) return; for (let i = 0; i < 9; i++) { const s = document.createElement('span'); const v = arr[i] || ''; s.textContent = v.replace(/,/g, ' '); el.appendChild(s); } };
-        put(colEl, o.top); put(rowEl, o.left); put(botEl, o.bottom); put(rightEl, o.right);
+        // 上/下侧竖排：每列的提示数在该列上方/下方逐个堆叠（.v-clue 纵向 flex），
+        // 与列对齐、一眼看出归属哪一列；左/右侧保持横排「1 2 3」与行对齐。
+        const put = (el, arr, vertical) => {
+          if (!el) return;
+          for (let i = 0; i < 9; i++) {
+            const s = document.createElement('span');
+            const v = arr[i] || '';
+            if (vertical) {
+              s.className = 'v-clue';
+              v.split(',').filter(Boolean).forEach(d => { const t = document.createElement('span'); t.textContent = d; s.appendChild(t); });
+            } else {
+              s.textContent = v.replace(/,/g, ' ');
+            }
+            el.appendChild(s);
+          }
+        };
+        put(colEl, o.top, true); put(rowEl, o.left); put(botEl, o.bottom, true); put(rightEl, o.right);
       }
     }
     function renderAll() { for (let i = 0; i < 81; i++) updateCell(i); renderPad(); updateHighlights(); updateStats(); }

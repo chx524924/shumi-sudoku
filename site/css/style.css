@@ -1628,7 +1628,8 @@ body.game-page .game-ab.game-mode .board-wrap{
   margin:0 auto;max-width:100%;
 }
 body.game-page.variant-outside .game-ab.game-mode .board-wrap{
-  --b:clamp(220px,min(calc(100vw - 500px),calc(100vh - 270px)),760px);
+  /* 上下标签区竖排后各高 60px（原 30px），高度预算多扣 60px，整盘总高不变 */
+  --b:clamp(220px,min(calc(100vw - 500px),calc(100vh - 330px)),760px);
 }
 body.game-page .game-ab .board-mount{overflow:auto;max-height:calc(100vh - 190px);scrollbar-width:thin}
 body.game-page .board-wrap:has(.board-mount){background:var(--surface);border:1px solid var(--line);
@@ -1830,3 +1831,27 @@ html[data-theme="dark"] body.variant-outside .game-mode .col-labels span,
 html[data-theme="dark"] body.variant-outside .game-mode .row-labels span,
 html[data-theme="dark"] body.variant-outside .game-mode .bottom-labels span,
 html[data-theme="dark"] body.variant-outside .game-mode .right-labels span{color:#7db4ff}
+
+/* ============================================================
+   2026-12-17 外提示上下侧提示数改竖排
+   上/下每列 3 个提示数在该列上方/下方逐个堆叠，与列对齐；
+   左/右侧保持横排。标签行高 30→60px 容纳 3 行 16px 数字
+   （3×16×1.2 行高=57.6px）。棋盘 3px 边框使格子区内缩，
+   标签区四边各加 3px 内边距后，标签中心与格子中心严格重合
+   （旧版边缘列偏差约 ±2.7px）。
+   ============================================================ */
+body.variant-outside .game-mode .board-wrap:has(.sudoku-board){
+  grid-template-rows:60px var(--b) 60px}
+body.variant-outside .game-mode .col-labels,
+body.variant-outside .game-mode .bottom-labels{
+  padding:0 3px;box-sizing:border-box}
+body.variant-outside .game-mode .row-labels,
+body.variant-outside .game-mode .right-labels{
+  padding:3px 0;box-sizing:border-box}
+body.variant-outside .game-mode .col-labels span.v-clue,
+body.variant-outside .game-mode .bottom-labels span.v-clue{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  line-height:1.2;white-space:normal}
+body.variant-outside .game-mode .col-labels span.v-clue span,
+body.variant-outside .game-mode .bottom-labels span.v-clue span{
+  display:block;line-height:1.2}
