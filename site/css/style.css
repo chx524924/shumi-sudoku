@@ -1814,3 +1814,19 @@ body.game-page .kk-white.selected{background:#ffe9a8;box-shadow:none}
 body.game-page .kk-white.selected::after{content:'';position:absolute;inset:-1px;box-sizing:border-box;border:1px solid var(--orange);pointer-events:none;z-index:3}
 body.game-page .kk-white.nm-on.selected{background:#e4ebff;box-shadow:none;outline:none}
 body.game-page .kk-white.nm-on.selected::after{content:'';position:absolute;inset:-1px;box-sizing:border-box;border:1px dashed #3e8bff;pointer-events:none;z-index:3}
+
+/* ============================================================
+   2026-12-17 外提示数可读性
+   旧版 9.5px 琥珀黄 #FBBF24 在浅色底上对比度仅约1.7，几乎看不清。
+   改 16px 加粗宝蓝 #1d4ed8（白底对比度约6.7）；深色主题用亮蓝 #7db4ff。
+   左右标签列 52px 宽，16px 等宽字 "1 2 3" 约48px 恰好放下。
+   ============================================================ */
+body.variant-outside .game-mode .col-labels span,
+body.variant-outside .game-mode .row-labels span,
+body.variant-outside .game-mode .bottom-labels span,
+body.variant-outside .game-mode .right-labels span{
+  font-size:16px;font-weight:800;color:#1d4ed8;padding:0;letter-spacing:0}
+html[data-theme="dark"] body.variant-outside .game-mode .col-labels span,
+html[data-theme="dark"] body.variant-outside .game-mode .row-labels span,
+html[data-theme="dark"] body.variant-outside .game-mode .bottom-labels span,
+html[data-theme="dark"] body.variant-outside .game-mode .right-labels span{color:#7db4ff}

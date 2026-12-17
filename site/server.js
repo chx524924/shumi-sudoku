@@ -76,14 +76,16 @@ function handleLogin(name, password, clientId) {
   if (uid) {
     u = users.byUid[uid];
     if (u.hash) {
-      if (hashPassword(pw, u.salt) !== u.hash) return { ok: false, error: '密码错误' };
+      if (!safeEqual(hashPassword(pw, u.salt), u.hash)) return { ok: false, error: '密码错误' };
     } else {
+      if (pw.length < 6 || pw.length > 128) return { ok: false, error: '新密码需 6~128 位' };
       // 只有游客记录、尚未设密码的老昵称：首次登录即设密码
       u.salt = makeSalt();
       u.hash = hashPassword(pw, u.salt);
       registered = true;
     }
   } else {
+    if (pw.length < 6 || pw.length > 128) return { ok: false, error: '新密码需 6~128 位' };
     uid = newUid();
     u = blankUser(uid, name);
     u.salt = makeSalt();
@@ -219,7 +221,7 @@ function saveUsers() {
     try {
       if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
       const tmp = USERS_FILE + '.tmp';
-      fs.writeFileSync(tmp, JSON.stringify({ version: 2, byUid: users.byUid }, null, 2));
+      fs.writeFileSync(tmp, JSON.stringify({ version: 2, byUid: users.byUid }, null, 2), { mode: 0o600 });
       fs.renameSync(tmp, USERS_FILE);
     } catch (e) { console.error('用户库写盘失败:', e.message); }
   }, 300);
@@ -353,7 +355,7 @@ function saveCodes() {
     try {
       if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
       const tmp = CODES_FILE + '.tmp';
-      fs.writeFileSync(tmp, JSON.stringify(codes, null, 1));
+      fs.writeFileSync(tmp, JSON.stringify(codes, null, 1), { mode: 0o600 });
       fs.renameSync(tmp, CODES_FILE);
     } catch (e) { console.error('兑换码写盘失败:', e.message); }
   }, 300);
@@ -837,7 +839,7 @@ const MIME = {
 
 function sendJSON(res, code, obj, extraHeaders) {
   const body = JSON.stringify(obj);
-  const headers = Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, extraHeaders || {});
+  const headers = Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'X-Content-Type-Options': 'nosniff' }, extraHeaders || {});
   res.writeHead(code, headers);
   res.end(body);
 }
@@ -1080,6 +1082,7 @@ function safeEqual(a, b) {
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
 const adminFails = new Map();   // 登录失败限速：同 IP 5 次锁 10 分钟
+const loginFails = new Map();   // 玩家登录失败限速：同 IP+昵称 10 次锁 10 分钟
 function adminClientIp(req) {
   const ra = String(req.socket.remoteAddress || '');
   // 只有请求确实来自本机反代时才采信 X-Forwarded-For，避免直连攻击者伪造头绕过限速
@@ -1365,7 +1368,20 @@ async function handleApi(req, res, url) {
   // 登录 / 注册（昵称 + 密码，scrypt 加盐哈希；返回 uid 并绑定当前设备）
   if (route === '/api/login' && req.method === 'POST') {
     const b = await readBody(req);
+    // 失败限速：同 IP+昵称 10 次密码错误锁 10 分钟（防在线猜密码；注册/成功不受影响）
+    const lk = adminClientIp(req) + '|' + String(b.name || '').trim().toLowerCase().slice(0, 16);
+    const lr = loginFails.get(lk);
+    if (lr && lr.until && Date.now() < lr.until) {
+      return sendJSON(res, 429, { ok: false, error: '尝试过多，请 ' + Math.ceil((lr.until - Date.now()) / 1000) + ' 秒后再试' });
+    }
     const result = handleLogin(b.name, b.password, b.clientId);
+    if (result.ok) loginFails.delete(lk);
+    else if (result.error === '密码错误') {
+      const r = loginFails.get(lk) || { n: 0, until: 0 };
+      r.n += 1; if (r.n >= 10) r.until = Date.now() + 10 * 60 * 1000;
+      loginFails.set(lk, r);
+      if (loginFails.size > 5000) loginFails.clear(); // 防内存膨胀兜底
+    }
     const hdr = {};
     // 登录成功即签发玩家会话 Cookie，供内测游戏页面在服务端验身份
     if (result.ok && b.clientId) hdr['Set-Cookie'] = playerCookie(req, String(b.clientId).slice(0, 64), PLAYER_TTL);
@@ -1575,7 +1591,7 @@ async function handleApi(req, res, url) {
     if (!uid || !users.byUid[uid]) return sendJSON(res, 401, { ok: false, error: '请先登录后再修改邮箱' });
     const u = users.byUid[uid];
     const pw = String(b.password || '');
-    if (u.hash && hashPassword(pw, u.salt) !== u.hash) {
+    if (u.hash && !safeEqual(hashPassword(pw, u.salt), u.hash)) {
       return sendJSON(res, 200, { ok: false, error: '密码不正确' });
     }
     const raw = String(b.email || '').trim().slice(0, 120);
@@ -1741,6 +1757,7 @@ function serveStatic(req, res, url) {
   // 密钥文件（deploy.secret / admin.secret 及其 .tmp）、服务端工具脚本、点文件一律禁止静态访问。
   // 特别重要：deploy.secret 是 Gitee WebHook 令牌，曾可被公网直接下载。
   if (/\.secret(\.tmp)?$/i.test(rel) || /^\/tools\//i.test(rel) ||
+      /^\/(server\.js|package(-lock)?\.json)$/i.test(rel) ||
       (/^\/\./i.test(rel) && !/^\/\.well-known\//i.test(rel))) return forbidStatic(res);
   // 内测游戏硬门禁：5 个独立页 + 旧的 puzzle.html?g= 集合页入口。
   // 用归一化后的 rel 判断，/ 编码、点路径、大小写等变形都绕不过去。
@@ -1778,6 +1795,9 @@ function serveStatic(req, res, url) {
       const headers = {
         'Content-Type': MIME[ext] || 'application/octet-stream',
         'Cache-Control': noCache ? 'no-cache, must-revalidate' : 'public, max-age=86400',
+        'X-Content-Type-Options': 'nosniff',
+        'X-Frame-Options': 'SAMEORIGIN',
+        'Referrer-Policy': 'strict-origin-when-cross-origin',
       };
       // 管理后台页面本身也禁止任何缓存（其中不含数据，但避免登录态残留）
       if (rel === '/admin.html' || rel === '/seo-push.html') headers['Cache-Control'] = 'no-store, no-cache, must-revalidate';

@@ -16,12 +16,13 @@
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('class', 'variant-overlay');
     svg.setAttribute('viewBox', '0 0 540 540');
-    svg.setAttribute('style', 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5');
-    // 放入 board 的父级 .board-wrap，定位到 board 上方
+    // 放入 board 的父级 .board-wrap。关键：棋盘有 3px 外边框，格子区是边框内侧的
+    // content box；旧版 svg 铺满含边框的整盘，viewBox 540 映射到含边框宽度，
+    // V/X（及笼虚线）越靠边偏移越大（760px 盘边缘约 2.4px，看着不在两格正中间）。
+    // 现把 svg 内缩 3px 对齐格子区，标记坐标即严格落在两格公共边中点。
     const wrap = boardEl.parentElement;
     wrap.style.position = 'relative';
-    // 把 svg 绝对定位到 board 区域
-    svg.setAttribute('style', 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:5');
+    svg.setAttribute('style', 'position:absolute;left:3px;top:3px;width:calc(100% - 6px);height:calc(100% - 6px);pointer-events:none;z-index:5');
     wrap.appendChild(svg);
     global.__variantOv = svg;
     return svg;
@@ -90,7 +91,7 @@
           svg.appendChild(el('circle', { cx: x, cy: y, r: 4.5, fill: '#0E9F6E', stroke: '#fff', 'stroke-width': 1.2 }));
         } else {
           // 字号 16（原 18）：字母半宽约 6px，候选字形距格边约 8px，间隙由约1.3px放宽到约2px，不贴候选数
-          const t = el('text', { x: x, y: y + 6, 'font-family': 'Noto Sans SC,sans-serif', 'font-size': 16, 'font-weight': 700, fill: m.type === 'V' ? '#0E9F6E' : '#2563EB', 'text-anchor': 'middle' });
+          const t = el('text', { x: x, y: y, 'dominant-baseline': 'central', 'font-family': 'Noto Sans SC,sans-serif', 'font-size': 16, 'font-weight': 700, fill: m.type === 'V' ? '#0E9F6E' : '#2563EB', 'text-anchor': 'middle' });
           t.textContent = m.type; svg.appendChild(t);
         }
       }

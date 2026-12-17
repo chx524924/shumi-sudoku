@@ -398,6 +398,7 @@
 
     // 逻辑谜题：Ctrl+Z 撤销（数独家族各有自己的快捷键，这里只管走 GameActions 的引擎）
     document.addEventListener('keydown', function (e) {
+      var _t = e.target; if (_t && (_t.tagName === 'INPUT' || _t.tagName === 'TEXTAREA' || _t.isContentEditable)) return;
       if (!(e.ctrlKey || e.metaKey) || e.shiftKey) return;
       if (e.key !== 'z' && e.key !== 'Z') return;
       if (window.GameActions && typeof window.GameActions.undo === 'function') {

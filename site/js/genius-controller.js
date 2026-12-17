@@ -477,6 +477,7 @@
       blg?.addEventListener('click', () => { Auth.open().then(updateProfileUI).catch(() => {}); });
       bsw?.addEventListener('click', () => { Auth.logout(); Auth.open().then(updateProfileUI).catch(() => {}); });
       document.addEventListener('keydown', function kd(e) {
+        const _t = e.target; if (_t && (_t.tagName === 'INPUT' || _t.tagName === 'TEXTAREA' || _t.tagName === 'SELECT' || _t.isContentEditable)) return; // 输入框聚焦时不拦截数字/空格/退格（注册弹窗）
         if (e.key === 'Escape') { const sp2 = $('settings-pop'); if (sp2?.classList.contains('show')) closeSettings(); }
         // Ctrl/Cmd + Z：撤销（与「撤销」按钮等价，最多 10 步）
         if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); undo(); return; }

@@ -1034,6 +1034,7 @@
     function snapshot() { return state.map(row => row.slice()); }
 
     function onKeyDown(e) {
+      const _t = e.target; if (_t && (_t.tagName === 'INPUT' || _t.tagName === 'TEXTAREA' || _t.isContentEditable)) return;
       if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); undo(); }
     }
 

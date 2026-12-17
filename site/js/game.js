@@ -871,6 +871,7 @@
 
   /* 键盘操作 */
   document.addEventListener('keydown', e => {
+    const _t = e.target; if (_t && (_t.tagName === 'INPUT' || _t.tagName === 'TEXTAREA' || _t.tagName === 'SELECT' || _t.isContentEditable)) return; // 输入框聚焦时不拦截数字/空格/退格（注册弹窗）
     // Ctrl/Cmd + Z：撤销（与「撤销」按钮等价，最多 10 步）
     if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); undo(); return; }
     if (overlay.classList.contains('show')) return;
