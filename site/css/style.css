@@ -1776,3 +1776,24 @@ body.game-page .games-bottom .gb-card.is-beta{opacity:.75}
   body.game-page .ops-bar .ops-row{flex-wrap:wrap}
   body.game-page .ops-bar .action-btn{flex:1 1 30%}
 }
+
+/* ============================================================
+   2026-12-17 选中框贴边 + 候选数避让
+   选中环/虚线只占格子最外 1px，与格子实线边框基本重叠，
+   不往格内缩占候选数空间（数和大棋盘同理）。数织不改。
+   ============================================================ */
+body.game-page .game-mode .sudoku-board .cell.selected{box-shadow:inset 0 0 0 1px var(--orange)}
+body.game-page .kk-white.selected{box-shadow:inset 0 0 0 1px var(--orange)}
+body.game-page .hex-cell.sel{stroke-width:1.5}
+/* 笔记模式红虚线：1px、offset -1px 贴格线内沿，去掉内侧晕染阴影 */
+.cell.nm-on{outline:1px dashed #EF4444;outline-offset:-1px;box-shadow:none}
+/* 候选数通用：行高收紧、四边留 2px，底排(7/8/9)不贴格边 */
+.game-mode .sudoku-board .notes{padding:2px;line-height:1}
+.game-mode .sudoku-board .notes span{min-height:0;min-width:0;line-height:1}
+/* 杀手数独候选数：内边距改百分比随格子缩放（旧固定 px 在大棋盘上
+   上/左让位不足、下排压笼虚线）；上18%避笼和、左20%避笼和、
+   右/下各8%避笼虚线，字号略收保证九宫完整清晰 */
+body.variant-killer .game-mode .sudoku-board .notes{
+  padding:18% 8% 8% 20%;
+  font-size:calc(var(--b,540px) * 0.018);
+}

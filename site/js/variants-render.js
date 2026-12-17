@@ -99,10 +99,10 @@
     //    把整格内部空间让给候选数；旧版内缩 5px 会穿过下排候选(7/8/9)且相邻笼间出现双虚线。
     if (extras.cageSums) {
       for (const cage of extras.cageSums) {
-        const d = cageOutlinePath(cage.cells, 1.5);
+        const d = cageOutlinePath(cage.cells, 1);
         if (d) {
           svg.appendChild(el('path', {
-            d: d, fill: 'none', stroke: '#4B5563', 'stroke-width': 2,
+            d: d, fill: 'none', stroke: '#4B5563', 'stroke-width': 1.8,
             'stroke-linejoin': 'round', 'stroke-dasharray': '7 5'
           }));
         }

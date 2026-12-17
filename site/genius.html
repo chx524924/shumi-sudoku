@@ -65,13 +65,13 @@
   .genius-board .cell.bb{border-bottom:2px solid #1F2937}
   .genius-board .cell:nth-child(21n){border-right:none}
   .genius-board .cell:nth-last-child(-n+21){border-bottom:none}
-  .genius-board .notes{font-size:9px;line-height:1;color:#6B7280}
+  .genius-board .notes{font-size:9px;line-height:1;color:#6B7280;padding:1px}
   .genius-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4}
   /* 高亮：整张子数独浅黄 → 行/列/宫用更明显的琥珀色（后定义覆盖） */
   .genius-board .cell.sub-hl{background:#FFF4C2}
   .genius-board .cell.peer{background:#fff3d6}
   .genius-board .cell.same{background:#ffe9a8}
-  .genius-board .cell.selected{background:#ffe9a8;box-shadow:inset 0 0 0 2px #ff6a1a}
+  .genius-board .cell.selected{background:#ffe9a8;box-shadow:inset 0 0 0 1px #ff6a1a}
   .genius-board .cell.error{color:#DC2626}
   /* 九联页不需要数字键盘与进度条（与其他数独页一致），给棋盘腾空间 */
   .game-play-state .num-pad,.game-play-state .progress-card{display:none}
