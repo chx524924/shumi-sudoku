@@ -901,27 +901,63 @@ function safeEqualStr(a, b) {
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
 
-// 服务器连 github.com:443 时好时坏（2026-12-15、12-17 两次部署都卡在这里），
+// 服务器连 github.com:443 时好时坏（2026-12-15、12-17 多次部署都卡在这里），
 // 单次 pull 失败就放弃会让 webhook 显示成功、线上却没更新，只能人工进宝塔重拉。
-// 改为后台异步重试：最多 6 次、间隔 15 秒，期间不阻塞网站正常访问；
-// 拉取成功才重启，6 次都失败才放弃并在日志里留痕。
+// 改为后台异步重试：间隔逐步拉长（15/30/60/120/240 秒），期间不阻塞网站正常访问；
+// 拉到新代码才重启。另加每 10 分钟一次的自检：发现远端 main 比本地新就自动补拉，
+// 这样即使某次 webhook 的重试全军覆没，网络恢复后也会自己追上，不用人工进宝塔。
+const PULL_RETRY_DELAYS = [15000, 30000, 60000, 120000, 240000];
+let pullInFlight = false;
+let pullPending = false;
 function pullCodeWithRetry(attempt = 1) {
+  if (pullInFlight && attempt === 1) { pullPending = true; return; } // 防两个 pull 撞 git 锁
+  pullInFlight = true;
   const repoRoot = path.join(ROOT, '..'); // 仓库根目录（含 site/ 子目录）
   // 仅快进合并，避免服务器端有本地改动时产生冲突把服务搞挂
   exec('git pull --ff-only', { cwd: repoRoot, timeout: 90000, encoding: 'utf8' }, (err, stdout, stderr) => {
     if (!err) {
-      console.log(`[deploy] git pull 完成（第 ${attempt} 次）:`, String(stdout || '').trim());
-      restartService();
+      pullInFlight = false;
+      const out = String(stdout || '').trim();
+      console.log(`[deploy] git pull 完成（第 ${attempt} 次）:`, out);
+      if (!/Already up to date|已经是最新的|已是最新/.test(out)) restartService();
+      if (pullPending) { pullPending = false; pullCodeWithRetry(); }
       return;
     }
     const detail = String(stderr || err.message || err).trim().split('\n').pop();
-    if (attempt < 6) {
-      console.error(`[deploy] git pull 第 ${attempt} 次失败：${detail}，15 秒后重试`);
-      setTimeout(() => pullCodeWithRetry(attempt + 1), 15000);
+    if (attempt <= PULL_RETRY_DELAYS.length) {
+      const wait = PULL_RETRY_DELAYS[attempt - 1];
+      console.error(`[deploy] git pull 第 ${attempt} 次失败：${detail}，${wait / 1000} 秒后重试`);
+      setTimeout(() => pullCodeWithRetry(attempt + 1), wait);
     } else {
-      console.error(`[deploy] git pull 连续 6 次失败，放弃本次部署：${detail}`);
+      pullInFlight = false;
+      console.error(`[deploy] git pull 连续 ${attempt} 次失败，放弃本次部署（10 分钟自检会再补拉）：${detail}`);
+      if (pullPending) { pullPending = false; pullCodeWithRetry(); }
     }
   });
+}
+
+// 部署自检：每 10 分钟 fetch 一次，远端 main 严格领先本地时自动补拉。
+// 本地领先或分叉时不动（避免把服务器上的手工改动冲掉），只在日志留痕。
+function deploySelfHeal() {
+  if (pullInFlight) return;
+  const repoRoot = path.join(ROOT, '..');
+  if (!fs.existsSync(path.join(repoRoot, '.git'))) return;
+  exec('git fetch origin main', { cwd: repoRoot, timeout: 90000, encoding: 'utf8' }, (err) => {
+    if (err) return; // 网络抽风时静默，等下一轮
+    exec('git merge-base --is-ancestor HEAD origin/main && git rev-parse HEAD origin/main',
+      { cwd: repoRoot, timeout: 15000, encoding: 'utf8' }, (err2, stdout) => {
+        if (err2) return;
+        const [head, remote] = String(stdout || '').trim().split('\n');
+        if (head && remote && head !== remote) {
+          console.log('[deploy] 自检发现远端有新提交，自动补拉');
+          pullCodeWithRetry();
+        }
+      });
+  });
+}
+// 只在正式服务器上自检（以 deploy.secret 存在为准），本地开发跑 server.js 时不自动拉代码
+if (fs.existsSync(path.join(ROOT, 'deploy.secret'))) {
+  setInterval(deploySelfHeal, 10 * 60 * 1000).unref();
 }
 
 // 重启服务（异步触发，由调用方在 HTTP 响应发出后再调用，避免自杀式重启打断响应）
