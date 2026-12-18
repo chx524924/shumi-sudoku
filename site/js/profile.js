@@ -10,8 +10,8 @@
   var wantU = qs.get('u') || '';
   var state = { data: null, game: qs.get('g') || '' };
 
-  // TODO：换成你的爱发电主页（注册后形如 https://afdian.com/a/xxxxxx）
-  var AFDIAN_URL = 'https://afdian.com/a/shumi';
+  // 爱发电地址全站唯一出处在 js/sponsor-card.js（window.SHUMI_AFDIAN_URL）
+  var AFDIAN_URL = window.SHUMI_AFDIAN_URL || 'https://afdian.com/a/shumi';
 
   function clientId() {
     return (window.Auth && Auth.clientId) ? Auth.clientId() : (localStorage.getItem('shumi_client_id') || '');

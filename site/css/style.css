@@ -1855,3 +1855,28 @@ body.variant-outside .game-mode .bottom-labels span.v-clue{
 body.variant-outside .game-mode .col-labels span.v-clue span,
 body.variant-outside .game-mode .bottom-labels span.v-clue span{
   display:block;line-height:1.2}
+
+/* 关广告后赞助卡（sponsor-card.js 注入，位于原广告位之后） */
+.sponsor-card{position:relative;width:100%;box-sizing:border-box;border:1px solid rgba(255,106,26,.45);border-radius:12px;padding:16px 12px;background:linear-gradient(180deg,var(--surface-2),var(--surface));text-align:center;color:var(--text);animation:adFadeIn .35s ease both}
+.sponsor-card-x{position:absolute;right:6px;top:6px;width:24px;height:24px;padding:0;border:0;border-radius:50%;background:var(--surface-3);color:var(--text-2);font-size:16px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.sponsor-card-x:hover{color:var(--text)}
+.sponsor-card-logo{font-size:24px;font-weight:800;color:#1d4ed8;letter-spacing:1px}
+.sponsor-card-logo span{color:#ff6a1a}
+html[data-theme="dark"] .sponsor-card-logo{color:#7db4ff}
+.sponsor-card-body h3{font-size:16px;margin:10px 0 6px;color:var(--text)}
+.sponsor-card-body p{font-size:12.5px;color:var(--text-2);line-height:1.65;margin:0 0 12px}
+.sponsor-card-go{display:block;background:#ff6a1a;color:#fff;text-decoration:none;font-weight:700;border-radius:8px;padding:10px 0;font-size:14px}
+.sponsor-card-go:hover{background:#f45d0d}
+.sponsor-card-ads{display:block;width:100%;margin-top:8px;background:var(--surface-3);color:var(--text);border:1px solid var(--border,rgba(128,128,128,.35));border-radius:8px;padding:8px 0;font-size:13px;font-weight:600;cursor:pointer}
+.sponsor-card-ads:hover{color:var(--text);filter:brightness(1.05)}
+.sponsor-card-no{display:block;margin:8px auto 0;background:none;border:0;color:var(--text-3);cursor:pointer;font-size:12.5px;padding:2px 6px}
+.sponsor-card-no:hover{color:var(--text-2)}
+/* 顶部横条位（#ad-top 将来配广告位时）：横向紧凑排布 */
+.sponsor-card-strip{display:flex;align-items:center;gap:16px;text-align:left;padding:10px 44px 10px 16px}
+.sponsor-card-strip .sponsor-card-body{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.sponsor-card-strip .sponsor-card-body h3{margin:0}
+.sponsor-card-strip .sponsor-card-body p{margin:0}
+.sponsor-card-strip .sponsor-card-go{padding:8px 18px}
+.sponsor-card-strip .sponsor-card-ads{width:auto;margin:0;padding:8px 18px}
+.sponsor-card-strip .sponsor-card-no{margin:0}
+@media(max-width:860px){.sponsor-card-strip{flex-wrap:wrap;padding:12px 40px 12px 14px}}

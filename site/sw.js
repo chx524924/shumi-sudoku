@@ -1,5 +1,5 @@
 /* 数谜 ShuMi — service worker：离线缓存，支持「添加到主屏幕」当 APP 用 */
-const CACHE = 'shumi-v93';
+const CACHE = 'shumi-v94';
 const CORE = [
   './',
   './index.html',
@@ -9,6 +9,7 @@ const CORE = [
   './css/style.css',
   './js/common.js',
   './js/ads.js',
+  './js/sponsor-card.js',
   './js/game.js',
   './js/genius-controller.js',
   './js/honeycomb.js',

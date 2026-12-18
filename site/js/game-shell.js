@@ -575,6 +575,12 @@
       adScript.src = 'js/ads.js';
       document.head.appendChild(adScript);
     }
+    /* 关广告后赞助卡：旁观广告容器状态，不拦截关闭（见 sponsor-card.js） */
+    if (!document.querySelector('script[src$="js/sponsor-card.js"]')) {
+      const sponsorScript = document.createElement('script');
+      sponsorScript.src = 'js/sponsor-card.js';
+      document.head.appendChild(sponsorScript);
+    }
     // 底部游戏网格放进同一个 flex 容器：右侧栏（sticky）能一直冻结到页面最底部
     ab.appendChild(bottom);
 
