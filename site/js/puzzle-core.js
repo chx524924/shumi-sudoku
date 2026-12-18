@@ -314,6 +314,7 @@
     },
 
     async loadRank() {
+      const _tk = (this._rankTk = (this._rankTk || 0) + 1);
       // 通关后顺带刷新「已通关 / 荣誉」（成绩上传完成会再次调用本方法）
       if (window.__SHUMI_STATS_REFRESH__) window.__SHUMI_STATS_REFRESH__();
       // 按当前难度过滤（此前所有难度混在一榜）；每日/每周/每月再按期号过滤
@@ -330,6 +331,7 @@
         list = (r1.board || []).slice(0, 8);
         cheatList = (r2.board || []).slice(0, 8);
       } catch (e) { return; }
+      if (this._rankTk !== _tk) return; // 已有更新的榜单请求，丢弃过期结果
       if (!this.el.rankList) return;
       if (!list.length && !cheatList.length) {
         this.el.rankList.innerHTML = '<div class="rank-empty">「' + escapeHtml(lvName) + '」还没有人上榜，快来抢首杀！</div>';

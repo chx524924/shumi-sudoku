@@ -91,11 +91,12 @@
   }
 
   // ===== 总排名：你 + 前3名 + 后3名 =====
-  async function renderOverall() {
+  async function renderOverall(gen) {
     setRows('ly-overall-rows', emptyHtml('加载中…'));
     var data = await apiGet(boardQs('/api/board?period=all&game=' + encodeURIComponent(state.game.id)
       + '&level=' + encodeURIComponent(state.level)
       + '&limit=1000&clientId=' + encodeURIComponent(clientId()), state.level));
+    if (gen !== undefined && gen !== renderGen) return; // 已切换游戏/难度，丢弃过期结果
     var list = (data && data.board) || [];
     if (!list.length) { setRows('ly-overall-rows', emptyHtml()); return; }
     var meIdx = -1;
@@ -117,11 +118,12 @@
   }
 
   // ===== 今日 / 本周 / 本月：前 20 名 =====
-  async function renderPeriod(period, rowsId) {
+  async function renderPeriod(period, rowsId, gen) {
     setRows(rowsId, emptyHtml('加载中…'));
     var data = await apiGet(boardQs('/api/board?period=' + period + '&game=' + encodeURIComponent(state.game.id)
       + '&level=' + encodeURIComponent(state.level)
       + '&limit=20&clientId=' + encodeURIComponent(clientId()), state.level));
+    if (gen !== undefined && gen !== renderGen) return; // 已切换游戏/难度，丢弃过期结果
     var list = (data && data.board) || [];
     if (!list.length) { setRows(rowsId, emptyHtml()); return; }
     var html = '';
@@ -130,11 +132,12 @@
   }
 
   // ===== AO3 / AO5 / AO10：N 次平均成绩，前 20 名 =====
-  async function renderAo(n, rowsId) {
+  async function renderAo(n, rowsId, gen) {
     setRows(rowsId, emptyHtml('加载中…'));
     var data = await apiGet('/api/ao?n=' + n + '&game=' + encodeURIComponent(state.game.id)
       + '&level=' + encodeURIComponent(state.level)
       + '&clientId=' + encodeURIComponent(clientId()));
+    if (gen !== undefined && gen !== renderGen) return; // 已切换游戏/难度，丢弃过期结果
     var list = (data && data.board) || [];
     if (!list.length) { setRows(rowsId, emptyHtml('暂无成绩（需完成 ' + n + ' 局该难度）')); return; }
     var html = '';
@@ -142,14 +145,16 @@
     setRows(rowsId, html);
   }
 
+  var renderGen = 0;
   function renderAll() {
-    renderOverall();
-    renderPeriod('day', 'ly-day-rows');
-    renderPeriod('week', 'ly-week-rows');
-    renderPeriod('month', 'ly-month-rows');
-    renderAo(3, 'ly-ao3-rows');
-    renderAo(5, 'ly-ao5-rows');
-    renderAo(10, 'ly-ao10-rows');
+    var gen = ++renderGen;
+    renderOverall(gen);
+    renderPeriod('day', 'ly-day-rows', gen);
+    renderPeriod('week', 'ly-week-rows', gen);
+    renderPeriod('month', 'ly-month-rows', gen);
+    renderAo(3, 'ly-ao3-rows', gen);
+    renderAo(5, 'ly-ao5-rows', gen);
+    renderAo(10, 'ly-ao10-rows', gen);
   }
 
   // ===== 左栏：数谜列表 =====

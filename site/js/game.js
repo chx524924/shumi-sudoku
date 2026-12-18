@@ -246,7 +246,7 @@
     return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
-  let rankRenderToken = 0;
+  const rankTokens = new WeakMap(); // 每榜单容器独立令牌，避免双榜并发刷新互相作废
   // 分难度过滤后，把当前难度写到榜单标题上，否则用户看不出这是哪一档的榜
   function markRankLevel(el, lv) {
     const card = el && el.closest ? el.closest('.rank-card') : null;
@@ -258,12 +258,12 @@
   async function renderRank(tab, target) {
     const el = target || rankListEl;
     if (!el) return;
-    const token = ++rankRenderToken; // 防止并发渲染错乱
+    const token = (rankTokens.get(el) || 0) + 1; rankTokens.set(el, token); // 同容器防并发错乱，不同容器互不作废
     markRankLevel(el, level);
     // 补 game 过滤（此前连 game 都没带）+ 按当前难度过滤；每日/周/月再按期号过滤
     const pk = (window.Period && Period.modeOf(level)) ? Period.key(level) : '';
     const data = await apiGet(`/api/board?period=${tab || 'day'}&game=sudoku&level=${encodeURIComponent(level)}&clientId=${encodeURIComponent(CLIENT.id())}` + (pk ? `&periodKey=${encodeURIComponent(pk)}` : ''));
-    if (!data || !data.board || token !== rankRenderToken) return;
+    if (!data || !data.board || rankTokens.get(el) !== token) return;
     const list = data.board.slice(0, 10);
     if (list.length === 0) {
       el.innerHTML = `<div style="font-size:12px;color:var(--text-3);text-align:center;padding:20px 0">「${escapeHtml(level)}」还没有人上榜，来当第一名！</div>`;

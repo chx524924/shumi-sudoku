@@ -384,7 +384,7 @@
       updateCompleted();
     }
 
-    let rankToken = 0;
+    const rankTokens = new WeakMap(); // 每榜单容器独立令牌，避免双榜并发刷新互相作废
     // 分难度过滤后，把当前难度写到榜单标题上，否则用户看不出这是哪一档的榜
     function markRankLevel(el, lv) {
       const card = el && el.closest ? el.closest('.rank-card') : null;
@@ -395,12 +395,12 @@
     }
     async function renderRank(tab, target) {
       const el = target || $('rank-list'); if (!el) return;
-      const tk = ++rankToken;
+      const tk = (rankTokens.get(el) || 0) + 1; rankTokens.set(el, tk);
       markRankLevel(el, level);
       // 补 game 过滤（此前连 game 都没带，会把其他游戏的纪录混进来）+ 按当前难度过滤
       const _pk = (window.Period && Period.modeOf(level)) ? Period.key(level) : '';
       const data = await apiGet(`/api/board?period=${tab || 'day'}&game=honeycomb&level=${encodeURIComponent(level)}&clientId=${encodeURIComponent(CLIENT.id())}` + (_pk ? `&periodKey=${encodeURIComponent(_pk)}` : ''));
-      if (!data || !data.board || tk !== rankToken) return;
+      if (!data || !data.board || rankTokens.get(el) !== tk) return;
       const list = data.board.slice(0, 10);
       if (!list.length) { el.innerHTML = `<div style="font-size:12px;color:var(--text-3);text-align:center;padding:20px 0">「${escapeHtml(level)}」还没有人上榜，来当第一名！</div>`; return; }
       el.innerHTML = list.map((r, i) => {

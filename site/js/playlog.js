@@ -63,6 +63,8 @@
 
   async function render(container, gameId) {
     if (!container || !gameId) return;
+    const _tk = (render._tks || (render._tks = new WeakMap())).get(container) + 1 || 1;
+    render._tks.set(container, _tk);
     ensureStyle();
     container.innerHTML = '<div class="playlog-title"><span class="pl-dot"></span>今日游玩日志</div>';
     const cid = (global.Auth && global.Auth.clientId) ? global.Auth.clientId() : '';
@@ -71,6 +73,7 @@
       const r = await fetch(`/api/playlog?game=${encodeURIComponent(gameId)}&clientId=${encodeURIComponent(cid)}`);
       if (r.ok) { const j = await r.json(); list = (j.list || []).filter(e => isToday(e.startTs)); }
     } catch { /* 忽略，展示空 */ }
+    if (render._tks.get(container) !== _tk) return; // 已有更新的渲染，丢弃过期结果
     list.sort(bestFirst);
     // 跨零点自动刷新：次日“今日”过滤为空，日志自然清空
     scheduleMidnightRefresh(() => render(container, gameId));
