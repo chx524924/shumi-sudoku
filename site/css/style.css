@@ -1865,6 +1865,9 @@ body.variant-outside .game-mode .bottom-labels span.v-clue span{
 html[data-theme="dark"] .sponsor-card-logo{color:#7db4ff}
 .sponsor-card-body h3{font-size:16px;margin:10px 0 6px;color:var(--text)}
 .sponsor-card-body p{font-size:12.5px;color:var(--text-2);line-height:1.65;margin:0 0 12px}
+.sp-hl-blue{color:#1d4ed8;font-weight:800}
+.sp-hl-orange{color:#ff6a1a;font-weight:800}
+html[data-theme="dark"] .sp-hl-blue{color:#7db4ff}
 .sponsor-card-go{display:block;background:#ff6a1a;color:#fff;text-decoration:none;font-weight:700;border-radius:8px;padding:10px 0;font-size:14px}
 .sponsor-card-go:hover{background:#f45d0d}
 .sponsor-card-ads{display:block;width:100%;margin-top:8px;background:var(--surface-3);color:var(--text);border:1px solid var(--border,rgba(128,128,128,.35));border-radius:8px;padding:8px 0;font-size:13px;font-weight:600;cursor:pointer}
