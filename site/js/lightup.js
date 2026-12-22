@@ -379,7 +379,7 @@
       '.lu-white.lit{background:#fff6d5;box-shadow:inset 0 0 0 1px rgba(217,119,6,.18);}' +
       '.lu-white.unlit{background:#ffffff;}' +
       '.lu-white.lu-bulb{background:#FFD43B;box-shadow:0 0 10px rgba(250,176,5,.75);}' +
-      '.lu-white.lu-x{color:#8a94a6;}' +
+      '.lu-white.lu-x{color:#e11d48;}' +
       '.lu-black{background:#1c2430;color:#ffffff;}' +
       '.lu-cell.done{outline:2px solid #2f9e44;outline-offset:-2px;}';
     document.head.appendChild(s);

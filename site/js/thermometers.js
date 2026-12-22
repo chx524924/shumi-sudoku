@@ -875,8 +875,7 @@
       return (window.innerWidth || 1440) - 437;
     })();
     const availW = Math.max(320, Math.min(cardW, 1600));
-    const availH = Math.max(320, (window.innerHeight || 900) - 300);
-    const cell = Math.max(14, Math.min(baseCell, Math.floor(Math.min((availW - 96) / C, (availH - 40) / R))));
+    const cell = Math.max(14, Math.min(baseCell, Math.floor((availW - 96) / C)));
     const Tn = thermos.length;
 
     // 每格 → 所属温度计 t、管内位置 p（p=0 即圆泡 bulb 所在格）

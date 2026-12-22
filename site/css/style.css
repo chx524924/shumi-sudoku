@@ -1098,12 +1098,12 @@ body.variant-killer .notes{padding:15px 6px 6px 16px;font-size:10px}
 .hex-legend { display: flex; justify-content: space-between; max-width: 540px; margin: 8px auto 0; font-size: 12px; color: var(--text-3, #8A93A6); }
 
 /* 三栏外壳内棋盘尺寸：左右栏定宽后，把中间剩余宽度全给棋盘（不再有 280px 控制列） */
-.game-ab.game-mode .board-wrap{--b:clamp(280px, min(calc(100vw - 470px), calc(100vh - 264px)), 760px)}
+.game-ab.game-mode .board-wrap{--b:clamp(280px, calc(100vw - 470px), 760px)}
 /* 棋盘宽度跟随 --b，格子字号同比缩放，避免大棋盘配小字 */
 .game-mode .sudoku-board{width:100%}
 .game-mode .sudoku-board .cell{font-size:calc(var(--b,540px) * 0.0556)}
 .game-mode .sudoku-board .notes{font-size:calc(var(--b,540px) * 0.0204)}
-body.variant-outside .game-ab.game-mode .board-wrap{--b:clamp(220px, min(calc(100vw - 574px), calc(100vh - 320px)), 700px)}
+body.variant-outside .game-ab.game-mode .board-wrap{--b:clamp(220px, calc(100vw - 574px), 700px)}
 
 /* ===== 备案号（工信部要求：网站底部展示并链接至 beian.miit.gov.cn） ===== */
 .beian{color:var(--text-3);text-decoration:none;white-space:nowrap}
@@ -1624,14 +1624,14 @@ body.game-page .ops-bar .mode-toggle.on,body.game-page .ops-bar .mode-toggle.act
 body.game-page .game-ab .game-main{padding:0 0 48px}
 body.game-page .game-ab .board-col{align-items:center;min-width:0;width:100%}
 body.game-page .game-ab.game-mode .board-wrap{
-  --b:clamp(280px,min(calc(100vw - 396px),calc(100vh - 210px)),820px);
+  --b:clamp(280px,calc(100vw - 396px),820px);
   margin:0 auto;max-width:100%;
 }
 body.game-page.variant-outside .game-ab.game-mode .board-wrap{
   /* 上下标签区竖排后各高 60px（原 30px），高度预算多扣 60px，整盘总高不变 */
-  --b:clamp(220px,min(calc(100vw - 500px),calc(100vh - 330px)),760px);
+  --b:clamp(220px,calc(100vw - 500px),760px);
 }
-body.game-page .game-ab .board-mount{overflow:auto;max-height:calc(100vh - 190px);scrollbar-width:thin}
+body.game-page .game-ab .board-mount{overflow-x:auto;overflow-y:visible;max-height:none;scrollbar-width:thin}
 body.game-page .board-wrap:has(.board-mount){background:var(--surface);border:1px solid var(--line);
   border-radius:20px;box-shadow:var(--shadow)}
 
@@ -1664,7 +1664,7 @@ body.game-page .kk-white.selected{background:#ffe9a8;box-shadow:inset 0 0 0 2px 
 body.game-page .kk-white.filled{color:var(--blue)}
 body.game-page .kk-black{background:#20293a;color:#fff}
 body.game-page .kk-black.kk-wall{background:#20293a}
-body.game-page .kk-scroll{max-height:calc(100vh - 210px)}
+body.game-page .kk-scroll{max-height:none;overflow-y:visible}
 
 /* 逻辑谜题选中反馈与样板一致 */
 body.game-page .pa-cur{box-shadow:inset 0 0 0 3px var(--orange)!important}

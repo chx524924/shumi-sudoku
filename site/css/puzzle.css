@@ -166,11 +166,12 @@ body { margin: 0; background: var(--bg); color: var(--text);
   grid-template-columns: repeat(var(--cols, 10), var(--cell, 26px));
   width: calc(var(--cols, 10) * var(--cell, 26px) + 4px);
   height: calc(var(--depth-c, 1) * var(--cell, 26px) + 2px);
-  padding: 2px 2px 0;
-  box-shadow:
-    inset 0 2px 0 #20293a,   /* 顶端封口线（以提示数最多的那一条为界） */
-    inset 2px 0 0 #20293a,   /* 左边界，接棋盘左边框 */
-    inset -2px 0 0 #20293a;  /* 右边界，接棋盘右边框 */
+  padding: 0;
+  /* 屋顶线用真实边框（inset 阴影会被子元素/裁剪盖住，站长截图里看不见）：
+     顶边封口 + 左右边接棋盘边框，border-box 下内容区仍正好 cols×depth 格 */
+  border-top: 2px solid #20293a;
+  border-left: 2px solid #20293a;
+  border-right: 2px solid #20293a;
 }
 
 .nm-left-clues {
@@ -180,11 +181,11 @@ body { margin: 0; background: var(--bg); color: var(--text);
   grid-template-rows: repeat(var(--rows, 10), var(--cell, 26px));
   width: calc(var(--depth-r, 1) * var(--cell, 26px) + 2px);
   height: calc(var(--rows, 10) * var(--cell, 26px) + 4px);
-  padding: 2px 0 2px 2px;
-  box-shadow:
-    inset 2px 0 0 #20293a,   /* 最左封口线（以提示数最多的那一条为界） */
-    inset 0 2px 0 #20293a,   /* 顶端封口线，接棋盘上边框 */
-    inset 0 -2px 0 #20293a;  /* 下边界，接棋盘下边框 */
+  padding: 0;
+  /* 同上：真实边框封口（左封口 + 上下接棋盘边框） */
+  border-left: 2px solid #20293a;
+  border-top: 2px solid #20293a;
+  border-bottom: 2px solid #20293a;
 }
 
 /* 一列提示：整列满深度，只画右竖线（= 棋盘列线的延长），数字贴着棋盘往上叠 */
@@ -300,11 +301,12 @@ body { margin: 0; background: var(--bg); color: var(--text);
   background: #20293a;
   box-shadow: inset 0 0 0 1px rgba(15, 23, 42, .38);
 }
-.nm-cell.marked { background: #eef1f6; }
+.nm-cell.marked { background: #ffe4e6; }
 .nm-cell.marked::after {
   content: "✕";
-  color: #7a8496;
-  font-size: max(10px, calc(var(--cell, 26px) * 0.55));
+  color: #e11d48;
+  font-weight: 900;
+  font-size: max(10px, calc(var(--cell, 26px) * 0.62));
 }
 .nm-cell.done { cursor: default; }
 
@@ -368,3 +370,7 @@ body { margin: 0; background: var(--bg); color: var(--text);
 .sponsor-desc { font-size: 13px; line-height: 1.7; color: var(--text-2, #9aa6b6); margin: 0 0 18px; }
 .sponsor-actions { display: flex; gap: 10px; justify-content: center; }
 .sponsor-actions .btn { flex: 1; }
+
+/* 数织 X 标记：深色主题下更亮一档（棋盘格底色不变，保证两主题都醒目） */
+html[data-theme="dark"] .nm-cell.marked { background: #4c1120; }
+html[data-theme="dark"] .nm-cell.marked::after { color: #ff4d6d; }
