@@ -164,6 +164,7 @@ body { margin: 0; background: var(--bg); color: var(--text);
   justify-self: start;
   display: grid;
   grid-template-columns: repeat(var(--cols, 10), var(--cell, 26px));
+  grid-template-rows: minmax(0, 1fr);
   width: calc(var(--cols, 10) * var(--cell, 26px) + 4px);
   height: calc(var(--depth-c, 1) * var(--cell, 26px) + 2px);
   padding: 0;
@@ -179,6 +180,7 @@ body { margin: 0; background: var(--bg); color: var(--text);
   justify-self: end;
   display: grid;
   grid-template-rows: repeat(var(--rows, 10), var(--cell, 26px));
+  grid-template-columns: minmax(0, 1fr);
   width: calc(var(--depth-r, 1) * var(--cell, 26px) + 2px);
   height: calc(var(--rows, 10) * var(--cell, 26px) + 4px);
   padding: 0;
@@ -218,9 +220,11 @@ body { margin: 0; background: var(--bg); color: var(--text);
 .nm-col-clue span,
 .nm-row-clue span {
   flex: 0 0 auto;
-  /* 提示数之间收紧一点：占 0.84 格，仍以格子中心对齐（列宽居中 / 行高居中） */
-  width: calc(var(--cell, 26px) * 0.84);
-  height: calc(var(--cell, 26px) * 0.84);
+  /* 每个提示数正好占一格：与棋盘格同宽同高，中心逐格对齐。
+     旧版 0.84 格会让左侧整行提示左移、上方整列提示上移，
+     深度越大累计偏移越大（25×25 起明显），故改为整格。 */
+  width: var(--cell, 26px);
+  height: var(--cell, 26px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -245,11 +249,15 @@ body { margin: 0; background: var(--bg); color: var(--text);
   letter-spacing: -0.06em;
 }
 
+/* 已确认的连续黑格提示：鲜艳玫红 + 浅粉底，与未确认的黑色、
+   旧版浅蓝都拉开对比（与 X 标记同色系，一眼可辨已完成段） */
 .nm-col-clue span.done,
 .nm-row-clue span.done {
-  color: var(--accent);
-  background: #e4ebff;
+  color: #e11d48;
+  background: #ffe4e6;
+  font-weight: 900;
   border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgba(225, 29, 72, .45);
 }
 
 /* 中间解题棋盘 */
@@ -374,3 +382,9 @@ body { margin: 0; background: var(--bg); color: var(--text);
 /* 数织 X 标记：深色主题下更亮一档（棋盘格底色不变，保证两主题都醒目） */
 html[data-theme="dark"] .nm-cell.marked { background: #4c1120; }
 html[data-theme="dark"] .nm-cell.marked::after { color: #ff4d6d; }
+html[data-theme="dark"] .nm-col-clue span.done,
+html[data-theme="dark"] .nm-row-clue span.done {
+  color: #ff4d6d;
+  background: #4c1120;
+  box-shadow: inset 0 0 0 1px rgba(255, 77, 109, .55);
+}
