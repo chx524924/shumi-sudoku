@@ -420,6 +420,65 @@
     border-radius:14px;background:rgba(255,255,255,.2)}
   .track-card p{font-size:14.5px;line-height:1.75;opacity:.95;margin:0}
   @media (max-width:620px){.tracks{grid-template-columns:1fr}}
+
+  /* ===== 首页三维棋盘（hero 右侧，替代热身卡） ===== */
+  .h3d-stage{position:relative;display:grid;place-items:center;min-height:600px;justify-self:stretch;
+    perspective:1300px;perspective-origin:50% 38%}
+  .h3d-glow{position:absolute;width:min(560px,90%);aspect-ratio:1;border-radius:50%;pointer-events:none;
+    background:radial-gradient(circle,rgba(29,78,216,.20),rgba(255,106,26,.10) 55%,transparent 70%);filter:blur(6px)}
+  .h3d-float{animation:h3dFloat 6s ease-in-out infinite;transform-style:preserve-3d}
+  @keyframes h3dFloat{0%,100%{transform:translateY(-8px)}50%{transform:translateY(10px)}}
+  .h3d-tilt{transform-style:preserve-3d;will-change:transform}
+  .h3d-board{--h3d-cell:min(54px,9.6vw);position:relative;display:grid;
+    grid-template-columns:repeat(9,var(--h3d-cell));grid-template-rows:repeat(9,var(--h3d-cell));
+    background:#fff;border:3px solid #20293a;border-radius:14px;overflow:hidden;transform-style:preserve-3d;
+    box-shadow:34px 44px 60px rgba(23,38,80,.30),10px 14px 24px rgba(23,38,80,.22)}
+  /* 厚度侧面/光泽/完成层均为装饰：pointer-events:none，绝不参与命中（旧版厚度层在 preserve-3d 下
+     投影盖住上六行、只有下面三行露在投影外可点，即站长反馈的根因） */
+  .h3d-board::before,.h3d-board::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:14px;pointer-events:none}
+  .h3d-board::before{transform:translateZ(-16px);background:#16264f}
+  .h3d-board::after{transform:translateZ(-8px);background:#24479e}
+  .h3d-shine{position:absolute;inset:-40%;pointer-events:none;z-index:5;
+    background:linear-gradient(115deg,transparent 42%,rgba(255,255,255,.55) 50%,transparent 58%);
+    animation:h3dSweep 5.5s ease-in-out infinite}
+  @keyframes h3dSweep{0%,55%{transform:translateX(-65%)}85%,100%{transform:translateX(65%)}}
+  .h3d-cell{display:grid;place-items:center;font-size:26px;font-weight:700;color:#1c2434;
+    border-right:1px solid #ccd6ea;border-bottom:1px solid #ccd6ea;background:#fff;
+    user-select:none;position:relative;transition:background .15s,transform .15s}
+  .h3d-cell.c3{border-right:2px solid #20293a}
+  .h3d-cell.r3{border-bottom:2px solid #20293a}
+  .h3d-cell.given{background:#eef2fd}
+  .h3d-cell.empty{cursor:pointer;color:#1d4ed8}
+  .h3d-cell.empty:hover{background:#fff1e8;transform:translateZ(14px)}
+  .h3d-cell.peer{background:#f3f7ff}
+  .h3d-cell.sel{background:#ffe3cf!important;box-shadow:inset 0 0 0 3px #ff6a1a;transform:translateZ(18px);z-index:2}
+  .h3d-cell.ok{color:#0d8a43;animation:h3dPop .35s ease}
+  .h3d-cell.bad{color:#e11d48;animation:h3dShake .35s ease}
+  @keyframes h3dPop{40%{transform:translateZ(26px) scale(1.22)}}
+  @keyframes h3dShake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+  .h3d-floor{position:absolute;bottom:26px;width:min(480px,84%);height:64px;border-radius:50%;pointer-events:none;
+    background:radial-gradient(ellipse,rgba(23,38,80,.30),transparent 68%);animation:h3dShadow 6s ease-in-out infinite}
+  @keyframes h3dShadow{0%,100%{transform:scaleX(.94);opacity:.75}50%{transform:scaleX(1.05);opacity:1}}
+  .h3d-caption{position:absolute;bottom:-6px;left:0;right:0;text-align:center;color:var(--muted);font-size:15px;pointer-events:none}
+  .h3d-caption b{color:#ff6a1a}
+  .h3d-pad{display:none;gap:8px;justify-content:center;margin-top:14px}
+  .h3d-pad button{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);
+    background:var(--surface);color:var(--ink);font-size:19px;font-weight:700;cursor:pointer}
+  .h3d-done{position:absolute;inset:0;display:none;place-items:center;z-index:6;pointer-events:none;
+    background:rgba(255,255,255,.72);backdrop-filter:blur(2px);text-align:center}
+  .h3d-done.show{display:grid}
+  .h3d-done .big{font-size:34px;font-weight:900;color:#1d4ed8}
+  .h3d-done p{color:#5b6577;margin-top:8px}
+  @media (max-width:1100px){.h3d-stage{min-height:560px}}
+  @media (max-width:620px){
+    .h3d-board{--h3d-cell:min(10.2vw,44px)}
+    .h3d-cell{font-size:20px}
+    .h3d-stage{min-height:470px}
+    .h3d-pad{display:flex}
+    .h3d-float{animation-duration:9s}
+    .h3d-shine{animation-duration:9s}
+  }
+  @media (prefers-reduced-motion:reduce){.h3d-float,.h3d-shine,.h3d-floor{animation:none}}
 </style>
 </head>
 <body>
@@ -475,17 +534,18 @@
         </div>
       </div>
 
-      <div class="board-card" aria-label="热身小局">
-        <div class="board-head">
-          <h2>先热个身</h2>
-          <span class="wu-game" id="wuGame">标准数独</span>
-          <div class="board-meta">
-            <span>⏱ <span class="mono" id="timer">00:00</span></span>
+      <div>
+        <div class="h3d-stage" id="h3dStage" aria-label="三维数独棋盘，可互动">
+          <div class="h3d-glow"></div>
+          <div class="h3d-floor"></div>
+          <div class="h3d-float">
+            <div class="h3d-tilt" id="h3dTilt">
+              <div class="h3d-board" id="h3dBoard" role="grid" aria-label="三维数独棋盘"></div>
+            </div>
           </div>
+          <p class="h3d-caption">鼠标移上来，棋盘会跟你动 · 点空格，键盘填 <b>1–9</b> 试一格</p>
         </div>
-        <div id="wuStage"><div class="board" id="board" role="grid" aria-label="热身棋盘"></div></div>
-        <div class="progress" aria-hidden="true"><i id="progressBar"></i></div>
-        <div class="board-msg-row"><span class="board-msg" id="boardMsg" aria-live="polite"></span></div>
+        <div class="h3d-pad" id="h3dPad"></div>
       </div>
     </div>
 
@@ -825,197 +885,103 @@
   });
 
 
-  /* ---------- 热身小局：默认标准数独；登录后换成最常玩游戏（次低难度） ---------- */
-  var stageEl = document.getElementById("wuStage"), wuGameEl = document.getElementById("wuGame");
-  var msgEl = document.getElementById("boardMsg"), timerEl = document.getElementById("timer");
-  var barEl = document.getElementById("progressBar");
-  var seconds = 0, timer = null, started = false, finished = false, boardActive = false;
-  function fmt(s){ return String(Math.floor(s/60)).padStart(2,"0") + ":" + String(s%60).padStart(2,"0"); }
-  function startTimer(){
-    if (started) return; started = true;
-    timer = setInterval(function(){ seconds++; timerEl.textContent = fmt(seconds); }, 1000);
-  }
-  function resetClock(){ seconds = 0; started = false; finished = false; clearInterval(timer); timerEl.textContent = "00:00"; msgEl.className = "board-msg"; msgEl.textContent = ""; barEl.style.width = "0"; }
-  function winMsg(what){
-    finished = true; clearInterval(timer);
-    msgEl.className = "board-msg";
-    msgEl.textContent = "🎉 热身完成！用时 " + fmt(seconds) + "。" + what;
-    barEl.style.width = "100%";
-  }
-
-  /* --- 标准数独热身（次低难度：18 空格，点格后键盘填数） --- */
-  function mountSudoku(){
-    wuGameEl.textContent = "标准数独";
-    stageEl.innerHTML = '<div class="board" id="board" role="grid" aria-label="数独棋盘"></div>';
-    var boardEl = document.getElementById("board");
-    var SOLUTION = [
-      [5,3,4,6,7,8,9,1,2],[6,7,2,1,9,5,3,4,8],[1,9,8,3,4,2,5,6,7],
-      [8,5,9,7,6,1,4,2,3],[4,2,6,8,5,3,7,9,1],[7,1,3,9,2,4,8,5,6],
-      [9,6,1,5,3,7,2,8,4],[2,8,7,4,1,9,6,3,5],[3,4,5,2,8,6,1,7,9]
-    ];
-    var BLANKS = [[0,2],[0,5],[1,1],[1,6],[2,0],[2,4],[3,3],[3,7],[4,2],[4,5],[5,1],[5,8],[6,3],[6,6],[7,0],[7,4],[8,2],[8,7]];
-    var blankSet = {}; BLANKS.forEach(function(b){ blankSet[b[0]*9+b[1]] = true; });
-    var cells = [], state = [], selected = BLANKS[0][0]*9 + BLANKS[0][1], mistakes = 0;
-    for (var r = 0; r < 9; r++) for (var c = 0; c < 9; c++) state.push(blankSet[r*9+c] ? 0 : SOLUTION[r][c]);
-    function conflicts(idx){
-      var r = Math.floor(idx/9), c = idx%9, v = state[idx], bad = [];
-      if (!v) return bad;
-      for (var i = 0; i < 81; i++){
-        if (i === idx || state[i] !== v) continue;
-        var rr = Math.floor(i/9), cc = i%9;
-        if (rr === r || cc === c || (Math.floor(rr/3) === Math.floor(r/3) && Math.floor(cc/3) === Math.floor(c/3))) bad.push(i);
-      }
-      return bad;
-    }
-    function render(){
-      var filled = 0, badSet = {};
-      for (var i = 0; i < 81; i++){
-        if (blankSet[i] && state[i]) filled++;
-        conflicts(i).forEach(function(j){ badSet[j] = true; badSet[i] = true; });
-      }
-      var sr = Math.floor(selected/9), sc = selected%9, sv = state[selected];
-      cells.forEach(function(cell, i){
-        var r = Math.floor(i/9), c = i%9;
-        cell.textContent = state[i] || "";
-        cell.classList.toggle("peer", i !== selected && (r === sr || c === sc || (Math.floor(r/3) === Math.floor(sr/3) && Math.floor(c/3) === Math.floor(sc/3))));
-        cell.classList.toggle("same", !!sv && state[i] === sv && i !== selected);
-        cell.classList.toggle("sel", i === selected);
-        cell.classList.toggle("bad", !!badSet[i]);
-      });
-      barEl.style.width = (filled / BLANKS.length * 100) + "%";
-      if (!finished && filled === BLANKS.length && BLANKS.every(function(b){ return state[b[0]*9+b[1]] === SOLUTION[b[0]][b[1]]; }))
-        winMsg("失误 " + mistakes + " 次，去挑战一局正式的吧！");
-    }
-    for (var i = 0; i < 81; i++){
-      (function(idx){
-        var b = document.createElement("button");
-        b.type = "button"; b.className = "cell" + (blankSet[idx] ? "" : " given");
-        b.setAttribute("role","gridcell");
-        b.setAttribute("aria-label", "第" + (Math.floor(idx/9)+1) + "行第" + (idx%9+1) + "列");
-        b.addEventListener("click", function(){ selected = idx; boardActive = true; startTimer(); render(); });
-        boardEl.appendChild(b); cells.push(b);
-      })(i);
-    }
-    function input(n){
-      if (!blankSet[selected] || finished) return;
-      startTimer();
-      if (n !== 0 && state[selected] !== n){
-        var r = Math.floor(selected/9), c = selected%9;
-        if (SOLUTION[r][c] !== n){
-          mistakes++;
-          msgEl.className = "board-msg warn";
-          msgEl.textContent = "这一格不是 " + n + "，再想想。";
-        } else if (msgEl.classList.contains("warn")) { msgEl.className = "board-msg"; msgEl.textContent = ""; }
-      }
-      state[selected] = n;
-      render();
-      if (n !== 0 && !finished && state[selected] === SOLUTION[Math.floor(selected/9)][selected%9]){
-        var next = BLANKS.map(function(b){return b[0]*9+b[1];}).filter(function(j){return !state[j];})[0];
-        if (next !== undefined){ selected = next; render(); }
-      }
-    }
-    document.addEventListener("keydown", function(e){
-      if (!boardActive) return;
-      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
-      if (/^[1-9]$/.test(e.key)) input(+e.key);
-      else if (e.key === "Backspace" || e.key === "Delete" || e.key === "0") input(0);
-      else if (e.key.indexOf("Arrow") === 0){
-        e.preventDefault();
-        var r = Math.floor(selected/9), c = selected%9;
-        if (e.key === "ArrowUp") r = Math.max(0, r-1);
-        if (e.key === "ArrowDown") r = Math.min(8, r+1);
-        if (e.key === "ArrowLeft") c = Math.max(0, c-1);
-        if (e.key === "ArrowRight") c = Math.min(8, c+1);
-        selected = r*9+c; render();
-      }
-    });
-    render();
-  }
-
-  /* --- 数织热身（次低难度 10×10，点格循环 空→涂黑→打叉） --- */
-  function mountNonogram(){
-    wuGameEl.textContent = "数织";
-    var PIC = [
-      "0011001100","0111111110","1111111111","1111111111","0111111110",
-      "0011111100","0001111000","0000110000","0000010000","0000000000"
-    ].map(function(row){ return row.split("").map(Number); });
-    var N = 10, state = PIC.map(function(row){ return row.map(function(){ return 0; }); }); // 0空 1黑 2叉
-    function clues(line){
-      var out = [], run = 0;
-      line.forEach(function(v){ if (v) run++; else if (run){ out.push(run); run = 0; } });
-      if (run) out.push(run);
-      return out.length ? out.join(" ") : "0";
-    }
-    var html = '<div class="wu-nono" style="grid-template-columns:44px repeat(10,1fr)">';
-    html += '<div class="wu-clue"></div>';
-    for (var c = 0; c < N; c++) html += '<div class="wu-clue">' + clues(PIC.map(function(row){ return row[c]; })).split(" ").join("<br>") + '</div>';
-    for (var r = 0; r < N; r++){
-      html += '<div class="wu-clue">' + clues(PIC[r]) + '</div>';
-      for (var cc = 0; cc < N; cc++) html += '<button type="button" data-r="' + r + '" data-c="' + cc + '" aria-label="第' + (r+1) + '行第' + (cc+1) + '列"></button>';
-    }
-    stageEl.innerHTML = html + '</div>';
-    var btns = stageEl.querySelectorAll("button[data-r]");
-    function paint(){
-      var done = 0, total = 0;
-      btns.forEach(function(b){
-        var r = +b.getAttribute("data-r"), c = +b.getAttribute("data-c"), v = state[r][c];
-        b.className = v === 1 ? "on" : "";
-        b.textContent = v === 2 ? "✕" : "";
-      });
-      PIC.forEach(function(row, r){ row.forEach(function(v, c){ if (v){ total++; if (state[r][c] === 1) done++; } }); });
-      barEl.style.width = (done / total * 100) + "%";
-      var exact = PIC.every(function(row, r){ return row.every(function(v, c){ return (state[r][c] === 1) === !!v; }); });
-      if (!finished && exact) winMsg("图案拼出来了，去挑战一局正式的吧！");
-    }
-    btns.forEach(function(b){
-      b.addEventListener("click", function(){
-        if (finished) return;
-        boardActive = true; startTimer();
-        var r = +b.getAttribute("data-r"), c = +b.getAttribute("data-c");
-        state[r][c] = (state[r][c] + 1) % 3;
-        paint();
-      });
-    });
-    paint();
-  }
-
-  /* --- 其他游戏：规则/棋盘不适合塞进热身卡，降级为入口卡（带 warmup=1 进游戏页自动选次低难度） --- */
-  var GAME_PAGES = {
-    genius:["九联数独","genius.html","🧩"], killer:["杀手数独","killer.html","🔪"], vx:["VX 数独","vx.html","✖️"],
-    outside:["外提示数独","outside.html","🧭"], consecutive:["连续数独","consecutive.html","🔗"],
-    nonconsecutive:["不连续数独","nonconsecutive.html","⛓️"], jigsaw:["锯齿数独","jigsaw.html","🧩"],
-    diagonal:["对角线数独","diagonal.html","↘️"], pyramid:["金字塔数独","pyramid.html","🔺"],
-    "pyramid-diag":["金字塔对角线数独","pyramid-diag.html","🔺"], honeycomb:["蜂巢数独","honeycomb.html","🐝"],
-    windoku:["窗口数独","windoku.html","🪟"], "window-diag":["窗口对角线数独","window-diag.html","🪟"],
-    kakuro:["数和","kakuro.html","➕"], thermometers:["温度计","thermometers.html","🌡️"],
-    slant:["划斜线","slant.html","╱"], lightup:["点灯","lightup.html","💡"],
-    slitherlink:["数回","slitherlink.html","🔁"], bridges:["搭桥","bridges.html","🌉"]
-  };
-  function mountEntry(game, plays){
-    var g = GAME_PAGES[game]; if (!g) { mountSudoku(); return; }
-    wuGameEl.textContent = g[0];
-    stageEl.innerHTML = '<div class="wu-entry"><div class="wu-ico">' + g[2] + '</div><h3>' + g[0] + '</h3>' +
-      '<p>你最常玩的游戏 · 已玩 ' + plays + ' 局<br>热身就从次低难度开始</p>' +
-      '<a href="' + g[1] + '?warmup=1">开始热身 →</a></div>';
-    barEl.style.width = "0";
-  }
-
-  /* 默认标准数独；登录且有记录时换最常玩游戏 */
-  resetClock();
-  mountSudoku();
+  /* ---------- 首页三维棋盘（替代热身卡）：唯一解+纯逻辑可推迷你数独，鼠标视差+可填数 ---------- */
   (function(){
-    var cid = null;
-    try { cid = localStorage.getItem("shumi_client_id"); } catch (e) {}
-    if (!cid) return;
-    fetch("/api/me?clientId=" + encodeURIComponent(cid)).then(function(r){ return r.json(); }).then(function(me){
-      if (!me || !me.ok || !me.loggedIn || !me.favoriteGame || !me.favoriteGame.game) return;
-      if (started) return; // 已经在热身了就不换盘
-      var fav = me.favoriteGame;
-      resetClock();
-      if (fav.game === "sudoku") mountSudoku();
-      else if (fav.game === "nonogram") mountNonogram();
-      else mountEntry(fav.game, fav.plays || 0);
-    }).catch(function(){});
+    var board = document.getElementById("h3dBoard");
+    if (!board) return;
+    /* 题目经求解器验证：唯一解；仅用唯余/隐性唯一（纯逻辑）30 步可解完；30 空格，每行 2–5 格 */
+    var SOL = "375294861492618357816573429164857932758329146923461785649185273581732694237946518";
+    var PUZ = "305294060492018350806000420160857002058309000923061085609085273501730090037000518";
+    var cells = [], blank = {}, left = 0, sel = -1, active = false;
+    for (var i = 0; i < 81; i++) {
+      var d = document.createElement("div");
+      var isBlank = PUZ[i] === "0";
+      if (isBlank) { blank[i] = true; left++; }
+      d.className = "h3d-cell" + (isBlank ? " empty" : " given")
+        + ((i % 9) % 3 === 2 && i % 9 < 8 ? " c3" : "")
+        + (Math.floor(i / 9) % 3 === 2 && i < 72 ? " r3" : "");
+      d.textContent = isBlank ? "" : SOL[i];
+      d.dataset.i = i;
+      d.setAttribute("role", "gridcell");
+      d.setAttribute("aria-label", "第" + (Math.floor(i/9)+1) + "行第" + (i%9+1) + "列");
+      board.appendChild(d);
+      cells.push(d);
+    }
+    /* 装饰层在格子之后追加（不参与 nth-child 计数），CSS 已设 pointer-events:none 不挡点击 */
+    var shine = document.createElement("div"); shine.className = "h3d-shine"; board.appendChild(shine);
+    var done = document.createElement("div"); done.className = "h3d-done";
+    done.innerHTML = '<div><div class="big">🎉 解完了！</div><p>选新手或高手，正式开一局吧</p></div>';
+    board.appendChild(done);
+
+    function peers(idx){
+      var r = Math.floor(idx/9), c = idx%9, out = [];
+      for (var k = 0; k < 81; k++)
+        if (Math.floor(k/9) === r || k%9 === c ||
+            (Math.floor(k/27) === Math.floor(r/3) && Math.floor((k%9)/3) === Math.floor(c/3))) out.push(k);
+      return out;
+    }
+    function select(idx){
+      sel = idx;
+      cells.forEach(function(c){ c.classList.remove("sel", "peer"); });
+      if (idx < 0) return;
+      peers(idx).forEach(function(k){ cells[k].classList.add("peer"); });
+      cells[idx].classList.add("sel");
+    }
+    function fill(n){
+      if (sel < 0 || !blank[sel]) return;
+      var idx = sel, c = cells[idx];
+      c.textContent = n;
+      c.classList.remove("ok", "bad"); void c.offsetWidth;
+      if (String(n) === SOL[idx]) {
+        c.classList.add("ok"); delete blank[idx]; left--;
+        c.classList.remove("empty"); c.style.cursor = "default";
+        if (left === 0) done.classList.add("show");
+        select(-1);
+      } else {
+        c.classList.add("bad");
+        setTimeout(function(){ if (blank[idx]) c.textContent = ""; c.classList.remove("bad"); }, 650);
+      }
+    }
+    board.addEventListener("click", function(e){
+      var t = e.target.closest(".h3d-cell"); if (!t) return;
+      var idx = +t.dataset.i;
+      if (blank[idx]) { active = true; select(idx); }
+    });
+    document.addEventListener("keydown", function(e){
+      if (!active) return;
+      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.isContentEditable)) return;
+      if (/^[1-9]$/.test(e.key)) fill(+e.key);
+      else if (e.key === "Backspace" || e.key === "Delete") { if (sel >= 0 && blank[sel]) cells[sel].textContent = ""; }
+    });
+    var pad = document.getElementById("h3dPad");
+    if (pad) for (var n = 1; n <= 9; n++) (function(n){
+      var b = document.createElement("button"); b.type = "button"; b.textContent = n;
+      b.onclick = function(){ active = true; fill(n); }; pad.appendChild(b);
+    })(n);
+
+    /* 鼠标视差倾斜（lerp 平滑，rAF 驱动） */
+    var stage = document.getElementById("h3dStage"), tilt = document.getElementById("h3dTilt");
+    var BASE_X = 17, BASE_Y = -15;
+    var tx = BASE_X, ty = BASE_Y, cx = BASE_X, cy = BASE_Y, raf = null;
+    var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    function loop(){
+      cx += (tx - cx) * 0.08; cy += (ty - cy) * 0.08;
+      tilt.style.transform = "rotateX(" + cx.toFixed(2) + "deg) rotateY(" + cy.toFixed(2) + "deg)";
+      if (Math.abs(tx-cx) > 0.01 || Math.abs(ty-cy) > 0.01) raf = requestAnimationFrame(loop);
+      else raf = null;
+    }
+    function kick(){ if (!raf && !reduce) raf = requestAnimationFrame(loop); }
+    tilt.style.transform = "rotateX(" + BASE_X + "deg) rotateY(" + BASE_Y + "deg)";
+    stage.addEventListener("pointermove", function(e){
+      if (e.pointerType !== "mouse") return;
+      var r = stage.getBoundingClientRect();
+      var px = (e.clientX - r.left) / r.width - 0.5;
+      var py = (e.clientY - r.top) / r.height - 0.5;
+      ty = BASE_Y + px * 22;
+      tx = BASE_X - py * 16;
+      kick();
+    });
+    stage.addEventListener("pointerleave", function(){ tx = BASE_X; ty = BASE_Y; kick(); });
   })();
 })();
 </script>
