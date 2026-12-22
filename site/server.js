@@ -1606,6 +1606,20 @@ async function handleApi(req, res, url) {
     const prof = computeProfile(clientId);
     const uid = uidOfClient(clientId);
     const u = uid ? users.byUid[uid] : null;
+    // 最常玩游戏（首页热身卡用）：按该 uid 的 playlog 开局数统计，平局看完成数与最近游玩
+    let favoriteGame = null;
+    if (uid) {
+      const byGame = {};
+      for (const e of data.playlog) {
+        if (e.uid !== uid || !e.game) continue;
+        const g = byGame[e.game] || (byGame[e.game] = { game: e.game, plays: 0, completed: 0, last: 0 });
+        g.plays++; if (e.completed) g.completed++;
+        g.last = Math.max(g.last, e.startTs || 0);
+      }
+      const top = Object.values(byGame).sort((a, b) =>
+        b.plays - a.plays || b.completed - a.completed || b.last - a.last)[0];
+      if (top) favoriteGame = { game: top.game, name: GAME_NAMES[top.game] || top.game, plays: top.plays, completed: top.completed };
+    }
     return sendJSON(res, 200, {
       ok: true,
       profile: prof,
@@ -1616,6 +1630,7 @@ async function handleApi(req, res, url) {
       tier: u ? effectiveTier(u) : 'free',
       tierName: TIERS[u ? effectiveTier(u) : 'free'].name,
       expiresAt: (u && u.afdian.expiresAt) || 0,
+      favoriteGame,
     });
   }
 

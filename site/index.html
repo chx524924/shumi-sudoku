@@ -93,23 +93,19 @@
   h1 .hl::after{content:"";position:absolute;left:0;right:0;bottom:4px;height:.34em;background:var(--amber);opacity:.38;z-index:-1;border-radius:3px}
   .lede{font-size:18px;color:var(--ink2);max-width:32em;margin:0 0 28px}
   .lede b{color:var(--ink)}
-  .hero-cta{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
-  .hero-cta .btn{min-height:52px;padding:0 28px;font-size:16px;border-radius:14px}
-  .random-out{font-size:14px;color:var(--ink2);min-height:24px}
-  .random-out a{color:var(--blue);font-weight:700;border-bottom:2px solid var(--amber);padding:2px 0}
   .hero-points{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:26px;font-size:14px;color:var(--ink2);font-weight:500}
   .hero-points span{display:inline-flex;gap:7px;align-items:center}
   .hero-points svg{flex:none}
 
   /* playable board */
   .board-card{background:var(--surface);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow-lg);padding:20px}
-  .board-head{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+  .board-head{display:flex;align-items:center;gap:12px;margin-bottom:10px}
   .board-head h2{font-size:16px;margin:0;font-weight:900}
   .board-head .sub{font-size:13px;color:var(--muted)}
   .board-meta{margin-left:auto;display:flex;gap:14px;white-space:nowrap;flex:none;font-size:13px;color:var(--ink2);font-weight:700}
   .board-meta .mono{color:var(--ink)}
   .board{display:grid;grid-template-columns:repeat(9,1fr);border:2.5px solid var(--board-strong);border-radius:8px;overflow:hidden;background:var(--surface)}
-  .cell{aspect-ratio:1;display:grid;place-items:center;font-family:"JetBrains Mono",monospace;font-size:clamp(15px,2.6vw,22px);
+  .cell{aspect-ratio:1;display:grid;place-items:center;font-family:"JetBrains Mono",monospace;font-size:clamp(14px,2vw,19px);
         font-weight:500;border-right:1px solid var(--board-line);border-bottom:1px solid var(--board-line);
         background:transparent;padding:0;min-height:0;color:var(--blue);user-select:none;-webkit-tap-highlight-color:transparent}
   .cell.given{color:var(--ink);font-weight:700;cursor:default}
@@ -132,6 +128,17 @@
   .board-msg.warn{color:var(--coral)}
   .progress{height:6px;background:var(--surface2);border-radius:99px;overflow:hidden;margin-top:12px}
   .progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--teal),var(--blue));border-radius:99px;transition:width .3s}
+  .board-msg-row{margin-top:10px;min-height:24px}
+  .wu-game{font-size:13px;color:var(--muted);font-weight:700}
+  .wu-entry{display:grid;place-items:center;text-align:center;gap:10px;aspect-ratio:1;border:2.5px solid var(--board-strong);border-radius:8px;background:var(--surface2);padding:24px}
+  .wu-entry .wu-ico{font-size:52px;line-height:1}
+  .wu-entry h3{margin:0;font-size:26px;font-weight:900}
+  .wu-entry p{margin:0;color:var(--muted);font-size:14px}
+  .wu-entry a{display:inline-block;background:var(--blue);color:#fff;text-decoration:none;font-weight:800;padding:12px 26px;border-radius:12px}
+  .wu-nono{display:grid;gap:0;border:2.5px solid var(--board-strong);border-radius:8px;overflow:hidden;background:var(--surface)}
+  .wu-nono button{aspect-ratio:1;border:0;border-right:1px solid var(--board-line);border-bottom:1px solid var(--board-line);background:transparent;padding:0;font-size:13px;color:#e11d48;font-weight:900;cursor:pointer}
+  .wu-nono button.on{background:var(--ink)}
+  .wu-clue{display:grid;place-items:center;font-size:11px;font-weight:700;color:var(--ink2);background:var(--surface2);aspect-ratio:1}
 
   /* ---------- stats strip ---------- */
   .stats{margin:26px 0 8px;background:var(--ink);color:var(--bg);border-radius:20px;padding:26px 30px;
@@ -305,7 +312,7 @@
   .page{padding:0 5px 0 22px;display:flex;gap:24px;align-items:flex-start}
   .page-main{flex:1;min-width:0}
   .page-main .wrap{max-width:none;padding:0}
-  .board-card{max-width:580px;width:100%;justify-self:end}
+  .board-card{max-width:440px;width:100%;justify-self:end;padding:16px}
   .grid-logic,.grid-sudoku{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
   /* 顶部横幅广告位：高 90px、吸顶（导航下方）、空时隐藏 */
   .ad-strip{min-height:90px;margin-top:18px;border-radius:14px;border:1px dashed var(--line2);
@@ -396,6 +403,23 @@
   @media (max-width:620px){
     .grid-logic,.grid-sudoku{grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
   }
+
+  /* ===== 新手入门 / 高手进阶双入口卡（卡片自身即按钮） ===== */
+  .tracks{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:26px 0 0}
+  .track-card{border-radius:18px;padding:20px 22px;color:#fff;cursor:pointer;text-align:left;
+    border:3px solid transparent;transition:transform .15s,box-shadow .15s;position:relative;overflow:hidden;
+    font-family:inherit;width:100%}
+  .track-card:hover{transform:translateY(-3px)}
+  .track-card.rookie{background:linear-gradient(135deg,#1d4ed8,#2f6bff)}
+  .track-card.master{background:linear-gradient(135deg,#ff6a1a,#ff8a3d)}
+  .track-card.active{border-color:#17233b;box-shadow:0 14px 34px rgba(23,35,59,.22)}
+  .track-card .tag{display:inline-block;background:rgba(255,255,255,.22);border-radius:999px;
+    padding:3px 12px;font-size:12.5px;font-weight:700;letter-spacing:.04em}
+  .track-card h2{font-size:27px;margin:11px 0 6px;line-height:1.25;display:flex;align-items:center;gap:12px}
+  .track-card h2 .track-card-ico{display:inline-grid;place-items:center;width:40px;height:40px;flex:none;
+    border-radius:14px;background:rgba(255,255,255,.2)}
+  .track-card p{font-size:14.5px;line-height:1.75;opacity:.95;margin:0}
+  @media (max-width:620px){.tracks{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -415,6 +439,7 @@
     </nav>
     <div class="nav-right">
       <button class="icon-btn" id="themeBtn" type="button" aria-label="切换深色 / 浅色">◐</button>
+      <span id="track-tag"></span>
       <span id="auth-badge"></span>
     </div>
   </div>
@@ -430,11 +455,19 @@
       <div>
         <h1>燃烧吧，<span class="hl">大脑</span>！<br>每天十分钟，<br>越解越聪明。</h1>
         <p class="lede">标准数独、数织、数和，再加上 <b>13 种变形数独</b>——杀手、九联、蜂巢、窗口……从热身到终极挑战，一屏挑好，随时开一局，随时存档。</p>
-        <div class="hero-cta">
-          <a class="btn btn-primary" href="#logic" id="startBtn">开始解谜 ↓</a>
-          <button class="btn btn-ghost" id="randomBtn" type="button">🎲 随机来一局</button>
+        <!-- 新手入门 / 高手进阶双入口（卡片自身即按钮，点选设定 track） -->
+        <div class="tracks">
+        <button class="track-card rookie" type="button" data-track-card="rookie" aria-pressed="false">
+        <span class="tag">Newbie</span>
+        <h2><span class="track-card-ico" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24"><path d="M12 21.5v-8.5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path fill="#fff" d="M12 13.5C12 9.3 9.4 6.7 5.2 6.7c0 4.2 2.6 6.8 6.8 6.8Z"/><path fill="rgba(255,255,255,.75)" d="M12 11.5c0-4.2 2.6-6.8 6.8-6.8 0 4.2-2.6 6.8-6.8 6.8Z"/></svg></span>新手入门</h2>
+        <p>题目更友好，先把规则玩熟。</p>
+        </button>
+        <button class="track-card master" type="button" data-track-card="master" aria-pressed="false">
+        <span class="tag">MASTER</span>
+        <h2><span class="track-card-ico" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24"><path fill="#fff" d="M3 18.5h18l-1.6-8.2-4.9 3.9L12 6.4l-2.5 7.8-4.9-3.9L3 18.5Z"/><rect x="3.6" y="19.6" width="16.8" height="2.1" rx="1.05" fill="#fff"/></svg></span>高手进阶</h2>
+        <p>硬核难度，挑战最厉害的自己。</p>
+        </button>
         </div>
-        <p class="random-out" id="randomOut" aria-live="polite"></p>
         <div class="hero-points">
           <span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#0a9471" stroke-width="3"><path d="M4 12.5 9.5 18 20 6"/></svg>自动存档，关掉页面不丢进度</span>
           <span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#0a9471" stroke-width="3"><path d="M4 12.5 9.5 18 20 6"/></svg>每日 / 每周 / 每月挑战</span>
@@ -442,25 +475,17 @@
         </div>
       </div>
 
-      <div class="board-card" aria-label="可玩的数独小样">
+      <div class="board-card" aria-label="热身小局">
         <div class="board-head">
-          <div>
-            <h2>先热个身</h2>
-            <div class="sub">标准数独 · 只差 18 格，点格子填数字</div>
-          </div>
+          <h2>先热个身</h2>
+          <span class="wu-game" id="wuGame">标准数独</span>
           <div class="board-meta">
             <span>⏱ <span class="mono" id="timer">00:00</span></span>
           </div>
         </div>
-        <div class="board" id="board" role="grid" aria-label="数独棋盘"></div>
+        <div id="wuStage"><div class="board" id="board" role="grid" aria-label="热身棋盘"></div></div>
         <div class="progress" aria-hidden="true"><i id="progressBar"></i></div>
-        <div class="pad" id="pad" aria-label="数字键盘"></div>
-        <div class="board-foot">
-          <button class="btn btn-ghost" id="hintBtn" type="button">提示一格</button>
-          <button class="btn btn-ghost" id="resetBtn" type="button">重开</button>
-          <a class="btn btn-ink" href="sudoku.html">玩完整版</a>
-          <span class="board-msg" id="boardMsg" aria-live="polite"></span>
-        </div>
+        <div class="board-msg-row"><span class="board-msg" id="boardMsg" aria-live="polite"></span></div>
       </div>
     </div>
 
@@ -470,6 +495,7 @@
       <div><div class="n">3<em> 档</em></div><div class="t">每日 / 每周 / 每月挑战</div></div>
       <div><div class="n">0<em> 元</em></div><div class="t">全部免费，打开就能玩</div></div>
     </div>
+
   </div>
 
   <!-- DAILY -->
@@ -798,175 +824,205 @@
     applyFilter();
   });
 
-  /* ---------- random game ---------- */
-  var open = LOGIC.filter(function(g){return !g.soon;}).concat(SUDOKU);
-  var randomOut = document.getElementById("randomOut"), spinning = false;
-  document.getElementById("randomBtn").addEventListener("click", function(){
-    if (spinning) return;
-    spinning = true;
-    var ticks = 0;
-    var iv = setInterval(function(){
-      var g = open[Math.floor(Math.random()*open.length)];
-      randomOut.textContent = "🎲 " + g.name + " …";
-      if (++ticks > 11){
-        clearInterval(iv); spinning = false;
-        randomOut.innerHTML = '就它了：<a href="'+BASE+g.url+'">'+g.name+'，开始解谜 →</a>';
-      }
-    }, 70);
-  });
 
-  /* ---------- playable sudoku ---------- */
-  var SOLUTION = [
-    [5,3,4,6,7,8,9,1,2],[6,7,2,1,9,5,3,4,8],[1,9,8,3,4,2,5,6,7],
-    [8,5,9,7,6,1,4,2,3],[4,2,6,8,5,3,7,9,1],[7,1,3,9,2,4,8,5,6],
-    [9,6,1,5,3,7,2,8,4],[2,8,7,4,1,9,6,3,5],[3,4,5,2,8,6,1,7,9]
-  ];
-  var BLANKS = [[0,2],[0,5],[1,1],[1,6],[2,0],[2,4],[3,3],[3,7],[4,2],[4,5],[5,1],[5,8],[6,3],[6,6],[7,0],[7,4],[8,2],[8,7]];
-  var blankSet = {};
-  BLANKS.forEach(function(b){ blankSet[b[0]*9+b[1]] = true; });
-
-  var boardEl = document.getElementById("board"), padEl = document.getElementById("pad");
+  /* ---------- 热身小局：默认标准数独；登录后换成最常玩游戏（次低难度） ---------- */
+  var stageEl = document.getElementById("wuStage"), wuGameEl = document.getElementById("wuGame");
   var msgEl = document.getElementById("boardMsg"), timerEl = document.getElementById("timer");
-  var mistakesEl = document.getElementById("mistakes"), barEl = document.getElementById("progressBar");
-  var cells = [], state = [], selected = -1, mistakes = 0, seconds = 0, timer = null, started = false, finished = false;
-
+  var barEl = document.getElementById("progressBar");
+  var seconds = 0, timer = null, started = false, finished = false, boardActive = false;
   function fmt(s){ return String(Math.floor(s/60)).padStart(2,"0") + ":" + String(s%60).padStart(2,"0"); }
   function startTimer(){
     if (started) return; started = true;
     timer = setInterval(function(){ seconds++; timerEl.textContent = fmt(seconds); }, 1000);
   }
-  function conflicts(idx){
-    var r = Math.floor(idx/9), c = idx%9, v = state[idx], bad = [];
-    if (!v) return bad;
-    for (var i = 0; i < 81; i++){
-      if (i === idx || state[i] !== v) continue;
-      var rr = Math.floor(i/9), cc = i%9;
-      if (rr === r || cc === c || (Math.floor(rr/3) === Math.floor(r/3) && Math.floor(cc/3) === Math.floor(c/3))) bad.push(i);
-    }
-    return bad;
+  function resetClock(){ seconds = 0; started = false; finished = false; clearInterval(timer); timerEl.textContent = "00:00"; msgEl.className = "board-msg"; msgEl.textContent = ""; barEl.style.width = "0"; }
+  function winMsg(what){
+    finished = true; clearInterval(timer);
+    msgEl.className = "board-msg";
+    msgEl.textContent = "🎉 热身完成！用时 " + fmt(seconds) + "。" + what;
+    barEl.style.width = "100%";
   }
-  function render(){
-    var filled = 0, counts = [0,0,0,0,0,0,0,0,0,0];
-    var badSet = {};
-    for (var i = 0; i < 81; i++){
-      if (state[i]) counts[state[i]]++;
-      if (blankSet[i] && state[i]) filled++;
-      conflicts(i).forEach(function(j){ badSet[j] = true; badSet[i] = true; });
-    }
-    var sr = selected >= 0 ? Math.floor(selected/9) : -1, sc = selected >= 0 ? selected%9 : -1;
-    var sv = selected >= 0 ? state[selected] : 0;
-    cells.forEach(function(cell, i){
-      var r = Math.floor(i/9), c = i%9;
-      cell.textContent = state[i] || "";
-      cell.classList.toggle("peer", selected >= 0 && i !== selected &&
-        (r === sr || c === sc || (Math.floor(r/3) === Math.floor(sr/3) && Math.floor(c/3) === Math.floor(sc/3))));
-      cell.classList.toggle("same", !!sv && state[i] === sv && i !== selected);
-      cell.classList.toggle("sel", i === selected);
-      cell.classList.toggle("bad", !!badSet[i]);
-    });
-    padEl.querySelectorAll("button[data-n]").forEach(function(b){
-      b.classList.toggle("done", counts[+b.getAttribute("data-n")] >= 9);
-    });
-    barEl.style.width = (filled / BLANKS.length * 100) + "%";
-    if (!finished && filled === BLANKS.length && Object.keys(badSet).length === 0){
-      var allRight = BLANKS.every(function(b){ return state[b[0]*9+b[1]] === SOLUTION[b[0]][b[1]]; });
-      if (allRight){
-        finished = true;
-        clearInterval(timer);
-        msgEl.className = "board-msg";
-        msgEl.textContent = "🎉 完成！用时 " + fmt(seconds) + "，失误 " + mistakes + " 次。去玩完整版吧！";
-      }
-    }
-  }
-  function reset(){
-    state = [];
-    for (var r = 0; r < 9; r++) for (var c = 0; c < 9; c++)
-      state.push(blankSet[r*9+c] ? 0 : SOLUTION[r][c]);
-    selected = BLANKS[0][0]*9 + BLANKS[0][1];
-    mistakes = 0; seconds = 0; started = false; finished = false;
-    clearInterval(timer);
-    timerEl.textContent = "00:00"; mistakesEl && (mistakesEl.textContent = "0");
-    msgEl.className = "board-msg"; msgEl.textContent = "";
-    render();
-  }
-  for (var i = 0; i < 81; i++){
-    (function(idx){
-      var b = document.createElement("button");
-      b.type = "button"; b.className = "cell" + (blankSet[idx] ? "" : " given");
-      b.setAttribute("role","gridcell");
-      b.setAttribute("aria-label", "第" + (Math.floor(idx/9)+1) + "行第" + (idx%9+1) + "列");
-      b.addEventListener("click", function(){ selected = idx; startTimer(); render(); });
-      boardEl.appendChild(b); cells.push(b);
-    })(i);
-  }
-  function input(n){
-    if (selected < 0 || !blankSet[selected] || finished) return;
-    startTimer();
-    if (n !== 0 && state[selected] !== n){
-      var r = Math.floor(selected/9), c = selected%9;
-      if (SOLUTION[r][c] !== n){
-        mistakes++; mistakesEl && (mistakesEl.textContent = mistakes);
-        msgEl.className = "board-msg warn";
-        msgEl.textContent = "这一格不是 " + n + "，再想想。";
-      } else if (msgEl.classList.contains("warn")) {
-        msgEl.className = "board-msg"; msgEl.textContent = "";
-      }
-    }
-    state[selected] = n;
-    render();
-    if (n !== 0 && !finished){
-      var next = BLANKS.map(function(b){return b[0]*9+b[1];}).filter(function(j){return !state[j];})[0];
-      if (next !== undefined && state[selected] === SOLUTION[Math.floor(selected/9)][selected%9]){
-        selected = next; render();
-      }
-    }
-  }
-  for (var n = 1; n <= 9; n++){
-    (function(v){
-      var b = document.createElement("button");
-      b.type = "button"; b.textContent = v; b.setAttribute("data-n", v);
-      b.setAttribute("aria-label", "填入 " + v);
-      b.addEventListener("click", function(){ input(v); });
-      padEl.appendChild(b);
-    })(n);
-  }
-  var erase = document.createElement("button");
-  erase.type = "button"; erase.textContent = "⌫"; erase.setAttribute("aria-label","擦除");
-  erase.addEventListener("click", function(){ input(0); });
-  padEl.appendChild(erase);
 
-  document.addEventListener("keydown", function(e){
-    if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
-    if (/^[1-9]$/.test(e.key)) input(+e.key);
-    else if (e.key === "Backspace" || e.key === "Delete" || e.key === "0") input(0);
-    else if (selected >= 0 && e.key.indexOf("Arrow") === 0){
-      e.preventDefault();
-      var r = Math.floor(selected/9), c = selected%9;
-      if (e.key === "ArrowUp") r = Math.max(0, r-1);
-      if (e.key === "ArrowDown") r = Math.min(8, r+1);
-      if (e.key === "ArrowLeft") c = Math.max(0, c-1);
-      if (e.key === "ArrowRight") c = Math.min(8, c+1);
-      selected = r*9+c; render();
+  /* --- 标准数独热身（次低难度：18 空格，点格后键盘填数） --- */
+  function mountSudoku(){
+    wuGameEl.textContent = "标准数独";
+    stageEl.innerHTML = '<div class="board" id="board" role="grid" aria-label="数独棋盘"></div>';
+    var boardEl = document.getElementById("board");
+    var SOLUTION = [
+      [5,3,4,6,7,8,9,1,2],[6,7,2,1,9,5,3,4,8],[1,9,8,3,4,2,5,6,7],
+      [8,5,9,7,6,1,4,2,3],[4,2,6,8,5,3,7,9,1],[7,1,3,9,2,4,8,5,6],
+      [9,6,1,5,3,7,2,8,4],[2,8,7,4,1,9,6,3,5],[3,4,5,2,8,6,1,7,9]
+    ];
+    var BLANKS = [[0,2],[0,5],[1,1],[1,6],[2,0],[2,4],[3,3],[3,7],[4,2],[4,5],[5,1],[5,8],[6,3],[6,6],[7,0],[7,4],[8,2],[8,7]];
+    var blankSet = {}; BLANKS.forEach(function(b){ blankSet[b[0]*9+b[1]] = true; });
+    var cells = [], state = [], selected = BLANKS[0][0]*9 + BLANKS[0][1], mistakes = 0;
+    for (var r = 0; r < 9; r++) for (var c = 0; c < 9; c++) state.push(blankSet[r*9+c] ? 0 : SOLUTION[r][c]);
+    function conflicts(idx){
+      var r = Math.floor(idx/9), c = idx%9, v = state[idx], bad = [];
+      if (!v) return bad;
+      for (var i = 0; i < 81; i++){
+        if (i === idx || state[i] !== v) continue;
+        var rr = Math.floor(i/9), cc = i%9;
+        if (rr === r || cc === c || (Math.floor(rr/3) === Math.floor(r/3) && Math.floor(cc/3) === Math.floor(c/3))) bad.push(i);
+      }
+      return bad;
     }
-  });
-  document.getElementById("hintBtn").addEventListener("click", function(){
-    if (finished) return;
-    var target = (selected >= 0 && blankSet[selected] && !state[selected]) ? selected
-      : BLANKS.map(function(b){return b[0]*9+b[1];}).filter(function(j){return !state[j];})[0];
-    if (target === undefined) return;
-    startTimer();
-    selected = target;
-    state[target] = SOLUTION[Math.floor(target/9)][target%9];
-    msgEl.className = "board-msg"; msgEl.textContent = "提示：这一格是 " + state[target] + "。";
+    function render(){
+      var filled = 0, badSet = {};
+      for (var i = 0; i < 81; i++){
+        if (blankSet[i] && state[i]) filled++;
+        conflicts(i).forEach(function(j){ badSet[j] = true; badSet[i] = true; });
+      }
+      var sr = Math.floor(selected/9), sc = selected%9, sv = state[selected];
+      cells.forEach(function(cell, i){
+        var r = Math.floor(i/9), c = i%9;
+        cell.textContent = state[i] || "";
+        cell.classList.toggle("peer", i !== selected && (r === sr || c === sc || (Math.floor(r/3) === Math.floor(sr/3) && Math.floor(c/3) === Math.floor(sc/3))));
+        cell.classList.toggle("same", !!sv && state[i] === sv && i !== selected);
+        cell.classList.toggle("sel", i === selected);
+        cell.classList.toggle("bad", !!badSet[i]);
+      });
+      barEl.style.width = (filled / BLANKS.length * 100) + "%";
+      if (!finished && filled === BLANKS.length && BLANKS.every(function(b){ return state[b[0]*9+b[1]] === SOLUTION[b[0]][b[1]]; }))
+        winMsg("失误 " + mistakes + " 次，去挑战一局正式的吧！");
+    }
+    for (var i = 0; i < 81; i++){
+      (function(idx){
+        var b = document.createElement("button");
+        b.type = "button"; b.className = "cell" + (blankSet[idx] ? "" : " given");
+        b.setAttribute("role","gridcell");
+        b.setAttribute("aria-label", "第" + (Math.floor(idx/9)+1) + "行第" + (idx%9+1) + "列");
+        b.addEventListener("click", function(){ selected = idx; boardActive = true; startTimer(); render(); });
+        boardEl.appendChild(b); cells.push(b);
+      })(i);
+    }
+    function input(n){
+      if (!blankSet[selected] || finished) return;
+      startTimer();
+      if (n !== 0 && state[selected] !== n){
+        var r = Math.floor(selected/9), c = selected%9;
+        if (SOLUTION[r][c] !== n){
+          mistakes++;
+          msgEl.className = "board-msg warn";
+          msgEl.textContent = "这一格不是 " + n + "，再想想。";
+        } else if (msgEl.classList.contains("warn")) { msgEl.className = "board-msg"; msgEl.textContent = ""; }
+      }
+      state[selected] = n;
+      render();
+      if (n !== 0 && !finished && state[selected] === SOLUTION[Math.floor(selected/9)][selected%9]){
+        var next = BLANKS.map(function(b){return b[0]*9+b[1];}).filter(function(j){return !state[j];})[0];
+        if (next !== undefined){ selected = next; render(); }
+      }
+    }
+    document.addEventListener("keydown", function(e){
+      if (!boardActive) return;
+      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+      if (/^[1-9]$/.test(e.key)) input(+e.key);
+      else if (e.key === "Backspace" || e.key === "Delete" || e.key === "0") input(0);
+      else if (e.key.indexOf("Arrow") === 0){
+        e.preventDefault();
+        var r = Math.floor(selected/9), c = selected%9;
+        if (e.key === "ArrowUp") r = Math.max(0, r-1);
+        if (e.key === "ArrowDown") r = Math.min(8, r+1);
+        if (e.key === "ArrowLeft") c = Math.max(0, c-1);
+        if (e.key === "ArrowRight") c = Math.min(8, c+1);
+        selected = r*9+c; render();
+      }
+    });
     render();
-  });
-  document.getElementById("resetBtn").addEventListener("click", reset);
-  reset();
+  }
+
+  /* --- 数织热身（次低难度 10×10，点格循环 空→涂黑→打叉） --- */
+  function mountNonogram(){
+    wuGameEl.textContent = "数织";
+    var PIC = [
+      "0011001100","0111111110","1111111111","1111111111","0111111110",
+      "0011111100","0001111000","0000110000","0000010000","0000000000"
+    ].map(function(row){ return row.split("").map(Number); });
+    var N = 10, state = PIC.map(function(row){ return row.map(function(){ return 0; }); }); // 0空 1黑 2叉
+    function clues(line){
+      var out = [], run = 0;
+      line.forEach(function(v){ if (v) run++; else if (run){ out.push(run); run = 0; } });
+      if (run) out.push(run);
+      return out.length ? out.join(" ") : "0";
+    }
+    var html = '<div class="wu-nono" style="grid-template-columns:44px repeat(10,1fr)">';
+    html += '<div class="wu-clue"></div>';
+    for (var c = 0; c < N; c++) html += '<div class="wu-clue">' + clues(PIC.map(function(row){ return row[c]; })).split(" ").join("<br>") + '</div>';
+    for (var r = 0; r < N; r++){
+      html += '<div class="wu-clue">' + clues(PIC[r]) + '</div>';
+      for (var cc = 0; cc < N; cc++) html += '<button type="button" data-r="' + r + '" data-c="' + cc + '" aria-label="第' + (r+1) + '行第' + (cc+1) + '列"></button>';
+    }
+    stageEl.innerHTML = html + '</div>';
+    var btns = stageEl.querySelectorAll("button[data-r]");
+    function paint(){
+      var done = 0, total = 0;
+      btns.forEach(function(b){
+        var r = +b.getAttribute("data-r"), c = +b.getAttribute("data-c"), v = state[r][c];
+        b.className = v === 1 ? "on" : "";
+        b.textContent = v === 2 ? "✕" : "";
+      });
+      PIC.forEach(function(row, r){ row.forEach(function(v, c){ if (v){ total++; if (state[r][c] === 1) done++; } }); });
+      barEl.style.width = (done / total * 100) + "%";
+      var exact = PIC.every(function(row, r){ return row.every(function(v, c){ return (state[r][c] === 1) === !!v; }); });
+      if (!finished && exact) winMsg("图案拼出来了，去挑战一局正式的吧！");
+    }
+    btns.forEach(function(b){
+      b.addEventListener("click", function(){
+        if (finished) return;
+        boardActive = true; startTimer();
+        var r = +b.getAttribute("data-r"), c = +b.getAttribute("data-c");
+        state[r][c] = (state[r][c] + 1) % 3;
+        paint();
+      });
+    });
+    paint();
+  }
+
+  /* --- 其他游戏：规则/棋盘不适合塞进热身卡，降级为入口卡（带 warmup=1 进游戏页自动选次低难度） --- */
+  var GAME_PAGES = {
+    genius:["九联数独","genius.html","🧩"], killer:["杀手数独","killer.html","🔪"], vx:["VX 数独","vx.html","✖️"],
+    outside:["外提示数独","outside.html","🧭"], consecutive:["连续数独","consecutive.html","🔗"],
+    nonconsecutive:["不连续数独","nonconsecutive.html","⛓️"], jigsaw:["锯齿数独","jigsaw.html","🧩"],
+    diagonal:["对角线数独","diagonal.html","↘️"], pyramid:["金字塔数独","pyramid.html","🔺"],
+    "pyramid-diag":["金字塔对角线数独","pyramid-diag.html","🔺"], honeycomb:["蜂巢数独","honeycomb.html","🐝"],
+    windoku:["窗口数独","windoku.html","🪟"], "window-diag":["窗口对角线数独","window-diag.html","🪟"],
+    kakuro:["数和","kakuro.html","➕"], thermometers:["温度计","thermometers.html","🌡️"],
+    slant:["划斜线","slant.html","╱"], lightup:["点灯","lightup.html","💡"],
+    slitherlink:["数回","slitherlink.html","🔁"], bridges:["搭桥","bridges.html","🌉"]
+  };
+  function mountEntry(game, plays){
+    var g = GAME_PAGES[game]; if (!g) { mountSudoku(); return; }
+    wuGameEl.textContent = g[0];
+    stageEl.innerHTML = '<div class="wu-entry"><div class="wu-ico">' + g[2] + '</div><h3>' + g[0] + '</h3>' +
+      '<p>你最常玩的游戏 · 已玩 ' + plays + ' 局<br>热身就从次低难度开始</p>' +
+      '<a href="' + g[1] + '?warmup=1">开始热身 →</a></div>';
+    barEl.style.width = "0";
+  }
+
+  /* 默认标准数独；登录且有记录时换最常玩游戏 */
+  resetClock();
+  mountSudoku();
+  (function(){
+    var cid = null;
+    try { cid = localStorage.getItem("shumi_client_id"); } catch (e) {}
+    if (!cid) return;
+    fetch("/api/me?clientId=" + encodeURIComponent(cid)).then(function(r){ return r.json(); }).then(function(me){
+      if (!me || !me.ok || !me.loggedIn || !me.favoriteGame || !me.favoriteGame.game) return;
+      if (started) return; // 已经在热身了就不换盘
+      var fav = me.favoriteGame;
+      resetClock();
+      if (fav.game === "sudoku") mountSudoku();
+      else if (fav.game === "nonogram") mountNonogram();
+      else mountEntry(fav.game, fav.plays || 0);
+    }).catch(function(){});
+  })();
 })();
 </script>
 <script src="js/auth.js"></script>
 <script src="js/level.js"></script>
 <script src="js/home.js"></script>
+<script src="js/track.js"></script>
 <script src="js/ads.js"></script>
 <script src="js/sponsor-card.js"></script>
 </body>

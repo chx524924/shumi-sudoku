@@ -33,6 +33,33 @@
     return { name: '铜牌', color: '#CD7F32', glow: false };
   }
 
+  // —— 首页热身入口（?warmup=1）：自动选次低难度开局 ——
+  // 各游戏常规难度按钮均按低→高排列（每日/每周/每月在挑战区或排在最后），
+  // 故次低档 = 常规难度里的第二个按钮。脚本在页尾执行、引擎已初始化，
+  // 赶在自动开局（puzzle-core 200ms 定时器）之前点击，避免重复开局/记日志。
+  (function warmupPick() {
+    var params;
+    try { params = new URLSearchParams(location.search); } catch (e) { return; }
+    if (params.get('warmup') !== '1') return;
+    var tries = 0;
+    (function attempt() {
+      var box = document.getElementById('lobby-pills');
+      var btns = box ? Array.prototype.filter.call(box.querySelectorAll('button'), function (b) {
+        return !/每日|每周|每月/.test(b.textContent || '');
+      }) : [];
+      if (btns.length >= 2) {
+        if (!btns[1].classList.contains('active')) btns[1].click();
+        params.delete('warmup');
+        try {
+          var qs = params.toString();
+          history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
+        } catch (e) {}
+        return;
+      }
+      if (++tries < 20) setTimeout(attempt, 50);
+    })();
+  })();
+
   // 已通关总数（服务端 profile.completedGames），数谜页的「已通关 / 荣誉」用它
   var completedTotal = 0;
   var completedLoaded = false;
@@ -574,6 +601,12 @@
       const adScript = document.createElement('script');
       adScript.src = 'js/ads.js';
       document.head.appendChild(adScript);
+    }
+    /* 新手/高手 track 标签：操作栏游戏名下方图标行 + 底部卡名图标（见 track.js） */
+    if (!document.querySelector('script[src$="js/track.js"]')) {
+      const trackScript = document.createElement('script');
+      trackScript.src = 'js/track.js';
+      document.head.appendChild(trackScript);
     }
     /* 关广告后赞助卡：旁观广告容器状态，不拦截关闭（见 sponsor-card.js） */
     if (!document.querySelector('script[src$="js/sponsor-card.js"]')) {
