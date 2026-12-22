@@ -142,8 +142,16 @@ body { margin: 0; background: var(--bg); color: var(--text);
 
 .nm-grid {
   display: inline-grid;
-  grid-template-columns: auto auto;
-  grid-template-rows: auto auto;
+  /* 轨道尺寸与各区域外框用同一套公式写死，不用 auto：
+     auto 时提示区是显式 calc 宽高、棋盘是 shrink-to-fit，
+     浏览器缩放/小数像素下两者取整不一致，右/下边框差 1~2px。
+     同公式 + 同轨道后，上方提示区与棋盘同宽、左侧提示区与棋盘同高。 */
+  grid-template-columns:
+    calc(var(--depth-r, 1) * var(--cell, 26px) + 2px)
+    calc(var(--cols, 10) * var(--cell, 26px) + 4px);
+  grid-template-rows:
+    calc(var(--depth-c, 1) * var(--cell, 26px) + 2px)
+    calc(var(--rows, 10) * var(--cell, 26px) + 4px);
   gap: 0;
   align-items: start;
   justify-items: start;
@@ -249,15 +257,14 @@ body { margin: 0; background: var(--bg); color: var(--text);
   letter-spacing: -0.06em;
 }
 
-/* 已确认的连续黑格提示：鲜艳玫红 + 浅粉底，与未确认的黑色、
-   旧版浅蓝都拉开对比（与 X 标记同色系，一眼可辨已完成段） */
+/* 点击标记已确认的提示数：只数字变活力橙 + 加粗，格子底色不变 */
 .nm-col-clue span.done,
 .nm-row-clue span.done {
-  color: #e11d48;
-  background: #ffe4e6;
+  color: #ff6a1a;
+  background: transparent;
   font-weight: 900;
-  border-radius: 3px;
-  box-shadow: inset 0 0 0 1px rgba(225, 29, 72, .45);
+  border-radius: 0;
+  box-shadow: none;
 }
 
 /* 中间解题棋盘 */
@@ -268,6 +275,10 @@ body { margin: 0; background: var(--bg); color: var(--text);
   display: grid;
   grid-template-columns: repeat(var(--cols, 10), var(--cell, 26px));
   grid-template-rows: repeat(var(--rows, 10), var(--cell, 26px));
+  /* 外框宽高与提示区同公式显式写死（见 .nm-grid 说明），
+     不靠 shrink-to-fit，避免缩放取整与提示区差 1~2px */
+  width: calc(var(--cols, 10) * var(--cell, 26px) + 4px);
+  height: calc(var(--rows, 10) * var(--cell, 26px) + 4px);
   border: 2px solid #20293a;
   background: #fff;
 }
@@ -303,11 +314,19 @@ body { margin: 0; background: var(--bg); color: var(--text);
   color: #151a22;
 }
 
-/* 涂白（填充）格：白色面积基本不变，用内嵌 1px 细线留出边框，
-   保证涂白后格线与每 5 格粗线仍然清晰可见 */
+/* 黑格：黑块比格子略小一圈，四周留细白边，不占满整格。
+   内缩随格子大小走（小格 1px、大格至多 3px），微圆角；
+   格线与每 5 格粗线在白边外仍完整可见，X/高亮不受影响 */
 .nm-cell.filled {
+  background: #fff;
+  --nm-inset: clamp(1px, calc(var(--cell, 26px) * 0.08), 3px);
+}
+.nm-cell.filled::before {
+  content: "";
+  width: calc(100% - var(--nm-inset) * 2);
+  height: calc(100% - var(--nm-inset) * 2);
   background: #20293a;
-  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, .38);
+  border-radius: 2px;
 }
 .nm-cell.marked { background: #ffe4e6; }
 .nm-cell.marked::after {
@@ -384,7 +403,7 @@ html[data-theme="dark"] .nm-cell.marked { background: #4c1120; }
 html[data-theme="dark"] .nm-cell.marked::after { color: #ff4d6d; }
 html[data-theme="dark"] .nm-col-clue span.done,
 html[data-theme="dark"] .nm-row-clue span.done {
-  color: #ff4d6d;
-  background: #4c1120;
-  box-shadow: inset 0 0 0 1px rgba(255, 77, 109, .55);
+  color: #ff6a1a;
+  background: transparent;
+  box-shadow: none;
 }
