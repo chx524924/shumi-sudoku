@@ -336,7 +336,9 @@
       if (!zoneC) return;
 
       function syncStats(head) {
-        var stats = ab.querySelector('.stats');
+        // 注意：下面自建的统计盒也带 .stats 类（带 data-ph-box 标记），查询必须排除它，
+        // 否则第二次同步会命中自建盒并提前 return，ph-time 再也不镜像 #timer（时钟冻在 00:00）
+        var stats = ab.querySelector('.stats:not([data-ph-box])');
         if (stats) {
           if (stats.parentNode !== head) head.appendChild(stats);
           stats.classList.add('ops-stats');
@@ -345,14 +347,22 @@
             var l = s.querySelector('.l');
             if (l && l.textContent.trim() === '计时') s.style.display = 'none';
           });
+          // 可见「本局用时」#score 与引擎隐藏计时器 #timer 同步（兜底，保证每秒走字）
+          var srcT = document.getElementById('timer');
+          var scoreEl = stats.querySelector('#score');
+          if (srcT && scoreEl) {
+            var tv = (srcT.textContent || '').trim();
+            if (/^\d+:\d{2}$/.test(tv) && scoreEl.textContent !== tv) scoreEl.textContent = tv;
+          }
           return;
         }
         // 没有统计栏的游戏（数织/温度计/数和等数谜）：补一整排
         // 「本局用时 / 已通关 / 荣誉」，与数独家族完全一致
-        var box = head.querySelector('.ops-stats');
+        var box = head.querySelector('[data-ph-box]');
         if (!box) {
           box = document.createElement('div');
           box.className = 'stats ops-stats';
+          box.setAttribute('data-ph-box', '1');
           box.innerHTML =
             '<div class="stat score"><span class="l">本局用时</span>' +
               '<span class="v mono" id="ph-time">00:00</span></div>' +
