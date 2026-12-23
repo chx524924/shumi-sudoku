@@ -1348,9 +1348,16 @@ function bankWater(){
         if(!fs2.existsSync(f))continue;
         const keys=Object.keys(JSON.parse(fs2.readFileSync(f,'utf8'))).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
         const latest=keys[keys.length-1]||null;levels[game][mode]=latest;
-        // 粗粒度报警：每日最新键早于今天+14天 / 每月早于下月
-        if(mode==='daily'){const lim=new Date(bj.getTime()+14*86400000);const lk=lim.getUTCFullYear()+'-'+(lim.getUTCMonth()+1)+'-'+lim.getUTCDate();if(!latest||latest<lk&&latest.length===lk.length)warnings.push(game+' daily 水位低 最新='+latest);}
-        if(mode==='monthly'&&(!latest||latest<cur.monthly))warnings.push(game+' monthly 已过期 最新='+latest);
+        // 水位报警：把键解析成真实日期（daily=该日、weekly=ISO周周日、monthly=该月最后一天），
+        // 按剩余天数报警：daily/weekly 提前14天，monthly 提前45天（字符串比较跨月/跨年不可靠，已弃用）
+        const parseKey=(md,k)=>{if(!k)return null;const p=String(k).replace('W','').split('-').map(Number);if(p.some(isNaN))return null;
+          if(md==='daily')return Date.UTC(p[0],p[1]-1,p[2]);
+          if(md==='monthly')return Date.UTC(p[0],p[1],0);
+          const jan4=Date.UTC(p[0],0,4),dow=(new Date(jan4).getUTCDay()+6)%7;return jan4-dow*86400000+(p[1]-1)*7*86400000+6*86400000;};
+        const todayUtc=Date.UTC(bj.getUTCFullYear(),bj.getUTCMonth(),bj.getUTCDate());
+        const lead={daily:14,weekly:14,monthly:45}[mode];
+        const end=parseKey(mode,latest);
+        if(end===null||end<todayUtc+lead*86400000)warnings.push(game+' '+mode+' 水位低 最新='+latest);
       }
     }
   }catch(e){warnings.push('water check error '+e.message);}
