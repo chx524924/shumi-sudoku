@@ -1331,7 +1331,34 @@ async function handleApi(req, res, url) {
   const route = url.pathname;
 
   // 健康检查
-  if (route === '/api/health') return sendJSON(res, 200, { ok: true, players: Object.keys(data.players).length });
+  
+// —— 题库水位（周期题余量报警，缓存10分钟）——
+let _waterCache={t:0,v:null};
+function bankWater(){
+  if(Date.now()-_waterCache.t<600000&&_waterCache.v)return _waterCache.v;
+  const fs2=require('fs'),path2=require('path');
+  const bj=new Date(Date.now()+8*3600000);
+  const cur={daily:bj.getUTCFullYear()+'-'+(bj.getUTCMonth()+1)+'-'+bj.getUTCDate(),monthly:bj.getUTCFullYear()+'-'+(bj.getUTCMonth()+1)};
+  const warnings=[],levels={};
+  try{
+    for(const game of fs2.readdirSync(path2.join(__dirname,'bank'))){
+      levels[game]={};
+      for(const mode of ['daily','weekly','monthly']){
+        const f=path2.join(__dirname,'bank',game,mode+'.json');
+        if(!fs2.existsSync(f))continue;
+        const keys=Object.keys(JSON.parse(fs2.readFileSync(f,'utf8'))).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+        const latest=keys[keys.length-1]||null;levels[game][mode]=latest;
+        // 粗粒度报警：每日最新键早于今天+14天 / 每月早于下月
+        if(mode==='daily'){const lim=new Date(bj.getTime()+14*86400000);const lk=lim.getUTCFullYear()+'-'+(lim.getUTCMonth()+1)+'-'+lim.getUTCDate();if(!latest||latest<lk&&latest.length===lk.length)warnings.push(game+' daily 水位低 最新='+latest);}
+        if(mode==='monthly'&&(!latest||latest<cur.monthly))warnings.push(game+' monthly 已过期 最新='+latest);
+      }
+    }
+  }catch(e){warnings.push('water check error '+e.message);}
+  _waterCache={t:Date.now(),v:{warnings,levels}};return _waterCache.v;
+}
+
+  if (route === '/api/health') { const w=bankWater(); return sendJSON(res, 200, { ok: true, players: Object.keys(data.players).length, bankWarnings: w.warnings }); }
+  if (route === '/api/bank-water') return sendJSON(res, 200, bankWater());
 
   // 广告填充监测：ads.js 上报单次请求结果；只存聚合计数与最近 100 条，不存用户身份
   if (route === '/api/ad-beacon' && req.method === 'POST') {

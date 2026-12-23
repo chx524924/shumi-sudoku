@@ -325,14 +325,14 @@
      九联盘 441 格、9 子盘经 12 个共享宫互相耦合，可挖到很低仍唯一解。（旧版按「挖空个数」算，留下 290+ 提示等于送分；现改为按提示数控制。） */
   const CLUES = {
     '简单': 150, '中等': 122, '困难': 112,
-    '每日数独': 104, '每周数独': 102, '每月数独': 96,
+    '每日数独': 106, '每周数独': 100, '每月数独': 94,
   };
 
   // 生成唯一解题
   function generate(level, opt) {
     opt = opt || {};
     const target = opt.clues || CLUES[level] || 120;
-    const budget = opt.budgetMs || 1800;   // 挖空时间预算，避免卡页面
+    // 确定性预算：只用轮次/节点数，不用墙钟，保证同种子全玩家同题
     const ctx = buildCtx();
     let solution = null;
     for (let attempt = 0; attempt < 30; attempt++) {
@@ -344,7 +344,6 @@
     // 挖空：随机顺序逐格试挖，唯一解才保留；多轮扫描，直到达标 / 挖不动 / 超时
     const puzzle = solution.slice();
     let clues = TOTAL;
-    const deadline = Date.now() + budget;
     let removed = 0;
     for (let round = 0; round < 8 && clues > target; round++) {
       let dug = 0;
@@ -352,13 +351,12 @@
       for (const p of order) {
         if (clues <= target) break;
         if (puzzle[p] === 0) continue;
-        if (Date.now() > deadline) break;   // 时间预算到点就收手
         const backup = puzzle[p];
         puzzle[p] = 0;
         if (countSolutions(ctx, puzzle, 2, opt.nodeBudget || 150000) !== 1) puzzle[p] = backup;
         else { clues--; removed++; dug++; }
       }
-      if (!dug || Date.now() > deadline) break;
+      if (!dug) break;
     }
     // 共享宫的高亮信息（12 个跨数独共享宫）
     const sharedBoxes = getSharedBoxes(ctx);

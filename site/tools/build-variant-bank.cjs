@@ -115,7 +115,7 @@ function verifyPuzzle(id, res) {
     if (s1.size !== s2.size || ![...s1].every(k => s2.has(k))) throw new Error('vx V/X 标记与解不一致');
   } else if (id === 'killer') {
     const ka = globalThis.KillerGen.solveAlt(extras.cageSums || [], solution, 500000);
-    if (ka.found) throw new Error('killer 非唯一解（存在其他解）');
+    if (ka.found || !ka.complete) throw new Error('killer 非唯一解或校验未完成（found='+ka.found+' complete='+ka.complete+'）');
     for (const c of (extras.cageSums || [])) {
       const s = c.cells.reduce((acc, i) => acc + solution[i], 0);
       if (s !== c.sum) throw new Error('killer 笼和不符');
@@ -127,6 +127,9 @@ function verifyPuzzle(id, res) {
     const hints = reconstructOutsideHints(extras.outside, solution);
     const or2 = globalThis.OutsideGen.countSolutions(hints, 300000);
     if (!(or2.complete && or2.count === 1)) throw new Error('outside 非唯一解（外提示语义 count=' + or2.count + '）');
+    const _lines=[...extras.outside.top,...extras.outside.bottom,...extras.outside.left,...extras.outside.right].filter(x=>x);
+    const _n3=_lines.filter(x=>x.split(',').length===3).length;
+    if (_lines.length>32 || _n3>16) throw new Error('outside 提示过强 lines='+_lines.length+' n3='+_n3);
   } else if (id === 'consecutive') {
     // 全标白点语义：标记对差=1、未标记正交对差≠1
     const cnt = SV.countSolutions(ctx, puzzle.slice(), 2, extras.marks || []);
@@ -175,40 +178,117 @@ function genVerified(rule, level) {
   throw lastErr;
 }
 
-const WINDOWS = DRY
-  ? { daily: 0, weekly: 0, monthly: 0, hard: 1 }
-  : { daily: 30, weekly: 10, monthly: 6, hard: 20 };
-
-const ids = ONLY ? [ONLY] : VARIANT_IDS;
-let total = 0, fail = 0;
-
-for (const id of ids) {
-  const rule = globalThis.VariantsData.byId[id];
-  if (!rule) { console.log('跳过（无此规则）:', id); continue; }
-  const dir = path.join(BANK_DIR, id);
-  fs.mkdirSync(dir, { recursive: true });
-
-  // 困难：随机池
-  const hard = [];
-  for (let i = 0; i < WINDOWS.hard; i++) {
-    try { const { res, ms } = genVerified(rule, '困难'); hard.push(res); total++; console.log(`  [${id}] 困难#${i} ${ms}ms`); }
-    catch (e) { fail++; console.error(`  [${id}] 困难#${i} 失败:`, e.message); }
-  }
-  fs.writeFileSync(path.join(dir, 'hard.json'), JSON.stringify(hard));
-
-  // 日期模式：围绕当前日期预生成一段窗口
-  for (const mode of ['daily', 'weekly', 'monthly']) {
-    const obj = {};
-    const span = WINDOWS[mode];
-    for (let k = -span; k <= Math.ceil(span / 3); k++) {
-      const d = addPeriod(mode, new Date(), k);
-      const key = mode === 'daily' ? dayKey(d) : mode === 'weekly' ? weekKey(d) : monthKey(d);
-      if (obj[key]) continue;
-      try { const { res, ms } = genVerified(rule, mode === 'daily' ? '每日' : mode === 'weekly' ? '每周' : '每月'); obj[key] = res; total++; console.log(`  [${id}] ${mode} ${key} ${ms}ms`); }
-      catch (e) { fail++; console.error(`  [${id}] ${mode} ${key} 失败:`, e.message); }
+// —— P0 管线：保留历史期，只补/换当前及未来期；水位 daily+90 / weekly+26 / monthly+12 ——
+function bj(d){return new Date(d.getTime()+8*3600000);}
+function dayKeyBJ(d){d=bj(d);return d.getUTCFullYear()+'-'+(d.getUTCMonth()+1)+'-'+d.getUTCDate();}
+function weekKeyBJ(d){d=bj(d);const t=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()));const dn=(t.getUTCDay()+6)%7;t.setUTCDate(t.getUTCDate()-dn+3);const y=t.getUTCFullYear();const j=new Date(Date.UTC(y,0,4));const jd=(j.getUTCDay()+6)%7;j.setUTCDate(j.getUTCDate()-jd+3);return y+'-W'+(1+Math.round((t-j)/604800000));}
+function monthKeyBJ(d){d=bj(d);return d.getUTCFullYear()+'-'+(d.getUTCMonth()+1);}
+const keyBJ={daily:dayKeyBJ,weekly:weekKeyBJ,monthly:monthKeyBJ};
+function shuffleA(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+// 数独同构变换（数字置换+带/栈内行列置换+转置）：唯一性与难度结构保持，解与题面全新
+function transformPuzzle(id,res){
+  const digit=shuffleA([1,2,3,4,5,6,7,8,9]);
+  const permAxis=()=>{const bands=shuffleA([0,1,2]);const out=[];for(const b of bands){const within=shuffleA([0,1,2]);for(const w of within)out.push(b*3+w);}return out;};
+  const rp=permAxis(),cp=permAxis(),tr=Math.random()<0.5;
+  const dih=Math.floor(Math.random()*8);
+  const mapCell=i=>{let r=(i/9)|0,c=i%9;
+    if(id==='outside'){ // 外提示窗口只在二面体变换下保持
+      const t=[[r,c],[c,8-r],[8-r,8-c],[8-c,r],[r,8-c],[8-r,c],[c,r],[8-c,8-r]][dih];return t[0]*9+t[1];}
+    if(tr)[r,c]=[c,r];return rp[r]*9+cp[c];};
+  const mapArr=a=>{const o=new Array(81).fill(0);for(let i=0;i<81;i++)o[mapCell(i)]=a[i]?digit[a[i]-1]:0;return o;};
+  const out={puzzle:mapArr(res.puzzle),solution:mapArr(res.solution),extras:JSON.parse(JSON.stringify(res.extras||{})),ruleId:id};
+  if(id==='killer')out.extras.cageSums=res.extras.cageSums.map(cg=>({cells:cg.cells.map(mapCell),sum:cg.cells.reduce((s,i)=>s+out.solution[mapCell(i)],0)}));
+  if(id==='outside'){
+    const hints=reconstructOutsideHints(res.extras.outside,res.solution);
+    const sides={top:Array(9).fill(''),bottom:Array(9).fill(''),left:Array(9).fill(''),right:Array(9).fill('')};
+    for(const h of hints){
+      const cells=h.cells.map(mapCell);
+      const digits=h.digits.map(d=>digit[d-1]).sort((a,b)=>a-b).join(',');
+      // 由变换后窗口格集合判定边线
+      const rs=cells.map(i=>(i/9)|0),cs=cells.map(i=>i%9);
+      if(cs[0]===cs[1]&&cs[1]===cs[2]&&Math.min(...rs)===0)sides.top[cs[0]]=digits;
+      else if(cs[0]===cs[1]&&cs[1]===cs[2]&&Math.max(...rs)===8)sides.bottom[cs[0]]=digits;
+      else if(rs[0]===rs[1]&&rs[1]===rs[2]&&Math.min(...cs)===0)sides.left[rs[0]]=digits;
+      else if(rs[0]===rs[1]&&rs[1]===rs[2]&&Math.max(...cs)===8)sides.right[rs[0]]=digits;
+      else throw new Error('outside 变换窗口判定失败');
     }
-    fs.writeFileSync(path.join(dir, mode + '.json'), JSON.stringify(obj));
+    out.extras.outside=sides;
   }
-  console.log(`完成变体 ${id}（困难 ${hard.length} 题）`);
+  return out;
 }
-console.log(`\n构建结束：成功 ${total} 题，失败 ${fail} 题。`);
+const basePools={};
+function genP0(rule,level){
+  const id=rule.id;
+  if(id!=='killer'&&id!=='outside')return genVerified(rule,level).res;
+  const pk=id+'|'+level;
+  if(!basePools[pk])basePools[pk]=[];
+  const need=(level==='每周'||level==='每月')?1:3;
+  if(basePools[pk].length<need){
+    const {res,ms}=genVerified(rule,level);basePools[pk].push(res);
+    console.log(`  [${id}] 基题 ${level} ${basePools[pk].length}/${need} ${ms}ms`);
+    return res;
+  }
+  for(let a=0;a<20;a++){
+    const base=basePools[pk][Math.floor(Math.random()*basePools[pk].length)];
+    const res=transformPuzzle(id,base);
+    try{/*同构变换保唯一性，基题已完整校验；此处只查一致性*/if(id==='killer'){for(const c of res.extras.cageSums){if(c.cells.reduce((a,i)=>a+res.solution[i],0)!==c.sum)throw new Error('cage sum');}}else{reconstructOutsideHints(res.extras.outside,res.solution);}return res;}catch(e){}
+  }
+  throw new Error(id+' 变换生成失败');
+}
+const AHEAD={daily:90,weekly:26,monthly:12};
+const ids=(ONLY?[ONLY]:VARIANT_IDS.filter(x=>x!=='vx')); // VX 本轮不动
+let total=0,fail=0;const stats={};
+for(const id of ids){
+  const rule=globalThis.VariantsData.byId[id];if(!rule)continue;
+  const dir=path.join(BANK_DIR,id);fs.mkdirSync(dir,{recursive:true});
+  stats[id]={deleted:0,added:0,kept:0};
+  const seenSol=new Set(),seenPuz=new Set();
+  const claim=res=>{const sk=res.solution.join(''),pk=JSON.stringify([res.puzzle,res.extras]);if(seenSol.has(sk)||seenPuz.has(pk))return false;seenSol.add(sk);seenPuz.add(pk);return true;};
+  // 困难池：杀手/外提示整池重建60，其余保留
+  if(id==='killer'||id==='outside'){
+    const old=JSON.parse(fs.readFileSync(path.join(dir,'hard.json'),'utf8')||'[]');
+    if(old.length>=60&&new Set(old.map(x=>x.solution.join(''))).size>=60){old.forEach(claim);console.log(`[${id}] hard 已重建保留 ${old.length}`);}
+    else{
+    stats[id].deleted+=old.length;
+    const hard=[];
+    while(hard.length<60){const res=genP0(rule,'困难');if(claim(res)){hard.push(res);total++;stats[id].added++;}}
+    fs.writeFileSync(path.join(dir,'hard.json'),JSON.stringify(hard));
+    console.log(`[${id}] hard 重建 ${hard.length}`);}
+  }
+  for(const mode of ['daily','weekly','monthly']){
+    const f=path.join(dir,mode+'.json');
+    const obj=fs.existsSync(f)?JSON.parse(fs.readFileSync(f,'utf8')):{};
+    const now=new Date(),curKey=keyBJ[mode](now);
+    // 历史期保留并登记去重；当前及未来期：杀手/外提示全换，其余缺失才补
+    for(const k of Object.keys(obj)){
+      const isPast=mode==='monthly'?k<curKey&&!(k.split('-')[0]===curKey.split('-')[0]&&+k.split('-')[1]>=+curKey.split('-')[1]):false;
+      // 用期序比较：生成目标键集合后判定，见下
+      void isPast;
+    }
+    const targets=[];
+    for(let k=(mode==='monthly'&&obj[curKey]?1:0);k<=AHEAD[mode];k++)targets.push(keyBJ[mode](addPeriod(mode,now,k)));
+    const targetSet=new Set(targets);
+    for(const k of Object.keys(obj)){
+      if(!targetSet.has(k)){claim(obj[k]);stats[id].kept++;}
+      else if((id==='killer'||id==='outside')&&!targets.every(t=>obj[t])){delete obj[k];stats[id].deleted++;}
+      else claim(obj[k]);
+    }
+    for(const key of targets){
+      if(obj[key])continue;
+      let done=false;
+      for(let a=0;a<30&&!done;a++){
+        try{const res=genP0(rule,mode==='daily'?'每日':mode==='weekly'?'每周':'每月');
+          if(claim(res)){obj[key]=res;done=true;total++;stats[id].added++;}
+        }catch(e){console.warn(`  [${id}] ${mode} ${key} ${e.message}`);}
+      }
+      if(!done){fail++;console.error(`  [${id}] ${mode} ${key} 生成失败`);}
+    }
+    // 键排序落盘
+    const sorted={};for(const k of Object.keys(obj).sort())sorted[k]=obj[k];
+    fs.writeFileSync(f,JSON.stringify(sorted));
+    console.log(`[${id}] ${mode} 共 ${Object.keys(sorted).length} 期，最新 ${targets[targets.length-1]}`);
+  }
+}
+console.log('\nP0构建结束 新增'+total+' 失败'+fail);
+console.log(JSON.stringify(stats,null,1));
+if(fail)process.exit(2);

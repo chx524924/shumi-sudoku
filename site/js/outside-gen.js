@@ -33,7 +33,7 @@
       let best = -1, bestC = null;
       for (let i = 0; i < 81; i++) { if (b[i] !== 0) continue; const cd = []; for (let v = 1; v <= 9; v++) if (ok(i, v)) cd.push(v); if (!cd.length) return false; if (!bestC || cd.length < bestC.length) { best = i; bestC = cd; if (cd.length === 1) break; } }
       if (best === -1) return true;
-      for (const v of bestC) { place(best, v); if (solve()) return true; unplace(best, v); }
+      for (const v of shuffle(bestC.slice())) { place(best, v); if (solve()) return true; unplace(best, v); }
       return false;
     }
     return solve() ? b : null;
@@ -231,7 +231,7 @@
   function generate(rule, level) {
     const tgt = targets(level);
     let best = null; // {sol, hints, score}
-    for (let attempt = 0; attempt < 2; attempt++) {
+    for (let attempt = 0; attempt < 3; attempt++) {
       const sol = genSolution();
       if (!sol) continue;
       const hints = buildForSolution(sol, tgt, 150000, 40000);
@@ -240,10 +240,7 @@
       if (!best || score < best.score) best = { sol, hints, score };
       if (hints.length <= tgt.hints && n3 <= tgt.max3) break;
     }
-    if (!best) { // 极端兜底：满提示
-      const sol = genSolution() || Array.from({ length: 81 }, (_, i) => (i % 9) + 1);
-      best = { sol, hints: allWindows().map(w => ({ side: w.side, idx: w.idx, cells: w.cells, digits: [...new Set(w.cells.map(i => sol[i]))].sort((a, b) => a - b) })), score: 0 };
-    }
+    if (!best) throw new Error('outside 生成失败');
 
     // 组装四边提示字符串（无提示的行/列 = 空串）。与 makeOutsideFromSolution 保持逗号分隔一致
     const top = Array(9).fill(''), bottom = Array(9).fill(''), left = Array(9).fill(''), right = Array(9).fill('');

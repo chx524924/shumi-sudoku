@@ -41,7 +41,7 @@
         if (!bestCands || cands.length < bestCands.length) { best = i; bestCands = cands; if (cands.length === 1) break; }
       }
       if (best === -1) return true;
-      for (const v of bestCands) { place(best, v); if (solve()) return true; unplace(best, v); }
+      for (const v of shuffle(bestCands.slice())) { place(best, v); if (solve()) return true; unplace(best, v); }
       return false;
     }
     return solve() ? b : null;
@@ -193,6 +193,16 @@
           for (let d = 1; d <= 9; d++) if (cellOK(i, d)) { cnt++; v = d; if (cnt > 1) break; }
           if (cnt === 1) { place(i, v); forced.push(i); changed = true; }
         }
+        // 标准组隐藏单数（sound）：某数字在行/列/宫内仅一格可放
+        for (let gi = 0; gi < 27; gi++) {
+          for (let v = 1; v <= 9; v++) {
+            if (gmask[gi] & (1 << v)) continue;
+            let spot = -1, cnt = 0;
+            for (const i of GROUPS[gi]) { if (b[i] === 0 && cellOK(i, v)) { cnt++; spot = i; if (cnt > 1) break; } }
+            if (cnt === 0) return false;
+            if (cnt === 1) { place(spot, v); forced.push(spot); changed = true; }
+          }
+        }
         for (let k = 0; k < cages.length; k++) {
           let filled = 0, empty = 0;
           const empties = [];
@@ -207,14 +217,6 @@
           for (let v = 1; v <= 9; v++) {
             const bit = 1 << v;
             if (!(allowed.and & bit)) continue;
-            let spot = -1, cnt = 0;
-            for (const i of empties) { if (cellOK(i, v)) { cnt++; spot = i; if (cnt > 1) break; } }
-            if (cnt === 1 && b[spot] === 0) { place(spot, v); forced.push(spot); changed = true; }
-          }
-          // 笼内隐藏单数（or 集）：某值能出现在本笼某可行组合、但盘上仅一格可放 → 强制放置
-          for (let v = 1; v <= 9; v++) {
-            const bit = 1 << v;
-            if (!(allowed.or & bit) || (allowed.and & bit)) continue;
             let spot = -1, cnt = 0;
             for (const i of empties) { if (cellOK(i, v)) { cnt++; spot = i; if (cnt > 1) break; } }
             if (cnt === 1 && b[spot] === 0) { place(spot, v); forced.push(spot); changed = true; }
@@ -241,7 +243,7 @@
         if (!bestCands || cands.length < bestCands.length) { best = i; bestCands = cands; if (cands.length === 1) break; }
       }
       if (best === -1) { count++; rollback(forced); return; }   // 完成一个解
-      for (const v of bestCands) { place(best, v); dfs(); unplace(best, v); if (count >= 2 || aborted) break; }
+      for (const v of shuffle(bestCands.slice())) { place(best, v); dfs(); unplace(best, v); if (count >= 2 || aborted) break; }
       rollback(forced);
     }
     dfs();
@@ -298,6 +300,16 @@
           for (let d = 1; d <= 9; d++) if (cellOK(i, d)) { cnt++; v = d; if (cnt > 1) break; }
           if (cnt === 1) { place(i, v); forced.push(i); changed = true; }
         }
+        // 标准组隐藏单数（sound）：某数字在行/列/宫内仅一格可放
+        for (let gi = 0; gi < 27; gi++) {
+          for (let v = 1; v <= 9; v++) {
+            if (gmask[gi] & (1 << v)) continue;
+            let spot = -1, cnt = 0;
+            for (const i of GROUPS[gi]) { if (b[i] === 0 && cellOK(i, v)) { cnt++; spot = i; if (cnt > 1) break; } }
+            if (cnt === 0) return false;
+            if (cnt === 1) { place(spot, v); forced.push(spot); changed = true; }
+          }
+        }
         for (let k = 0; k < cages.length; k++) {
           let filled = 0, empty = 0; const empties = [];
           for (const i of cageCells[k]) { if (b[i] !== 0) filled += b[i]; else { empty++; empties.push(i); } }
@@ -309,14 +321,6 @@
           for (let v = 1; v <= 9; v++) {
             const bit = 1 << v;
             if (!(allowed.and & bit)) continue;
-            let spot = -1, cnt = 0;
-            for (const i of empties) { if (cellOK(i, v)) { cnt++; spot = i; if (cnt > 1) break; } }
-            if (cnt === 1 && b[spot] === 0) { place(spot, v); forced.push(spot); changed = true; }
-          }
-          // 笼内隐藏单数（or 集）：某值能出现在本笼某可行组合、但盘上仅一格可放 → 强制放置
-          for (let v = 1; v <= 9; v++) {
-            const bit = 1 << v;
-            if (!(allowed.or & bit) || (allowed.and & bit)) continue;
             let spot = -1, cnt = 0;
             for (const i of empties) { if (cellOK(i, v)) { cnt++; spot = i; if (cnt > 1) break; } }
             if (cnt === 1 && b[spot] === 0) { place(spot, v); forced.push(spot); changed = true; }
@@ -389,59 +393,35 @@
   // ---- 消除 1 格笼：把每个单格笼并入相邻笼（合并后仍须唯一解）----
   function generate(rule, level) {
     const d = difficulty(level);
-    // 唯一性预算：越难笼越大、搜索空间越大，需更高预算才能「找到异解(证伪)」或耗尽确认唯一。
-    // solveAlt 返回 {found, complete}：found=true=存在异解(非唯一，拒绝)；
-    //   found=false=未找到异解 → 接受（含预算耗尽保守接受：非唯一题几乎总能快速找到异解被拒绝，误接受概率极低）。
-    const BUDGET = { '简单': 40000, '中等': 60000, '困难': 100000, '每日': 150000, '每周': 150000, '每月': 200000 }[level] || 60000;
-    const MERGE_BUDGET = 80000;
-    let base = null;
-    // 1) 基础唯一解：未找到异解即接受（且解自身必须满足笼内不重复——旧版漏检，导致笼内重复的坏题入库）
-    for (let t = 0; t < 400; t++) {
-      const sol = genSolution();
-      if (!sol) continue;
-      const cageCells = makeCages(d.minS, d.maxS, d.killSingles);
-      const cageSums = cageCells.map(cells => ({ cells, sum: cells.reduce((s, i) => s + sol[i], 0) }));
-      // 解自身必须满足「笼内数字不重复」
-      if (!cageSums.every(c => new Set(c.cells.map(i => sol[i])).size === c.cells.length)) continue;
-      const r = solveAlt(cageSums, sol, BUDGET);
-      if (!r.found) { base = { sol, cageSums }; break; }
-    }
-    if (!base) { // 兜底：2~3 格小笼（几乎必然唯一），仍保留零单格约束；同样必须笼内无重复
-      for (let t = 0; t < 50 && !base; t++) {
-        const sol = genSolution();
-        if (!sol) continue;
-        const cageCells = makeCages(2, 3, d.killSingles);
-        const cageSums = cageCells.map(cells => ({ cells, sum: cells.reduce((s, i) => s + sol[i], 0) }));
-        if (cageSums.every(c => new Set(c.cells.map(i => sol[i])).size === c.cells.length)) base = { sol, cageSums };
+    const BUDGET = 90000;
+    // 目标笼数（越少越难）：小笼起步验唯一，再逐步合并放大笼，每步完整重验唯一解。
+    const TARGET = { '简单': 999, '中等': 34, '困难': 26, '每日': 23, '每周': 23, '每月': 21 }[level] || 26;
+    for (let t = 0; t < 200; t++) {
+      const sol = genSolution(); if (!sol) continue;
+      let cageCells = makeCages(level === '简单' ? 1 : 2, 3, d.killSingles);
+      let cages = cageCells.map(cells => ({ cells, sum: cells.reduce((s, i) => s + sol[i], 0) }));
+      if (!cages.every(c => new Set(c.cells.map(i => sol[i])).size === c.cells.length)) continue;
+      let r = solveAlt(cages, sol, BUDGET);
+      if (r.found || !r.complete) continue;
+      let attempts = 0;
+      while (cages.length > TARGET && attempts < 240) {
+        attempts++;
+        const i = Math.floor(Math.random() * cages.length);
+        const j = Math.floor(Math.random() * cages.length);
+        if (i === j) continue;
+        const A = cages[i], B = cages[j];
+        if (A.cells.length + B.cells.length > 6) continue;
+        if (!cagesConnected(A.cells, B.cells)) continue;
+        const merged = { cells: A.cells.concat(B.cells), sum: A.sum + B.sum };
+        if (new Set(merged.cells.map(x => sol[x])).size !== merged.cells.length) continue;
+        const next = cages.filter((_, k) => k !== i && k !== j); next.push(merged);
+        const rr = solveAlt(next, sol, BUDGET);
+        if (!rr.found && rr.complete) cages = next;
       }
-      if (!base) {
-        const sol = genSolution() || Array.from({ length: 81 }, (_, i) => (i % 9) + 1);
-        const cageCells = makeCages(2, 3, d.killSingles);
-        base = { sol, cageSums: cageCells.map(cells => ({ cells, sum: cells.reduce((s, i) => s + sol[i], 0) })) };
-      }
+      if (cages.length > TARGET + 3) continue; // 未达难度笼数，整题重来
+      return { puzzle: new Array(81).fill(0), solution: sol, extras: { cageSums: cages }, ruleId: rule.id };
     }
-
-    // 2) 合并相邻笼 → 笼更少更大。合并会「放松」单笼约束，可能引入多解，故每次合并都严格重验唯一性
-    //    （仅当 !found && complete 才应用，否则跳过该次合并尝试下一次）
-    let cages = base.cageSums;
-    let merges = 0, attempts = 0;
-    while (merges < d.merges && cages.length > 4 && attempts < d.merges * 10) {
-      attempts++;
-      const i = Math.floor(Math.random() * cages.length);
-      const j = Math.floor(Math.random() * cages.length);
-      if (i === j) continue;
-      const A = cages[i], B = cages[j];
-      if (A.cells.length + B.cells.length > 6) continue;      // 单笼不超过6格
-      if (!cagesConnected(A.cells, B.cells)) continue;         // 需连通
-      const merged = { cells: A.cells.concat(B.cells), sum: A.sum + B.sum };
-      // 合并后的笼在解中也必须无重复
-      if (new Set(merged.cells.map(i => base.sol[i])).size !== merged.cells.length) continue;
-      const next = cages.filter((_, k) => k !== i && k !== j); next.push(merged);
-      const r = solveAlt(next, base.sol, MERGE_BUDGET);
-      if (!r.found && r.complete) { cages = next; merges++; }  // 合并后仍唯一 → 应用
-    }
-
-    return { puzzle: new Array(81).fill(0), solution: base.sol, extras: { cageSums: cages }, ruleId: rule.id };
+    throw new Error('killer 生成失败：未找到经唯一解完整校验的题目');
   }
 
   global.KillerGen = { generate, genSolution, makeCages, countSolutions, solveAlt };

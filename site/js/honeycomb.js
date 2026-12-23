@@ -242,7 +242,6 @@
    * （配合数字取补 v→10-v 保证至少两种形态），保证游戏永不卡死。 */
   const FALLBACK = [7,6,5,4,8,5,8,4,3,6,7,4,3,1,2,7,5,6,6,5,2,9,3,8,7,4,3,7,6,8,4,1,2,9,5,4,3,7,1,2,5,6,8,7,5,9,6,3,8,4,6,2,3,4,5,7,5,4,8,7,6];
   function genSolution(maxAttempts) {
-    const deadline = Date.now() + 1500;
     for (let attempt = 0; attempt < (maxAttempts || 25); attempt++) {
       let captured = null;
       const board = new Array(N).fill(0);
@@ -251,7 +250,6 @@
         onSolution: (b) => { if (!captured) captured = b; },
       });
       if (captured) return captured;
-      if (Date.now() > deadline) break;
     }
     // 兜底：内置种子盘或其数字取补
     const fb = FALLBACK.slice();
@@ -272,16 +270,15 @@
   const CLUES = {
     '简单': 42, '中等': 38, '困难': 30,
     '残酷': 24, '地狱': 18,
-    '每日数独': 34, '每周数独': 32, '每月数独': 30,
+    '每日数独': 28, '每周数独': 25, '每月数独': 22,
   };
 
   function generate(level, opt) {
     opt = opt || {};
     const target = opt.clues || CLUES[level] || 42;
-    const budget = opt.budgetMs || 2500;
+    const maxAttempts = opt.maxAttempts || 8; // 确定性尝试数预算，不用墙钟
     let best = null;
-    const deadline = Date.now() + budget;
-    for (let attempt = 0; attempt < 30; attempt++) {
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
       const sol = genSolution();
       if (!sol) break;
       const puzzle = sol.slice();
@@ -289,8 +286,7 @@
       const order = shuffle([...Array(N).keys()]);
       for (const p of order) {
         if (clues <= target) break;
-        if (Date.now() > deadline) break;
-        const bak = puzzle[p]; puzzle[p] = 0;
+          const bak = puzzle[p]; puzzle[p] = 0;
         const c = countSolutions(puzzle, 150000);
         if (c !== 1) puzzle[p] = bak; else clues--;
       }

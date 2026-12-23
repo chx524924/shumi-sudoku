@@ -543,7 +543,7 @@
     document.head.appendChild(s);
   }
 
-  global.Bridges = { generate, solve, render, countSolutions };
+  global.Bridges = { generate, solve, render, countSolutions, deductionSolves };
 
   // 自注册到游戏库
   global.PuzzleGames = global.PuzzleGames || {};

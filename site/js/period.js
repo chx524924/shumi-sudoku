@@ -39,9 +39,9 @@
   }
 
   // 与 js/bank.js 完全一致的键格式（UTC）
-  function dayKey(d) { return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); }
+  function bj(d){return new Date(d.getTime()+8*3600000);} function dayKey(d0) { var d=bj(d0); return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); }
   // ISO 8601 周号：周一为一周第一天（保证「每周谜题」每周一换题）
-  function weekKey(d) {
+  function weekKey(d0) { var d=bj(d0);
     var t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
     var dn = (t.getUTCDay() + 6) % 7;
     t.setUTCDate(t.getUTCDate() - dn + 3);
@@ -52,7 +52,7 @@
     var wk = 1 + Math.round((t - jan4) / 604800000);
     return isoYear + '-W' + wk;
   }
-  function monthKey(d) { return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1); }
+  function monthKey(d0) { var d=bj(d0); return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1); }
   function keyOfDate(mode, d) { return mode === 'daily' ? dayKey(d) : mode === 'weekly' ? weekKey(d) : monthKey(d); }
 
   function currentKey(mode) { return keyOfDate(mode, new Date()); }
@@ -89,7 +89,7 @@
 
   var WD = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
   function periodLabel(mode, d) {
-    if (mode === 'daily') return dayKey(d) + ' ' + WD[d.getUTCDay()];
+    if (mode === 'daily') return dayKey(d) + ' ' + WD[bj(d).getUTCDay()];
     if (mode === 'weekly') { var wk = weekKey(d).split('-W'); return wk[0] + ' 第' + wk[1] + '周'; }
     return d.getUTCFullYear() + '年' + (d.getUTCMonth() + 1) + '月';
   }

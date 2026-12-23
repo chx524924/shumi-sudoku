@@ -32,8 +32,8 @@ function fileKey(level) {
   if (m2) return m2[1] + '-' + (m2[2] === '简单' ? 'easy' : (m2[2] === '普通' || m2[2] === '中等') ? 'normal' : m2[2] === '困难' ? 'hard' : 'dense');
   return level;
 }
-function dayKey(d) { return d.getUTCFullYear() + '-' + (d.getUTCMonth() + 1) + '-' + d.getUTCDate(); }
-function weekKey(d) {
+function bj(d){return new Date(d.getTime()+8*3600000);} function dayKey(d0) { const d=bj(d0); return d.getUTCFullYear() + '-' + (d.getUTCMonth() + 1) + '-' + d.getUTCDate(); }
+function weekKey(d0) { const d=bj(d0);
   const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
   const dn = (t.getUTCDay() + 6) % 7;
   t.setUTCDate(t.getUTCDate() - dn + 3);
@@ -44,7 +44,7 @@ function weekKey(d) {
   const wk = 1 + Math.round((t - jan4) / 604800000);
   return isoYear + '-W' + wk;
 }
-function monthKey(d) { return d.getUTCFullYear() + '-' + (d.getUTCMonth() + 1); }
+function monthKey(d0) { const d=bj(d0); return d.getUTCFullYear() + '-' + (d.getUTCMonth() + 1); }
 function addPeriod(mode, base, k) {
   if (mode === 'daily') return new Date(base.getTime() + k * 86400000);
   if (mode === 'weekly') return new Date(base.getTime() + k * 7 * 86400000);
@@ -75,7 +75,7 @@ const CONFIGS = {
       monthly: { gen: { size: 20, cols: 30, dMin: .30, dMax: .55 }, replay: 6 },
     },
     practiceN: DRY ? 2 : 40,
-    verify: (p) => ENG.countSolutions(p.clues, p.R, p.C) === 1,
+    verify: (p) => { const d=ENG.solve(p.clues,p.R,p.C); return !!d && ENG.countSolutions(p.clues, p.R, p.C) === 1; },
   },
   thermometers: {
     practice: [
@@ -199,7 +199,7 @@ const CONFIGS = {
     },
     practiceN: DRY ? 2 : 40,
     // countSolutions 签名：(islands, R, C)
-    verify: (p) => ENG.countSolutions(p.islands, p.R, p.C) === 1,
+    verify: (p) => ENG.countSolutions(p.islands, p.R, p.C) === 1 && ENG.deductionSolves(p.islands, p.edges || p.solution),
   },
   kakuro: {
     practice: [
@@ -291,7 +291,7 @@ let total = 0, fail = 0;
 const t0 = Date.now();
 
 // —— 1) 自由练习档：数组，不足则补 ——
-for (const item of cfg.practice) {
+for (const item of (process.env.PERIODIC_ONLY==='1'?[]:cfg.practice)) {
   const f = fileKey(item.level) + '.json';
   const arr = readJSON(f) || [];
   const before = arr.length;
@@ -307,7 +307,7 @@ for (const item of cfg.practice) {
 
 // —— 2) 每日/每周/每月：日期键对象，回填最近 N 期 + 预生成未来几期 ——
 // 前瞻缓冲：保证「明天/下周/下月」打开网站时题目已存在（题库是静态文件，需提前铺）
-const AHEAD = { daily: 14, weekly: 4, monthly: 2 };
+const AHEAD = { daily: 45, weekly: 16, monthly: 8 };
 for (const [mode, pc] of Object.entries(cfg.periodic)) {
   const base = mode.split('-')[0];           // daily-bent → daily
   const f = mode + '.json';

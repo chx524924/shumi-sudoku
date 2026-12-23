@@ -76,9 +76,9 @@
 
   // —— 日期标签 ——（注意：与 tools/build-bank.cjs 的 key 格式保持一致，day 不补零）
   var WD = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
-  function dayKey(d) { return d.getUTCFullYear() + '-' + (d.getUTCMonth() + 1) + '-' + d.getUTCDate(); }
+  function bj(d){return new Date(d.getTime()+8*3600000);} function dayKey(d0) { var d=bj(d0); return d.getUTCFullYear() + '-' + (d.getUTCMonth() + 1) + '-' + d.getUTCDate(); }
   // ISO 8601 周号：周一为一周第一天（保证「每周谜题」每周一换题）
-  function weekKey(d) {
+  function weekKey(d0) { var d=bj(d0);
     var t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
     var dn = (t.getUTCDay() + 6) % 7;        // 周一=0 … 周日=6
     t.setUTCDate(t.getUTCDate() - dn + 3);   // 移到本周周四
@@ -89,10 +89,10 @@
     var wk = 1 + Math.round((t - jan4) / 604800000);
     return isoYear + '-W' + wk;
   }
-  function monthKey(d) { return d.getUTCFullYear() + '-' + (d.getUTCMonth() + 1); }
+  function monthKey(d0) { var d=bj(d0); return d.getUTCFullYear() + '-' + (d.getUTCMonth() + 1); }
   function keyOf(level, d) { var m = modeOf(level) || 'daily'; return m === 'daily' ? dayKey(d) : m === 'weekly' ? weekKey(d) : monthKey(d); }
 
-  function dayLabel(d) { return dayKey(d) + ' ' + WD[d.getUTCDay()]; }
+  function dayLabel(d) { return dayKey(d) + ' ' + WD[bj(d).getUTCDay()]; }
   function weekLabel(d) { var wk = weekKey(d).split('-W'); return wk[0] + ' 第' + wk[1] + '周'; }
   function monthLabel(d) { return d.getUTCFullYear() + '年' + (d.getUTCMonth() + 1) + '月'; }
   function labelOf(level, d) { var m = modeOf(level) || 'daily'; return m === 'daily' ? dayLabel(d) : m === 'weekly' ? weekLabel(d) : monthLabel(d); }
