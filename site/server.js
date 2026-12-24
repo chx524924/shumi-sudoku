@@ -1346,7 +1346,9 @@ function bankWater(){
       for(const mode of ['daily','weekly','monthly']){
         const f=path2.join(__dirname,'bank',game,mode+'.json');
         if(!fs2.existsSync(f))continue;
-        const keys=Object.keys(JSON.parse(fs2.readFileSync(f,'utf8'))).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+        let _keys=Object.keys(JSON.parse(fs2.readFileSync(f,'utf8')));
+        for(let i=2;;i++){const pf=f.replace(/\.json$/,'-'+i+'.json');if(!fs2.existsSync(pf))break;_keys=_keys.concat(Object.keys(JSON.parse(fs2.readFileSync(pf,'utf8'))));}
+        const keys=_keys.sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
         const latest=keys[keys.length-1]||null;levels[game][mode]=latest;
         // 水位报警：把键解析成真实日期（daily=该日、weekly=ISO周周日、monthly=该月最后一天），
         // 按剩余天数报警：daily/weekly 提前14天，monthly 提前45天（字符串比较跨月/跨年不可靠，已弃用）

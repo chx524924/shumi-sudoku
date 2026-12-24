@@ -49,7 +49,17 @@
       var fs = require('fs');
       var p = rel(game, level);
       if (!fs.existsSync(p)) return null;
-      return JSON.parse(fs.readFileSync(p, 'utf8'));
+      var data = JSON.parse(fs.readFileSync(p, 'utf8'));
+      // 分片题库：<level>-2.json、-3.json…（单文件过大时拆分，合并为一份）
+      if (data && !Array.isArray(data)) {
+        for (var i = 2; ; i++) {
+          var pp = p.replace(/\.json$/, '-' + i + '.json');
+          if (!fs.existsSync(pp)) break;
+          var part = JSON.parse(fs.readFileSync(pp, 'utf8'));
+          for (var k in part) data[k] = part[k];
+        }
+      }
+      return data;
     } catch (e) { return null; }
   }
 
@@ -63,9 +73,27 @@
     if (typeof document !== 'undefined') {
       if (loading[key]) return null;
       loading[key] = true;
-      window.fetch(rel(game, level))
+      var base = rel(game, level);
+      window.fetch(base)
         .then(function (r) { return r.ok ? r.json() : (isDateMode(level) ? {} : []); })
         .catch(function () { return isDateMode(level) ? {} : []; })
+        .then(function (a) {
+          a = a || (isDateMode(level) ? {} : []);
+          if (!isDateMode(level) || Array.isArray(a)) return a;
+          // 分片题库：依次拉 <level>-2.json、-3.json… 直到 404，合并
+          var chain = Promise.resolve(a);
+          var fetchPart = function (i) {
+            return window.fetch(base.replace(/\.json$/, '-' + i + '.json'))
+              .then(function (r) { return r.ok ? r.json() : null; })
+              .catch(function () { return null; })
+              .then(function (part) {
+                if (!part) return a;
+                for (var k in part) a[k] = part[k];
+                return fetchPart(i + 1);
+              });
+          };
+          return chain.then(function () { return fetchPart(2); });
+        })
         .then(function (a) { cache[key] = a || (isDateMode(level) ? {} : []); loading[key] = false; });
       return null;
     }
