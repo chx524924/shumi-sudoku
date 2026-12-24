@@ -779,7 +779,10 @@
     const depthFitR = rowClues.reduce((m, cl) => Math.max(m, cl.length), 1);
     const availW = Math.max(300, (window.innerWidth || 1440) - 366);
     const cap = C <= 15 ? 34 : C <= 20 ? 34 : C <= 30 ? 30 : 28;
-    const cell = Math.max(12, Math.min(cap, Math.floor(availW / (C + depthFitR))));
+    // 必须把右侧模式工具栏（margin-left 3格 + 按钮38px + padding 4px）算进总宽：
+    // 旧公式只算提示区+棋盘，25×25 起整盘溢出中间列，board-mount 居中裁掉左侧，
+    // 左侧提示区左护栏（2px 边框）被裁在可视区外且横向滚不回去。
+    const cell = Math.max(12, Math.min(cap, Math.floor((availW - 48) / (C + depthFitR + 3))));
 
     let state = Array.from({ length: R }, () => new Array(C).fill(0)); // 0未知 1黑 2叉
     const rowDone = rowClues.map(cl => new Array(cl.length).fill(false));

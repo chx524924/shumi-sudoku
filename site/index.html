@@ -404,82 +404,319 @@
     .grid-logic,.grid-sudoku{grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
   }
 
-  /* ===== 新手入门 / 高手进阶双入口卡（卡片自身即按钮） ===== */
-  .tracks{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:26px 0 0}
-  .track-card{border-radius:18px;padding:20px 22px;color:#fff;cursor:pointer;text-align:left;
-    border:3px solid transparent;transition:transform .15s,box-shadow .15s;position:relative;overflow:hidden;
-    font-family:inherit;width:100%}
-  .track-card:hover{transform:translateY(-3px)}
-  .track-card.rookie{background:linear-gradient(135deg,#1d4ed8,#2f6bff)}
-  .track-card.master{background:linear-gradient(135deg,#ff6a1a,#ff8a3d)}
-  .track-card.active{border-color:#17233b;box-shadow:0 14px 34px rgba(23,35,59,.22)}
-  .track-card .tag{display:inline-block;background:rgba(255,255,255,.22);border-radius:999px;
-    padding:3px 12px;font-size:12.5px;font-weight:700;letter-spacing:.04em}
-  .track-card h2{font-size:27px;margin:11px 0 6px;line-height:1.25;display:flex;align-items:center;gap:12px}
-  .track-card h2 .track-card-ico{display:inline-grid;place-items:center;width:40px;height:40px;flex:none;
-    border-radius:14px;background:rgba(255,255,255,.2)}
-  .track-card p{font-size:14.5px;line-height:1.75;opacity:.95;margin:0}
-  @media (max-width:620px){.tracks{grid-template-columns:1fr}}
+/* ===== 首页 hero v7：四棋盘 v6 + 双入口卡混搭G（类名 hero- 前缀隔离） ===== */
+  .hero-v7.hero {display:grid;grid-template-columns:minmax(560px,1.18fr) minmax(520px,.82fr);
+        gap:48px;align-items:stretch;padding:16px 0 44px}
+  /* 左栏撑满 hero 高度：标题顶与右棋盘顶同高，双入口卡+小字贴底与棋盘底对齐 */
+  .hero-v7 .hero-copy {display:flex;flex-direction:column;height:100%}
+  .hero-v7 h1 {font-size:86px;line-height:1.14;letter-spacing:.01em;font-weight:900}
+  .hero-v7 h1 .hero-slogan-sub {display:block;margin-top:28px;font-size:37px;line-height:1.52;font-weight:800;letter-spacing:.02em;color:#33415c}
+  .hero-v7 h1 .hero-slogan-sub .hero-b {color:var(--hero-blue)}
+  .hero-v7 h1 .hero-slogan-sub .hero-o {color:var(--hero-orange)}
+  .hero-v7 h1 .hero-slogan-sub .hero-u {position:relative;white-space:nowrap}
+  .hero-v7 h1 .hero-slogan-sub .hero-u::after {content:"";position:absolute;left:0;right:0;bottom:1px;height:9px;background:#f6cf9a;z-index:-1;border-radius:2px}
+  .hero-v7 h1 .hero-hl {color:var(--hero-blue);position:relative;white-space:nowrap}
+  .hero-v7 h1 .hero-hl::after {content:"";position:absolute;left:0;right:0;bottom:6px;height:16px;
+                background:#f6cf9a;z-index:-1;border-radius:3px}
+  .hero-v7 .hero-tracks {display:grid;grid-template-columns:1fr 1fr;gap:18px;max-width:680px;margin-top:auto;padding-top:40px}
+  .hero-v7 .track-card {border:2px solid transparent;border-radius:20px;padding:32px 30px;min-height:204px;display:flex;flex-direction:column;justify-content:center;text-align:left;
+         cursor:pointer;font:inherit;color:#fff;transition:transform .18s,box-shadow .18s}
+  .hero-v7 .track-card:hover {transform:translateY(-3px)}
+  .hero-v7 .track-card .hero-en {font-size:13px;letter-spacing:.22em;font-weight:800;opacity:.85;text-transform:uppercase}
+  .hero-v7 .track-card .hero-t {display:flex;align-items:center;gap:10px;font-size:34px;font-weight:900;margin:8px 0}
+  .hero-v7 .track-card .hero-t svg {width:34px;height:34px;flex:none}
+  .hero-v7 .track-card p {font-size:17px;opacity:.95}
+  .hero-v7 .track-card.rookie {background:linear-gradient(135deg,#2b63e7,var(--hero-blue) 55%,#173a9e)}
+  .hero-v7 .track-card.master {background:linear-gradient(135deg,#ff8a3d,var(--hero-orange) 55%,#e8540a);
+                box-shadow:0 14px 30px rgba(255,106,26,.35);border-color:#c74a08}
+  .hero-v7 .hero-checks {display:flex;gap:26px;flex-wrap:wrap;margin-top:26px;color:var(--hero-muted);font-size:15px}
+  .hero-v7 .hero-checks b {color:#159947;font-weight:900}
 
-  /* ===== 首页三维棋盘（hero 右侧，替代热身卡） ===== */
-  .h3d-stage{position:relative;display:grid;place-items:center;min-height:600px;justify-self:stretch;
-    perspective:1300px;perspective-origin:50% 38%}
-  .h3d-glow{position:absolute;width:min(560px,90%);aspect-ratio:1;border-radius:50%;pointer-events:none;
-    background:radial-gradient(circle,rgba(29,78,216,.20),rgba(255,106,26,.10) 55%,transparent 70%);filter:blur(6px)}
-  .h3d-float{animation:h3dFloat 6s ease-in-out infinite;transform-style:preserve-3d}
-  @keyframes h3dFloat{0%,100%{transform:translateY(-8px)}50%{transform:translateY(10px)}}
-  .h3d-tilt{transform-style:preserve-3d;will-change:transform}
-  .h3d-board{--h3d-cell:min(54px,9.6vw);position:relative;display:grid;
-    grid-template-columns:repeat(9,var(--h3d-cell));grid-template-rows:repeat(9,var(--h3d-cell));
-    background:#fff;border:3px solid #20293a;border-radius:14px;overflow:hidden;transform-style:preserve-3d;
-    box-shadow:34px 44px 60px rgba(23,38,80,.30),10px 14px 24px rgba(23,38,80,.22)}
-  /* 厚度侧面/光泽/完成层均为装饰：pointer-events:none，绝不参与命中（旧版厚度层在 preserve-3d 下
-     投影盖住上六行、只有下面三行露在投影外可点，即站长反馈的根因） */
-  .h3d-board::before,.h3d-board::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:14px;pointer-events:none}
-  .h3d-board::before{transform:translateZ(-16px);background:#16264f}
-  .h3d-board::after{transform:translateZ(-8px);background:#24479e}
-  .h3d-shine{position:absolute;inset:-40%;pointer-events:none;z-index:5;
-    background:linear-gradient(115deg,transparent 42%,rgba(255,255,255,.55) 50%,transparent 58%);
-    animation:h3dSweep 5.5s ease-in-out infinite}
-  @keyframes h3dSweep{0%,55%{transform:translateX(-65%)}85%,100%{transform:translateX(65%)}}
-  .h3d-cell{display:grid;place-items:center;font-size:26px;font-weight:700;color:#1c2434;
-    border-right:1px solid #ccd6ea;border-bottom:1px solid #ccd6ea;background:#fff;
-    user-select:none;position:relative;transition:background .15s,transform .15s}
-  .h3d-cell.c3{border-right:2px solid #20293a}
-  .h3d-cell.r3{border-bottom:2px solid #20293a}
-  .h3d-cell.given{background:#eef2fd}
-  .h3d-cell.empty{cursor:pointer;color:#1d4ed8}
-  .h3d-cell.empty:hover{background:#fff1e8;transform:translateZ(14px)}
-  .h3d-cell.peer{background:#f3f7ff}
-  .h3d-cell.sel{background:#ffe3cf!important;box-shadow:inset 0 0 0 3px #ff6a1a;transform:translateZ(18px);z-index:2}
-  .h3d-cell.ok{color:#0d8a43;animation:h3dPop .35s ease}
-  .h3d-cell.bad{color:#e11d48;animation:h3dShake .35s ease}
-  @keyframes h3dPop{40%{transform:translateZ(26px) scale(1.22)}}
-  @keyframes h3dShake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
-  .h3d-floor{position:absolute;bottom:26px;width:min(480px,84%);height:64px;border-radius:50%;pointer-events:none;
-    background:radial-gradient(ellipse,rgba(23,38,80,.30),transparent 68%);animation:h3dShadow 6s ease-in-out infinite}
-  @keyframes h3dShadow{0%,100%{transform:scaleX(.94);opacity:.75}50%{transform:scaleX(1.05);opacity:1}}
-  .h3d-caption{position:absolute;bottom:-6px;left:0;right:0;text-align:center;color:var(--muted);font-size:15px;pointer-events:none}
-  .h3d-caption b{color:#ff6a1a}
-  .h3d-pad{display:none;gap:8px;justify-content:center;margin-top:14px}
-  .h3d-pad button{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);
-    background:var(--surface);color:var(--ink);font-size:19px;font-weight:700;cursor:pointer}
-  .h3d-done{position:absolute;inset:0;display:none;place-items:center;z-index:6;pointer-events:none;
-    background:rgba(255,255,255,.72);backdrop-filter:blur(2px);text-align:center}
-  .h3d-done.show{display:grid}
-  .h3d-done .big{font-size:34px;font-weight:900;color:#1d4ed8}
-  .h3d-done p{color:#5b6577;margin-top:8px}
-  @media (max-width:1100px){.h3d-stage{min-height:560px}}
-  @media (max-width:620px){
-    .h3d-board{--h3d-cell:min(10.2vw,44px)}
-    .h3d-cell{font-size:20px}
-    .h3d-stage{min-height:470px}
-    .h3d-pad{display:flex}
-    .h3d-float{animation-duration:9s}
-    .h3d-shine{animation-duration:9s}
+  /* ============ 右侧舞台 ============ */
+  .hero-v7 .hero-stage {position:relative;perspective:1400px;perspective-origin:50% 40%}
+  .hero-v7 .hero-glow {position:absolute;inset:4% 6%;border-radius:50%;pointer-events:none;
+        background:radial-gradient(circle,rgba(29,78,216,.18),rgba(255,106,26,.10) 55%,transparent 72%);
+        filter:blur(8px)}
+  .hero-v7 .hero-stage-caption {position:absolute;left:0;right:0;bottom:-4px;text-align:center;color:var(--hero-muted);font-size:15px;pointer-events:none}
+  .hero-v7 .hero-stage-caption b {color:var(--hero-orange)}
+
+  /* ---- 四宫格 ---- */
+  .hero-v7 .hero-quad {position:relative;max-width:580px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;gap:20px 30px;
+        padding:6px 10px 28px;transform-style:preserve-3d;
+        transition:opacity .38s ease,transform .38s ease}
+  .hero-v7 .hero-quad.hero-hide {opacity:0;transform:scale(.86) rotateX(10deg);pointer-events:none;position:absolute;inset:0}
+  .hero-v7 .hero-mini {position:relative;background:none;border:none;font:inherit;cursor:pointer;
+        padding:0;text-align:center;-webkit-tap-highlight-color:transparent}
+  .hero-v7 .hero-mini .hero-float {animation:hero-floaty 6s ease-in-out infinite;transform-style:preserve-3d}
+  .hero-v7 .hero-mini:nth-child(2) .hero-float {animation-delay:-1.5s}
+  .hero-v7 .hero-mini:nth-child(3) .hero-float {animation-delay:-3s}
+  .hero-v7 .hero-mini:nth-child(4) .hero-float {animation-delay:-4.5s}
+  @keyframes hero-floaty{0%,100%{transform:translateY(-6px)}50%{transform:translateY(8px)}}
+  .hero-v7 .hero-mini .hero-tilt {transform-style:preserve-3d;transition:transform .35s cubic-bezier(.2,.9,.3,1.4);
+        transform:rotateX(calc(var(--rx) + var(--py))) rotateY(calc(var(--ry) + var(--px)))}
+  .hero-mini:hover .hero-tilt,.hero-mini:focus-visible .hero-tilt{transform:rotateX(6deg) rotateY(0deg) translateZ(34px) scale(1.045)}
+  .hero-v7 .hero-mini .hero-shadow {position:absolute;left:12%;right:12%;bottom:44px;height:34px;border-radius:50%;
+        background:radial-gradient(ellipse,rgba(23,38,80,.34),transparent 68%);pointer-events:none;
+        transition:opacity .3s,transform .3s}
+  .hero-v7 .hero-mini:hover .hero-shadow {opacity:.55;transform:scaleX(.88)}
+  .hero-v7 .hero-mini .hero-label {margin-top:12px;display:inline-flex;flex-direction:column;gap:2px;
+        background:rgba(255,255,255,.92);border:1px solid var(--hero-line);border-radius:14px;
+        padding:8px 18px 9px;box-shadow:0 8px 20px rgba(23,38,80,.10);
+        transition:border-color .2s,box-shadow .2s,transform .2s}
+  .hero-v7 .hero-mini:hover .hero-label {border-color:#ffb98a;box-shadow:0 12px 26px rgba(255,106,26,.25);transform:translateY(-2px)}
+  .hero-v7 .hero-mini .hero-label .hero-name {font-size:19px;font-weight:900}
+  .hero-v7 .hero-mini .hero-label .hero-name i {font-style:normal;font-size:11px;letter-spacing:.18em;color:var(--hero-orange);font-weight:800;margin-left:7px;vertical-align:2px}
+  .hero-v7 .hero-mini .hero-label .hero-how {font-size:13px;color:var(--hero-muted)}
+  .hero-v7 .hero-mini .hero-go {position:absolute;top:-8px;right:2px;z-index:8;background:var(--hero-orange);color:#fff;
+        font-size:13px;font-weight:800;padding:5px 13px;border-radius:999px;
+        box-shadow:0 8px 18px rgba(255,106,26,.45);opacity:0;transform:translateY(6px) scale(.9);
+        transition:opacity .22s,transform .22s;pointer-events:none}
+  .hero-mini:hover .hero-go,.hero-mini:focus-visible .hero-go{opacity:1;transform:none}
+
+  /* ---- 棋盘通用 ---- */
+  .hero-v7 .hero-boardwrap {position:relative;container-type:inline-size;margin:0 auto}
+  .hero-v7 .hero-board {position:relative;display:grid;background:#fff;border:3px solid #20293a;
+         border-radius:12px;overflow:hidden;transform-style:preserve-3d;
+         box-shadow:26px 34px 44px rgba(23,38,80,.30),8px 12px 20px rgba(23,38,80,.20)}
+  .hero-board::before,.hero-board::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:12px;pointer-events:none}
+  .hero-v7 .hero-board::before {transform:translateZ(-14px);background:#16264f}
+  .hero-v7 .hero-board::after {transform:translateZ(-7px);background:#24479e}
+  .hero-v7 .hero-shine {position:absolute;inset:-45%;pointer-events:none;z-index:6;
+         background:linear-gradient(115deg,transparent 43%,rgba(255,255,255,.5) 50%,transparent 57%);
+         animation:hero-sweep 5.5s ease-in-out infinite}
+  .hero-v7 .hero-mini:nth-child(2) .hero-shine {animation-delay:-1.4s}
+  .hero-v7 .hero-mini:nth-child(3) .hero-shine {animation-delay:-2.8s}
+  .hero-v7 .hero-mini:nth-child(4) .hero-shine {animation-delay:-4.2s}
+  @keyframes hero-sweep{0%,55%{transform:translateX(-68%)}85%,100%{transform:translateX(68%)}}
+  .hero-v7 .hero-cell {position:relative;display:grid;place-items:center;min-width:0;min-height:0;overflow:hidden;background:#fff;color:var(--hero-ink);
+        font-weight:700;user-select:none;line-height:1;
+        border-top:1px solid #a9b8d8;border-left:1px solid #a9b8d8}
+  .hero-v7 .hero-cell.hero-bt2 {border-top:2px solid #20293a}
+  .hero-v7 .hero-cell.hero-bl2 {border-left:2px solid #20293a}
+  .hero-v7 .hero-cell.hero-given {background:#eef2fd}
+  .hero-v7 .hero-cell.hero-play {cursor:pointer;color:var(--hero-blue)}
+  .hero-v7 .hero-cell.hero-peer {background:#f3f7ff}
+  .hero-v7 .hero-cell.hero-sel {background:#ffe3cf!important;box-shadow:inset 0 0 0 2px var(--hero-orange);z-index:2}
+  .hero-v7 .hero-cell.hero-ok {color:#0d8a43;animation:hero-pop .35s ease}
+  .hero-v7 .hero-cell.hero-bad {color:#e11d48;animation:hero-shake .35s ease}
+  .hero-v7 .hero-cell.hero-hinting {animation:hero-hintpulse .55s ease 3}
+  @keyframes hero-pop{40%{transform:scale(1.25)}}
+  @keyframes hero-shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+  @keyframes hero-hintpulse{50%{background:#ffe3cf;box-shadow:inset 0 0 0 2px var(--hero-orange)}}
+
+  /* 缩略尺寸 */
+  .hero-v7 .hero-mini .hero-boardwrap {width:min(216px,100%)}
+  .hero-v7 .hero-mini .hero-board {border-width:2.5px;border-radius:10px;
+        box-shadow:18px 24px 32px rgba(23,38,80,.30),6px 9px 16px rgba(23,38,80,.20)}
+  .hero-b-sudoku,.hero-b-killer{grid-template-columns:repeat(9,minmax(0,1fr));grid-template-rows:repeat(9,minmax(0,1fr));aspect-ratio:1}
+  .hero-b-sudoku .hero-cell,.hero-b-killer .hero-cell{font-size:13px;font-size:5.2cqw}
+  .hero-v7 .hero-b-kakuro {grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:repeat(6,minmax(0,1fr));aspect-ratio:7/6}
+  .hero-v7 .hero-b-kakuro .hero-cell {font-size:15px;font-size:6cqw}
+  .hero-v7 .hero-b-nono {grid-template-columns:1.7fr repeat(7,minmax(0,1fr));grid-template-rows:1.7fr repeat(6,minmax(0,1fr));aspect-ratio:8.7/7.7}
+  .hero-v7 .hero-b-nono .hero-cell {font-size:12px;font-size:4.8cqw}
+
+  /* 数织提示区与棋盘分隔 */
+  .hero-v7 .hero-b-nono .hero-cell:nth-child(-n+8) {border-bottom:2.5px solid #20293a}
+  .hero-v7 .hero-b-nono .hero-cell:nth-child(8n+1) {border-right:2.5px solid #20293a}
+  /* 数织 */
+  .hero-v7 .hero-cell.hero-clue {background:#e3ebfd;color:#173a9e;font-weight:800;letter-spacing:.14em}
+  .hero-v7 .hero-cell.hero-clue.hero-clue-done {color:#b7c2da}
+  .hero-v7 .hero-cell.hero-clue span {display:block;line-height:1.12;text-align:center}
+  .hero-v7 .hero-cell.hero-paint {background:#20293a!important;box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 4px #20293a}
+  .hero-v7 .hero-cell.hero-xmark {color:#e11d48;font-weight:900}
+  /* 数和黑格 */
+  .hero-v7 .hero-cell.hero-black {background:#20293a;color:#fff;border-color:#20293a;overflow:hidden}
+  .hero-v7 .hero-cell.hero-black::before {content:"";position:absolute;inset:0;
+        background:linear-gradient(to top right,transparent calc(50% - 1px),#8fa3c8 calc(50% - 1px),#8fa3c8 calc(50% + 1px),transparent calc(50% + 1px))}
+  .hero-v7 .hero-cell.hero-black .hero-cr {position:absolute;top:4%;right:9%;color:#ffb98a;font-weight:800}
+  .hero-v7 .hero-cell.hero-black .hero-cd {position:absolute;bottom:4%;left:9%;color:#9db9ff;font-weight:800}
+  /* 杀手笼子 */
+  .hero-v7 .hero-cell .hero-cagesum {position:absolute;top:2px;left:3px;color:#e8540a;font-weight:900;line-height:1;pointer-events:none}
+  .hero-v7 .hero-mini .hero-cagesum {font-size:8px}
+  .hero-v7 .hero-playboard .hero-cagesum {font-size:12px}
+
+  /* ---- 放大可玩 ---- */
+  .hero-v7 .hero-playpanel {position:relative;display:none;padding:2px 6px 40px}
+  .hero-v7 .hero-playpanel.hero-show {display:block}
+  .hero-v7 .hero-play-head {display:flex;align-items:center;gap:14px;max-width:560px;margin:0 auto 16px}
+  .hero-v7 .hero-btn {font:inherit;cursor:pointer;border-radius:999px;border:1px solid var(--hero-line);
+       background:#fff;padding:8px 18px;font-weight:700;font-size:15px;color:var(--hero-ink);
+       transition:transform .15s,box-shadow .15s,border-color .15s}
+  .hero-v7 .hero-btn:hover {transform:translateY(-1px);border-color:#ffb98a;box-shadow:0 8px 18px rgba(255,106,26,.22)}
+  .hero-v7 .hero-btn.hero-primary {background:linear-gradient(135deg,#ff8a3d,var(--hero-orange) 60%,#e8540a);color:#fff;border-color:#c74a08}
+  .hero-v7 .hero-play-title {flex:1;text-align:center}
+  .hero-v7 .hero-play-title .hero-name {font-size:26px;font-weight:900}
+  .hero-v7 .hero-play-title .hero-name i {font-style:normal;font-size:12px;letter-spacing:.18em;color:var(--hero-orange);font-weight:800;margin-left:8px}
+  .hero-v7 .hero-play-title .hero-sub {font-size:13px;color:var(--hero-muted);margin-top:2px}
+  .hero-v7 .hero-playpanel .hero-float {animation:none}
+  .hero-v7 .hero-playpanel .hero-tilt {transform:none}
+  .hero-v7 .hero-playboard {width:min(540px,100%)}
+  .hero-v7 .hero-playboard.hero-wide {width:min(580px,100%)}
+  .hero-v7 .hero-playboard .hero-cell {font-size:28px}
+  .hero-playboard .hero-b-sudoku .hero-cell,.hero-playboard .hero-b-killer .hero-cell{font-size:4.8cqw}
+  .hero-v7 .hero-playboard .hero-b-kakuro .hero-cell {font-size:5.4cqw}
+  .hero-v7 .hero-playboard .hero-b-nono .hero-cell {font-size:4.4cqw}
+  .hero-playboard .hero-cell.hero-black .hero-cr,.hero-playboard .hero-cell.hero-black .hero-cd{font-size:3.6cqw}
+  .hero-mini .hero-cell.hero-black .hero-cr,.hero-mini .hero-cell.hero-black .hero-cd{font-size:9px;font-size:3.6cqw}
+  .hero-v7 .hero-playpanel.hero-zoom .hero-float {animation:hero-zoomin .45s cubic-bezier(.2,.9,.3,1.25)}
+  @keyframes hero-zoomin{from{transform:scale(.82);opacity:0}to{transform:scale(1);opacity:1}}
+  .hero-v7 .hero-pad {display:flex;gap:8px;justify-content:center;margin-top:20px;flex-wrap:wrap}
+  .hero-v7 .hero-pad button {width:50px;height:50px;border-radius:13px;border:1px solid var(--hero-line);
+              background:#fff;font-size:21px;font-weight:800;cursor:pointer;color:#173a9e;
+              box-shadow:0 5px 12px rgba(23,38,80,.10);transition:transform .12s,background .12s}
+  .hero-v7 .hero-pad button:hover {transform:translateY(-2px);background:#fff1e8}
+  .hero-v7 .hero-pad button.hero-mode {width:auto;padding:0 22px;font-size:16px}
+  .hero-v7 .hero-pad button.hero-mode.hero-on {background:var(--hero-blue);color:#fff;border-color:var(--hero-blue)}
+  .hero-v7 .hero-progress {text-align:center;margin-top:14px;color:var(--hero-muted);font-size:15px}
+  .hero-v7 .hero-progress b {color:var(--hero-orange);font-size:17px}
+  .hero-v7 .hero-done {position:absolute;inset:0;display:none;place-items:center;z-index:9;border-radius:12px;
+        background:rgba(255,255,255,.78);backdrop-filter:blur(2px);text-align:center;padding:20px}
+  .hero-v7 .hero-done.hero-show {display:grid}
+  .hero-v7 .hero-done .hero-big {font-size:36px;font-weight:900;color:var(--hero-blue)}
+  .hero-v7 .hero-done p {color:var(--hero-muted);margin:10px 0 20px;font-size:16px}
+  .hero-v7 .hero-done .hero-row {display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+
+  @media (max-width:1360px){
+    .hero-v7 h1 {font-size:72px}.hero-v7 h1 .hero-slogan-sub{font-size:32px}
   }
-  @media (prefers-reduced-motion:reduce){.h3d-float,.h3d-shine,.h3d-floor{animation:none}}
-</style>
+  @media (max-width:1180px){
+    .hero-v7.hero {grid-template-columns:1fr;gap:36px}
+    .hero-v7 .hero-copy {height:auto}
+    .hero-v7 .hero-tracks {margin-top:34px;padding-top:0}
+    .hero-v7 h1 {font-size:54px}.hero-v7 h1 .hero-slogan-sub{font-size:27px;margin-top:16px}
+    .hero-v7 .hero-stage {max-width:760px;margin:0 auto;width:100%}
+  }
+  @media (max-width:620px){
+    .hero-v7 .wrap {padding:0 16px}
+    .hero-v7 h1 {font-size:42px}.hero-v7 h1 .hero-slogan-sub{font-size:21px;line-height:1.55;margin-top:14px}
+    .hero-v7 .hero-tracks {margin-top:28px}
+    .hero-v7 .track-card {min-height:0;padding:22px 24px}
+    .hero-v7 .track-card .hero-t {font-size:29px}
+    .hero-v7 .hero-tracks {grid-template-columns:1fr}
+    .hero-v7 .hero-stage {min-height:0}
+    .hero-v7 .hero-quad {gap:20px 14px;padding:4px 2px 30px}
+    .hero-v7 .hero-mini .hero-label {padding:6px 10px 7px}.hero-mini .hero-label .hero-name{font-size:16px}.hero-mini .hero-label .hero-how{display:none}
+    .hero-v7 .hero-mini .hero-shadow {bottom:38px}
+    .hero-v7 .hero-playboard {width:min(94vw,528px)}
+    .hero-v7 .hero-pad button {width:44px;height:44px;font-size:19px}
+    .hero-v7 .hero-play-title .hero-name {font-size:21px}
+    .hero-v7 .hero-mini .hero-float,.hero-v7 .hero-playpanel .hero-float {animation-duration:9s}
+    .hero-v7 .hero-shine {animation-duration:9s}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .hero-v7 .hero-mini .hero-float,.hero-v7 .hero-playpanel .hero-float,.hero-v7 .hero-shine {animation:none!important}
+    .hero-v7 .hero-quad,.hero-v7 .hero-mini .hero-tilt {transition:none}
+  }
+
+
+  /* 通用微调：箭头与选中态 */
+  .hero-v7 .track-card {position:relative;overflow:hidden}
+  .hero-v7 .track-card::after {content:"→";position:absolute;right:26px;bottom:22px;font-size:20px;
+    opacity:0;transform:translateX(-6px);transition:all .2s}
+  .hero-v7 .track-card:hover::after,.hero-v7 .track-card.active::after {opacity:.9;transform:none}
+  .hero-v7 .track-card .hero-t svg {stroke:currentColor}
+
+
+
+  /* ---- 通用装饰层（谜题元素，aria-hidden） ---- */
+  .hero-v7 .track-card .hero-deco {position:absolute;pointer-events:none}
+  .hero-v7 .track-card .hero-en,.hero-v7 .track-card .hero-t,.hero-v7 .track-card p {position:relative;z-index:2}
+  .hero-v7 .track-card .hero-scale {position:absolute;left:30px;bottom:24px;display:flex;gap:5px;z-index:2}
+  .hero-v7 .track-card .hero-scale i {width:22px;height:4px;border-radius:2px;background:#d9e0ef}
+  .hero-v7 .track-card .hero-badge {position:absolute;top:22px;right:24px;z-index:2;font-size:11px;font-weight:800;
+    letter-spacing:.18em;padding:5px 10px;border-radius:999px}
+
+  /* ---- 混搭G：方案E数织像素设计 + 方案D配色（磨砂白卡/宝蓝/活力橙） ---- */
+  .hero-v7 .track-card {background:linear-gradient(160deg,rgba(255,255,255,.96),rgba(243,246,253,.9));
+    color:var(--hero-ink);border:1px solid #d9e0ef;border-radius:20px;
+    box-shadow:0 1px 2px rgba(23,38,80,.04),0 16px 34px rgba(23,38,80,.08)}
+  .hero-v7 .track-card::before {content:"";position:absolute;left:30px;right:30px;top:0;height:2px;z-index:1;
+    background:linear-gradient(90deg,transparent,var(--hero-blue) 30%,#b9c8f5 50%,var(--hero-blue) 70%,transparent)}
+  .hero-v7 .track-card.master::before {background:linear-gradient(90deg,transparent,var(--hero-orange) 30%,#ffd9c2 50%,var(--hero-orange) 70%,transparent)}
+  .hero-v7 .track-card .hero-en {color:#8a94a8;font-size:12px;letter-spacing:.36em;font-weight:700}
+  .hero-v7 .track-card .hero-t {font-size:31px;font-weight:800}
+  .hero-v7 .track-card.rookie .hero-t svg {color:var(--hero-blue)}
+  .hero-v7 .track-card.master .hero-t svg {color:var(--hero-orange)}
+  .hero-v7 .track-card p {color:var(--hero-muted);font-size:15.5px;padding-bottom:26px}
+  .hero-v7 .track-card .hero-badge {border:1px solid #d9e0ef;color:#8a94a8;background:rgba(255,255,255,.7)}
+  .hero-v7 .track-card.rookie .hero-badge {color:var(--hero-blue);border-color:#c7d6f7}
+  .hero-v7 .track-card.master .hero-badge {color:var(--hero-orange);border-color:#ffd9c2}
+  .hero-v7 .track-card .hero-scale i {background:#d9e0ef}
+  .hero-v7 .track-card.rookie .hero-scale i.hero-on {background:var(--hero-blue)}
+  .hero-v7 .track-card.master .hero-scale i.hero-on {background:var(--hero-orange)}
+  .hero-v7 .hero-deco-num {right:6px;bottom:-38px;font-family:Georgia,serif;font-style:italic;
+    font-size:150px;font-weight:700;line-height:1;color:rgba(29,78,216,.08)}
+  .hero-v7 .track-card.master .hero-deco-num {color:rgba(255,106,26,.09)}
+  .hero-v7 .hero-deco-px {right:84px;top:66px;width:11px;height:11px;border-radius:2px;
+    background:var(--hero-blue);opacity:.92;transition:opacity .3s,filter .3s}
+  .hero-v7 .track-card.master .hero-deco-px {background:var(--hero-orange);right:96px}
+  .hero-v7 .track-card.rookie .hero-deco-px {box-shadow:
+    13px 0 rgba(29,78,216,.32),26px 0 var(--hero-blue),39px 0 rgba(29,78,216,.32),
+    0 13px var(--hero-blue),13px 13px #7ea2f0,26px 13px var(--hero-blue),39px 13px var(--hero-blue),
+    13px 26px rgba(29,78,216,.5),26px 26px rgba(29,78,216,.5),
+    26px 39px var(--hero-blue),26px 52px rgba(29,78,216,.55)}
+  .hero-v7 .track-card.master .hero-deco-px {box-shadow:
+    26px 0 var(--hero-orange),52px 0 var(--hero-orange),
+    0 13px rgba(255,106,26,.45),13px 13px var(--hero-orange),26px 13px #ffb37e,39px 13px var(--hero-orange),52px 13px rgba(255,106,26,.45),
+    0 26px var(--hero-orange),13px 26px var(--hero-orange),26px 26px var(--hero-orange),39px 26px var(--hero-orange),52px 26px var(--hero-orange),
+    0 39px rgba(255,106,26,.5),13px 39px rgba(255,106,26,.5),26px 39px rgba(255,106,26,.5),39px 39px rgba(255,106,26,.5),52px 39px rgba(255,106,26,.5)}
+  .hero-v7 .track-card.rookie:hover .hero-deco-px,.hero-v7 .track-card.rookie.active .hero-deco-px {filter:drop-shadow(0 0 5px rgba(29,78,216,.55))}
+  .hero-v7 .track-card.master:hover .hero-deco-px,.hero-v7 .track-card.master.active .hero-deco-px {filter:drop-shadow(0 0 5px rgba(255,106,26,.55))}
+  .hero-v7 .track-card.rookie.active {border-color:var(--hero-blue);box-shadow:0 0 0 1px var(--hero-blue),0 18px 36px rgba(29,78,216,.15)}
+  .hero-v7 .track-card.master.active {border-color:var(--hero-orange);box-shadow:0 0 0 1px var(--hero-orange),0 18px 36px rgba(255,106,26,.17)}
+  .hero-v7 .track-card.rookie::after {color:var(--hero-blue)}
+  .hero-v7 .track-card.master::after {color:var(--hero-orange)}
+
+  /* ===== 首页 hero v7（四棋盘 v6 + 双入口卡混搭G：E像素设计+D配色）生产适配 ===== */
+  .hero-v7{--hero-blue:#1d4ed8;--hero-orange:#ff6a1a;--hero-ink:#1c2434;--hero-muted:var(--muted);--hero-line:#dfe5f2;--px:0deg;--py:0deg;padding:16px 0 34px}
+  .hero-v7 h1{font-family:inherit;color:var(--ink)}
+  .hero-v7 h1 .hero-slogan-sub{color:#33415c}
+  [data-theme="dark"] .hero-v7{--hero-blue:#8fb0ff;--hero-line:#33405a}
+  [data-theme="dark"] .hero-v7 h1 .hero-slogan-sub{color:var(--ink2)}
+  [data-theme="dark"] .hero-v7 h1 .hero-hl::after,[data-theme="dark"] .hero-v7 h1 .hero-slogan-sub .hero-u::after{background:rgba(246,207,154,.45)}
+  /* 入口卡：混搭G 为磨砂白浅底（覆盖 v6 蓝/橙实底与 master 阴影边框） */
+  .hero-v7 .track-card{width:100%;font-family:inherit}
+  .hero-v7 .track-card.master{box-shadow:0 1px 2px rgba(23,38,80,.04),0 16px 34px rgba(23,38,80,.08);border-color:#d9e0ef}
+  .hero-v7 .track-card.rookie,.hero-v7 .track-card.master{background:linear-gradient(160deg,rgba(255,255,255,.96),rgba(243,246,253,.9));border:1px solid #d9e0ef;color:var(--hero-ink)}
+  .hero-v7 .track-card .hero-en{display:block}
+  .hero-v7 .track-card .hero-t{color:var(--ink)}
+  [data-theme="dark"] .hero-v7 .track-card.rookie,[data-theme="dark"] .hero-v7 .track-card.master{background:linear-gradient(160deg,rgba(28,35,47,.96),rgba(22,27,36,.92));border-color:#33405a;color:var(--ink)}
+  [data-theme="dark"] .hero-v7 .track-card{background:linear-gradient(160deg,rgba(28,35,47,.96),rgba(22,27,36,.92));border-color:#33405a;color:var(--ink);
+    box-shadow:0 1px 2px rgba(0,0,0,.4),0 16px 34px rgba(0,0,0,.45)}
+  [data-theme="dark"] .hero-v7 .track-card .hero-en{color:#8490a3}
+  [data-theme="dark"] .hero-v7 .track-card p{color:var(--muted)}
+  [data-theme="dark"] .hero-v7 .track-card .hero-badge{background:rgba(255,255,255,.05);border-color:#33405a}
+  [data-theme="dark"] .hero-v7 .track-card .hero-scale i{background:#33405a}
+  [data-theme="dark"] .hero-v7 .track-card.rookie .hero-scale i.hero-on{background:var(--hero-blue)}
+  [data-theme="dark"] .hero-v7 .track-card.master .hero-scale i.hero-on{background:var(--hero-orange)}
+  [data-theme="dark"] .hero-v7 .track-card .hero-deco-num{color:rgba(143,176,255,.10)}
+  [data-theme="dark"] .hero-v7 .track-card.master .hero-deco-num{color:rgba(255,106,26,.12)}
+  /* 舞台/标签/按钮深色适配（棋盘本体保持白底，与游戏页棋盘一致） */
+  [data-theme="dark"] .hero-v7 .hero-mini .hero-label{background:rgba(22,27,36,.94);border-color:#33405a;color:var(--ink)}
+  [data-theme="dark"] .hero-v7 .hero-btn{background:var(--surface);border-color:var(--line2);color:var(--ink)}
+  [data-theme="dark"] .hero-v7 .hero-pad button{background:var(--surface);border-color:var(--line2);color:var(--hero-blue)}
+  [data-theme="dark"] .hero-v7 .hero-pad button.hero-mode.hero-on{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
+  [data-theme="dark"] .hero-v7 .hero-done{background:rgba(13,16,21,.78)}
+  [data-theme="dark"] .hero-v7 .hero-done .hero-big{color:var(--hero-blue)}
+  /* 生产版心比预览窄（右侧 160 广告栏）：列宽可收缩，标题随宽缩放，窄于 1240 单列 */
+  .hero-v7.hero{grid-template-columns:minmax(0,1.18fr) minmax(0,.82fr)}
+  .hero-v7 h1{font-size:clamp(44px,4.6vw,86px)}
+  .hero-v7 h1 .hero-slogan-sub{font-size:clamp(22px,2vw,37px)}
+  @media (max-width:1500px){.hero-v7 h1{font-size:clamp(42px,4.4vw,72px)}.hero-v7 h1 .hero-slogan-sub{font-size:clamp(21px,1.9vw,32px)}}
+  @media (max-width:1240px){
+    .hero-v7.hero{grid-template-columns:1fr;gap:36px}
+    .hero-v7 .hero-copy{height:auto}
+    .hero-v7 .hero-tracks{margin-top:34px;padding-top:0}
+    .hero-v7 .hero-stage{max-width:760px;margin:0 auto;width:100%}
+  }
+  @media (max-width:620px){
+    .hero-v7 h1{font-size:42px}
+    .hero-v7 h1 .hero-slogan-sub{font-size:21px}
+    .hero-v7 .hero-tracks{grid-template-columns:1fr;margin-top:28px}
+    .hero-v7 .track-card{min-height:0;padding:22px 24px}
+    .hero-v7 .hero-deco-px{right:64px}
+    .hero-v7 .track-card.master .hero-deco-px{right:76px}
+  }</style>
 </head>
 <body>
 
@@ -509,46 +746,64 @@
 <main>
   <div class="ad-strip" id="ad-top"></div>
   <!-- HERO -->
-  <div class="wrap hero">
-    <div class="hero-grid">
-      <div>
-        <h1>燃烧吧，<span class="hl">大脑</span>！<br>每天十分钟，<br>越解越聪明。</h1>
-        <p class="lede">标准数独、数织、数和，再加上 <b>13 种变形数独</b>——杀手、九联、蜂巢、窗口……从热身到终极挑战，一屏挑好，随时开一局，随时存档。</p>
-        <!-- 新手入门 / 高手进阶双入口（卡片自身即按钮，点选设定 track） -->
-        <div class="tracks">
+  <div class="wrap">
+  <section class="hero hero-v7">
+    <div class="hero-copy">
+      <h1>燃烧吧，<span class="hero-hl">大脑</span>！<span class="hero-slogan-sub"><span class="hero-o">几十种</span><span class="hero-b">高质量谜题</span>，<br>每天十分钟，越解越<span class="hero-u">聪明</span>。</span></h1>
+      <div class="hero-tracks">
         <button class="track-card rookie" type="button" data-track-card="rookie" aria-pressed="false">
-        <span class="tag">Newbie</span>
-        <h2><span class="track-card-ico" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24"><path d="M12 21.5v-8.5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path fill="#fff" d="M12 13.5C12 9.3 9.4 6.7 5.2 6.7c0 4.2 2.6 6.8 6.8 6.8Z"/><path fill="rgba(255,255,255,.75)" d="M12 11.5c0-4.2 2.6-6.8 6.8-6.8 0 4.2-2.6 6.8-6.8 6.8Z"/></svg></span>新手入门</h2>
-        <p>题目更友好，先把规则玩熟。</p>
+          <span class="hero-deco hero-deco-px" aria-hidden="true"></span>
+          <span class="hero-deco hero-deco-num" aria-hidden="true">?</span>
+          <span class="hero-badge" aria-hidden="true">LV.1</span>
+          <span class="hero-scale" aria-hidden="true"><i class="hero-on"></i><i class="hero-on"></i><i></i><i></i><i></i></span>
+          <span class="hero-en">Newbie</span>
+          <span class="hero-t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 21v-8"/><path d="M12 13C12 9 9 6 4.5 6c0 4.5 3 7 7.5 7z" fill="none"/><path d="M12 11c0-4 3-7 7.5-7 0 4.5-3 7-7.5 7z" fill="none"/></svg>新手入门</span>
+          <p>题目更友好，先把规则玩熟。</p>
         </button>
         <button class="track-card master" type="button" data-track-card="master" aria-pressed="false">
-        <span class="tag">MASTER</span>
-        <h2><span class="track-card-ico" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24"><path fill="#fff" d="M3 18.5h18l-1.6-8.2-4.9 3.9L12 6.4l-2.5 7.8-4.9-3.9L3 18.5Z"/><rect x="3.6" y="19.6" width="16.8" height="2.1" rx="1.05" fill="#fff"/></svg></span>高手进阶</h2>
-        <p>硬核难度，挑战最厉害的自己。</p>
+          <span class="hero-deco hero-deco-px" aria-hidden="true"></span>
+          <span class="hero-deco hero-deco-num" aria-hidden="true">9</span>
+          <span class="hero-badge" aria-hidden="true">LV.5</span>
+          <span class="hero-scale" aria-hidden="true"><i class="hero-on"></i><i class="hero-on"></i><i class="hero-on"></i><i class="hero-on"></i><i class="hero-on"></i></span>
+          <span class="hero-en">MASTER</span>
+          <span class="hero-t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 18h18l-1.6-9.2-4.7 3.6L12 5l-2.7 7.4-4.7-3.6L3 18z"/><rect x="3" y="19" width="18" height="2" rx="1"/></svg>高手进阶</span>
+          <p>硬核难度，挑战最厉害的自己。</p>
         </button>
-        </div>
-        <div class="hero-points">
-          <span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#0a9471" stroke-width="3"><path d="M4 12.5 9.5 18 20 6"/></svg>自动存档，关掉页面不丢进度</span>
-          <span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#0a9471" stroke-width="3"><path d="M4 12.5 9.5 18 20 6"/></svg>每日 / 每周 / 每月挑战</span>
-          <span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#0a9471" stroke-width="3"><path d="M4 12.5 9.5 18 20 6"/></svg>多难度，从新手到终极</span>
-        </div>
       </div>
-
-      <div>
-        <div class="h3d-stage" id="h3dStage" aria-label="三维数独棋盘，可互动">
-          <div class="h3d-glow"></div>
-          <div class="h3d-floor"></div>
-          <div class="h3d-float">
-            <div class="h3d-tilt" id="h3dTilt">
-              <div class="h3d-board" id="h3dBoard" role="grid" aria-label="三维数独棋盘"></div>
-            </div>
-          </div>
-          <p class="h3d-caption">鼠标移上来，棋盘会跟你动 · 点空格，键盘填 <b>1–9</b> 试一格</p>
-        </div>
-        <div class="h3d-pad" id="h3dPad"></div>
+      <div class="hero-checks">
+        <span><b>✓</b> 自动存档，关掉页面不丢进度</span>
+        <span><b>✓</b> 每日 / 每周 / 每月挑战</span>
+        <span><b>✓</b> 多难度，从新手到终极</span>
       </div>
     </div>
 
+    <div class="hero-stage" id="heroStage">
+      <div class="hero-glow"></div>
+      <div class="hero-quad" id="heroQuad"></div>
+      <div class="hero-playpanel" id="heroPlay">
+        <div class="hero-play-head">
+          <button class="hero-btn" id="heroBackBtn" type="button">← 四棋盘</button>
+          <div class="hero-play-title">
+            <div class="hero-name" id="heroPlayName"></div>
+          </div>
+        </div>
+        <div class="hero-float"><div class="hero-tilt">
+          <div class="hero-boardwrap hero-playboard" id="heroPlayBoardWrap">
+            <div id="heroPlayBoard"></div>
+            <div class="hero-done" id="heroDone">
+              <div>
+                <div class="hero-big">🎉 热身完成！</div>
+                <div class="hero-row" style="margin-top:18px">
+                  <button class="hero-btn hero-primary" id="heroDoneBack" type="button">换个棋盘</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div></div>
+        <div class="hero-pad" id="heroPad"></div>
+      </div>
+    </div>
+  </section>
     <div class="stats" aria-label="数谜概览">
       <div><div class="n">21<em> 款</em></div><div class="t">数谜 7 款 + 数独 14 款</div></div>
       <div><div class="n">13<em> 种</em></div><div class="t">变形数独，规则各不相同</div></div>
@@ -885,104 +1140,472 @@
   });
 
 
-  /* ---------- 首页三维棋盘（替代热身卡）：唯一解+纯逻辑可推迷你数独，鼠标视差+可填数 ---------- */
-  (function(){
-    var board = document.getElementById("h3dBoard");
-    if (!board) return;
-    /* 题目经求解器验证：唯一解；仅用唯余/隐性唯一（纯逻辑）30 步可解完；30 空格，每行 2–5 格 */
-    var SOL = "375294861492618357816573429164857932758329146923461785649185273581732694237946518";
-    var PUZ = "305294060492018350806000420160857002058309000923061085609085273501730090037000518";
-    var cells = [], blank = {}, left = 0, sel = -1, active = false;
-    for (var i = 0; i < 81; i++) {
-      var d = document.createElement("div");
-      var isBlank = PUZ[i] === "0";
-      if (isBlank) { blank[i] = true; left++; }
-      d.className = "h3d-cell" + (isBlank ? " empty" : " given")
-        + ((i % 9) % 3 === 2 && i % 9 < 8 ? " c3" : "")
-        + (Math.floor(i / 9) % 3 === 2 && i < 72 ? " r3" : "");
-      d.textContent = isBlank ? "" : SOL[i];
-      d.dataset.i = i;
-      d.setAttribute("role", "gridcell");
-      d.setAttribute("aria-label", "第" + (Math.floor(i/9)+1) + "行第" + (i%9+1) + "列");
-      board.appendChild(d);
-      cells.push(d);
-    }
-    /* 装饰层在格子之后追加（不参与 nth-child 计数），CSS 已设 pointer-events:none 不挡点击 */
-    var shine = document.createElement("div"); shine.className = "h3d-shine"; board.appendChild(shine);
-    var done = document.createElement("div"); done.className = "h3d-done";
-    done.innerHTML = '<div><div class="big">🎉 解完了！</div><p>选新手或高手，正式开一局吧</p></div>';
-    board.appendChild(done);
+})();
+</script>
+<script>
+/* 首页 hero 四棋盘（v6 移植，类名 hero- 前缀；无描述、无 1-9 数字盘，数织仅涂黑/打叉模式键） */
+(function(){
+  "use strict";
 
-    function peers(idx){
-      var r = Math.floor(idx/9), c = idx%9, out = [];
-      for (var k = 0; k < 81; k++)
-        if (Math.floor(k/9) === r || k%9 === c ||
-            (Math.floor(k/27) === Math.floor(r/3) && Math.floor((k%9)/3) === Math.floor(c/3))) out.push(k);
-      return out;
+  /* ================= 题面数据（均经求解器验证：唯一解 + 纯逻辑可推） ================= */
+  var SUDOKU_SOL = "375294861492618357816573429164857932758329146923461785649185273581732694237946518";
+  var SUDOKU_BLANKS = [6,13,19,21,25,30,34,42,43,45,46,51,70,72,74,78]; /* 16 空格，裸单数 2 轮可推 */
+
+  var NONO = [ /* 6×7 爱心，行列线解法 2 轮可推 */
+    "0110110",
+    "1111111",
+    "1111111",
+    "0111110",
+    "0011100",
+    "0001000"
+  ];
+
+  var KAKURO = [ /* # 黑格，数字为解；22 白格，段长 2–3 */
+    "#######",
+    "#__#___",
+    "#__#___",
+    "###__##",
+    "#___#__",
+    "#___#__"
+  ];
+  var KAKURO_SOL = {"1,1":9,"1,2":7,"1,4":2,"1,5":7,"1,6":1,"2,1":8,"2,2":1,"2,4":3,"2,5":9,"2,6":8,"3,3":9,"3,4":1,"4,1":8,"4,2":1,"4,3":2,"4,5":2,"4,6":9,"5,1":9,"5,2":3,"5,3":1,"5,5":1,"5,6":8}; /* 唯一解，组合交集+隐藏单数 4 轮可推 */
+
+  var KILLER_CAGES = [[0,1,10],[2,11],[3,4,13],[5,6,15],[7,8,16],[9,18],[12,21],[14,23,22],[17,26,25],[19,20,29],[24,33,32],[27,28,37],[30,31,40],[34,35,43],[36,45],[38,47],[39,48],[41,42,51],[44,53,52],[46,55],[49,50,58],[54,63],[56,65,64],[57,66],[59,68,67],[60,61,70],[62,71],[69,78],[72,73],[74,75],[76,77],[79,80]];
+  var KILLER_BLANKS = [2,3,7,13,14,15,16,25,29,42,48,49,53,57,67,68,76,77,78,79]; /* 20 空格，行列宫+笼和可推 */
+
+  var GAMES = [
+    { id:"sudoku", name:"标准数独", en:"SUDOKU", how:"填 1–9，每行每列不重复",
+      sub:"最低难度 · 16 个空格，点空格用键盘或数字盘填",
+      tilt:"--rx:19deg;--ry:-15deg", done:"数独手感回来了，正式开一局吧" },
+    { id:"nono", name:"数织", en:"NONOGRAM", how:"按数字涂黑，涂出一颗心",
+      sub:"最低难度 · 数字是连续涂黑的格数，涂黑 / 打叉两种模式",
+      tilt:"--rx:16deg;--ry:13deg", done:"爱心涂出来了，手感不错" },
+    { id:"kakuro", name:"数和", en:"KAKURO", how:"填数凑和，同一段不重复",
+      sub:"最低难度 · 黑格右上是右边一段的和，左下是下面一段的和",
+      tilt:"--rx:20deg;--ry:-11deg", done:"凑和全对，脑子热起来了" },
+    { id:"killer", name:"杀手数独", en:"KILLER", how:"虚线笼子凑出左上角的和",
+      sub:"最低难度 · 20 个空格，笼内数字不重复且和为左上角小字",
+      tilt:"--rx:15deg;--ry:15deg", done:"笼子全拆开了，状态很好" }
+  ];
+
+  /* ================= 通用小工具 ================= */
+  function el(tag, cls, text){
+    var d = document.createElement(tag);
+    if (cls) d.className = cls;
+    if (text != null) d.textContent = text;
+    return d;
+  }
+  function cluesOf(line){
+    var out = [], run = 0, i;
+    for (i = 0; i < line.length; i++){
+      if (line[i] === "1") run++;
+      else if (run){ out.push(run); run = 0; }
     }
-    function select(idx){
-      sel = idx;
-      cells.forEach(function(c){ c.classList.remove("sel", "peer"); });
-      if (idx < 0) return;
-      peers(idx).forEach(function(k){ cells[k].classList.add("peer"); });
-      cells[idx].classList.add("sel");
-    }
-    function fill(n){
-      if (sel < 0 || !blank[sel]) return;
-      var idx = sel, c = cells[idx];
-      c.textContent = n;
-      c.classList.remove("ok", "bad"); void c.offsetWidth;
-      if (String(n) === SOL[idx]) {
-        c.classList.add("ok"); delete blank[idx]; left--;
-        c.classList.remove("empty"); c.style.cursor = "default";
-        if (left === 0) done.classList.add("show");
-        select(-1);
-      } else {
-        c.classList.add("bad");
-        setTimeout(function(){ if (blank[idx]) c.textContent = ""; c.classList.remove("bad"); }, 650);
+    if (run) out.push(run);
+    return out.length ? out : [0];
+  }
+  /* 数和：由版式+解算出每段与提示数 */
+  function kakuroRuns(){
+    var R = KAKURO.length, C = KAKURO[0].length, runs = [], r, c, cells;
+    for (r = 0; r < R; r++){ c = 0;
+      while (c < C){
+        if (KAKURO[r][c] === "_"){ cells = [];
+          while (c < C && KAKURO[r][c] === "_"){ cells.push([r,c]); c++; }
+          runs.push({dir:"R", cells:cells, clue:[r, cells[0][1]-1]});
+        } else c++;
       }
     }
-    board.addEventListener("click", function(e){
-      var t = e.target.closest(".h3d-cell"); if (!t) return;
-      var idx = +t.dataset.i;
-      if (blank[idx]) { active = true; select(idx); }
-    });
-    document.addEventListener("keydown", function(e){
-      if (!active) return;
-      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.isContentEditable)) return;
-      if (/^[1-9]$/.test(e.key)) fill(+e.key);
-      else if (e.key === "Backspace" || e.key === "Delete") { if (sel >= 0 && blank[sel]) cells[sel].textContent = ""; }
-    });
-    var pad = document.getElementById("h3dPad");
-    if (pad) for (var n = 1; n <= 9; n++) (function(n){
-      var b = document.createElement("button"); b.type = "button"; b.textContent = n;
-      b.onclick = function(){ active = true; fill(n); }; pad.appendChild(b);
-    })(n);
-
-    /* 鼠标视差倾斜（lerp 平滑，rAF 驱动） */
-    var stage = document.getElementById("h3dStage"), tilt = document.getElementById("h3dTilt");
-    var BASE_X = 17, BASE_Y = -15;
-    var tx = BASE_X, ty = BASE_Y, cx = BASE_X, cy = BASE_Y, raf = null;
-    var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    function loop(){
-      cx += (tx - cx) * 0.08; cy += (ty - cy) * 0.08;
-      tilt.style.transform = "rotateX(" + cx.toFixed(2) + "deg) rotateY(" + cy.toFixed(2) + "deg)";
-      if (Math.abs(tx-cx) > 0.01 || Math.abs(ty-cy) > 0.01) raf = requestAnimationFrame(loop);
-      else raf = null;
+    for (c = 0; c < C; c++){ r = 0;
+      while (r < R){
+        if (KAKURO[r][c] === "_"){ cells = [];
+          while (r < R && KAKURO[r][c] === "_"){ cells.push([r,c]); r++; }
+          runs.push({dir:"D", cells:cells, clue:[cells[0][0]-1, c]});
+        } else r++;
+      }
     }
-    function kick(){ if (!raf && !reduce) raf = requestAnimationFrame(loop); }
-    tilt.style.transform = "rotateX(" + BASE_X + "deg) rotateY(" + BASE_Y + "deg)";
-    stage.addEventListener("pointermove", function(e){
-      if (e.pointerType !== "mouse") return;
-      var r = stage.getBoundingClientRect();
-      var px = (e.clientX - r.left) / r.width - 0.5;
-      var py = (e.clientY - r.top) / r.height - 0.5;
-      ty = BASE_Y + px * 22;
-      tx = BASE_X - py * 16;
-      kick();
+    runs.forEach(function(run){
+      run.sum = run.cells.reduce(function(s, rc){ return s + KAKURO_SOL[rc[0]+","+rc[1]]; }, 0);
     });
-    stage.addEventListener("pointerleave", function(){ tx = BASE_X; ty = BASE_Y; kick(); });
-  })();
+    return runs;
+  }
+  var K_RUNS = null; /* 首次渲染时算（等 KAKURO_SOL 就绪） */
+
+  /* ================= 缩略棋盘渲染 ================= */
+  function thumbSudoku(){
+    var b = el("div","hero-board hero-b-sudoku"), i, r, c, cell;
+    for (i = 0; i < 81; i++){
+      r = Math.floor(i/9); c = i%9;
+      cell = el("div","hero-cell" + (r%3===0 && r>0 ? " hero-bt2":"") + (c%3===0 && c>0 ? " hero-bl2":""));
+      if (SUDOKU_BLANKS.indexOf(i) < 0){ cell.classList.add("hero-given"); cell.textContent = SUDOKU_SOL[i]; }
+      b.appendChild(cell);
+    }
+    b.appendChild(el("div","hero-shine")); return b;
+  }
+  function thumbNono(){
+    var b = el("div","hero-board hero-b-nono"), r, c, cell, i;
+    var rowClues = NONO.map(cluesOf);
+    var colClues = [];
+    for (c = 0; c < 7; c++) colClues.push(cluesOf(NONO.map(function(row){ return row[c]; }).join("")));
+    cell = el("div","hero-cell hero-clue"); b.appendChild(cell);
+    for (c = 0; c < 7; c++){
+      cell = el("div","hero-cell hero-clue");
+      colClues[c].forEach(function(n){ cell.appendChild(el("span",null,n)); });
+      b.appendChild(cell);
+    }
+    for (r = 0; r < 6; r++){
+      cell = el("div","hero-cell hero-clue", rowClues[r].join(" "));
+      b.appendChild(cell);
+      for (c = 0; c < 7; c++){
+        cell = el("div","hero-cell" + (NONO[r][c] === "1" ? " hero-paint" : ""));
+        b.appendChild(cell);
+      }
+    }
+    b.appendChild(el("div","hero-shine")); return b;
+  }
+  function thumbKakuro(){
+    if (!K_RUNS) K_RUNS = kakuroRuns();
+    var clueMap = {};
+    K_RUNS.forEach(function(run){
+      var k = run.clue[0]+","+run.clue[1];
+      clueMap[k] = clueMap[k] || {};
+      clueMap[k][run.dir] = run.sum;
+    });
+    var b = el("div","hero-board hero-b-kakuro"), r, c, cell, k;
+    for (r = 0; r < KAKURO.length; r++)
+      for (c = 0; c < KAKURO[0].length; c++){
+        if (KAKURO[r][c] === "#"){
+          cell = el("div","hero-cell hero-black"); k = r+","+c;
+          if (clueMap[k]){
+            if (clueMap[k].R != null) cell.appendChild(el("span","hero-cr",clueMap[k].R));
+            if (clueMap[k].D != null) cell.appendChild(el("span","hero-cd",clueMap[k].D));
+          }
+        } else cell = el("div","hero-cell");
+        b.appendChild(cell);
+      }
+    b.appendChild(el("div","hero-shine")); return b;
+  }
+  var CAGE_PASTELS = ["#eef2fd","#fff1e8","#e9f9f0","#fdf3e3","#f3eafd","#e8f6fd"];
+  function cageIndexOf(i){
+    for (var k = 0; k < KILLER_CAGES.length; k++)
+      if (KILLER_CAGES[k].indexOf(i) >= 0) return k;
+    return -1;
+  }
+  function killerCellBorders(cell, i){
+    var r = Math.floor(i/9), c = i%9, ci = cageIndexOf(i);
+    var dash = "2px dashed rgba(232,84,10,.8)", thick = "2.5px solid #20293a";
+    cell.style.borderTop    = (r%3 === 0 && r > 0) ? thick : (r > 0 && cageIndexOf(i-9) !== ci ? dash : "");
+    cell.style.borderBottom = (r%3 === 2 && r < 8) ? thick : (r < 8 && cageIndexOf(i+9) !== ci ? dash : "");
+    cell.style.borderLeft   = (c%3 === 0 && c > 0) ? thick : (c > 0 && cageIndexOf(i-1) !== ci ? dash : "");
+    cell.style.borderRight  = (c%3 === 2 && c < 8) ? thick : (c < 8 && cageIndexOf(i+1) !== ci ? dash : "");
+  }
+  function thumbKiller(){
+    var b = el("div","hero-board hero-b-killer"), i, cell;
+    for (i = 0; i < 81; i++){
+      cell = el("div","hero-cell");
+      cell.style.background = CAGE_PASTELS[cageIndexOf(i) % CAGE_PASTELS.length];
+      killerCellBorders(cell, i);
+      var cage = KILLER_CAGES[cageIndexOf(i)];
+      if (Math.min.apply(null, cage) === i){
+        var sum = cage.reduce(function(s,x){ return s + (+SUDOKU_SOL[x]); }, 0);
+        cell.appendChild(el("span","hero-cagesum",sum));
+      }
+      if (KILLER_BLANKS.indexOf(i) < 0) cell.appendChild(document.createTextNode(SUDOKU_SOL[i]));
+      b.appendChild(cell);
+    }
+    b.appendChild(el("div","hero-shine")); return b;
+  }
+  var THUMBS = { sudoku:thumbSudoku, nono:thumbNono, kakuro:thumbKakuro, killer:thumbKiller };
+
+  /* ================= 四宫格 ================= */
+  var quad = document.getElementById("heroQuad");
+  GAMES.forEach(function(g){
+    var btn = el("button","hero-mini"); btn.type = "button";
+    btn.setAttribute("aria-label", g.name + "，点开热身");
+    var shadow = el("div","hero-shadow"); btn.appendChild(shadow);
+    var float = el("div","hero-float"), tilt = el("div","hero-tilt");
+    tilt.style.cssText = g.tilt;
+    var wrap = el("div","hero-boardwrap");
+    wrap.appendChild(THUMBS[g.id]());
+    tilt.appendChild(wrap); float.appendChild(tilt); btn.appendChild(float);
+    var label = el("span","hero-label");
+    var name = el("span","hero-name", g.name);
+    name.appendChild(el("i",null,g.en));
+    label.appendChild(name);
+    btn.appendChild(label);
+    btn.addEventListener("click", function(){ openGame(g); });
+    quad.appendChild(btn);
+  });
+
+  /* ================= 可玩状态 ================= */
+  var play = document.getElementById("heroPlay"),
+      playBoard = document.getElementById("heroPlayBoard"),
+      playWrap = document.getElementById("heroPlayBoardWrap"),
+      pad = document.getElementById("heroPad"),
+      done = document.getElementById("heroDone"),
+      caption = null;
+  var cur = null; /* {game, cells:{key:el}, answers:{key:digit}, left, total, sel, mode} */
+
+  function setProgress(){}
+  function finish(){ done.classList.add("hero-show"); }
+  function selectCell(key){
+    cur.sel = key;
+    Object.keys(cur.cells).forEach(function(k){
+      cur.cells[k].classList.remove("hero-sel","hero-peer");
+    });
+    if (key == null) return;
+    (cur.peers[key] || []).forEach(function(k){
+      if (cur.cells[k]) cur.cells[k].classList.add("hero-peer");
+    });
+    cur.cells[key].classList.add("hero-sel");
+  }
+  function fillDigit(n){
+    if (!cur || cur.sel == null) return;
+    var key = cur.sel, cell = cur.cells[key];
+    if (cur.filled[key]) return;
+    cell.querySelector(".hero-val").textContent = n;
+    cell.classList.remove("hero-ok","hero-bad"); void cell.offsetWidth;
+    if (n === cur.answers[key]){
+      cell.classList.add("hero-ok"); cur.filled[key] = true; cur.left--;
+      cell.classList.remove("heroPlay"); cell.style.cursor = "default";
+      selectCell(null); setProgress();
+      if (cur.left === 0) finish();
+    } else {
+      cell.classList.add("hero-bad");
+      setTimeout(function(){
+        if (!cur.filled[key]) cell.querySelector(".hero-val").textContent = "";
+        cell.classList.remove("hero-bad");
+      }, 650);
+    }
+  }
+  function buildPad(){
+    pad.innerHTML = "";
+    if (cur.game.id === "nono"){
+      [["paint","■ 涂黑"],["x","✕ 打叉"]].forEach(function(m){
+        var b = el("button","hero-mode" + (cur.mode === m[0] ? " hero-on" : ""), m[1]);
+        b.type = "button";
+        b.addEventListener("click", function(){
+          cur.mode = m[0];
+          pad.querySelectorAll(".hero-mode").forEach(function(x){ x.classList.remove("hero-on"); });
+          b.classList.add("hero-on");
+        });
+        pad.appendChild(b);
+      });
+    }
+  }
+
+  /* ---- 各游戏可玩棋盘 ---- */
+  function buildSudokuLike(isKiller){
+    var blanks = isKiller ? KILLER_BLANKS : SUDOKU_BLANKS;
+    var b = el("div","hero-board " + (isKiller ? "b-killer" : "b-sudoku"));
+    cur.cells = {}; cur.answers = {}; cur.filled = {}; cur.peers = {};
+    cur.total = blanks.length; cur.left = blanks.length;
+    for (var i = 0; i < 81; i++)(function(i){
+      var r = Math.floor(i/9), c = i%9;
+      var cell = el("div","hero-cell");
+      if (isKiller){
+        cell.style.background = CAGE_PASTELS[cageIndexOf(i) % CAGE_PASTELS.length];
+        killerCellBorders(cell, i);
+        var cage = KILLER_CAGES[cageIndexOf(i)];
+        if (Math.min.apply(null, cage) === i){
+          var sum = cage.reduce(function(s,x){ return s + (+SUDOKU_SOL[x]); }, 0);
+          cell.appendChild(el("span","hero-cagesum",sum));
+        }
+      } else {
+        if (r%3 === 0 && r > 0) cell.classList.add("hero-bt2");
+        if (c%3 === 0 && c > 0) cell.classList.add("hero-bl2");
+      }
+      var val = el("span","hero-val");
+      cell.appendChild(val);
+      if (blanks.indexOf(i) >= 0){
+        cell.classList.add("hero-play");
+        cur.cells[i] = cell; cur.answers[i] = +SUDOKU_SOL[i];
+        cur.peers[i] = [];
+        for (var k = 0; k < 81; k++)
+          if (Math.floor(k/9) === r || k%9 === c ||
+              (Math.floor(k/27) === Math.floor(r/3) && Math.floor((k%9)/3) === Math.floor(c/3)))
+            cur.peers[i].push(k);
+        cell.addEventListener("click", function(){ selectCell(i); });
+      } else {
+        if (!isKiller) cell.classList.add("hero-given");
+        val.textContent = SUDOKU_SOL[i];
+        cur.cells[i] = cell; /* 供同行列宫高亮 */
+      }
+      b.appendChild(cell);
+    })(i);
+    return b;
+  }
+  function buildKakuro(){
+    if (!K_RUNS) K_RUNS = kakuroRuns();
+    var clueMap = {}, runOf = {};
+    K_RUNS.forEach(function(run){
+      var k = run.clue[0]+","+run.clue[1];
+      clueMap[k] = clueMap[k] || {}; clueMap[k][run.dir] = run.sum;
+      run.cells.forEach(function(rc){
+        var key = rc[0]+","+rc[1];
+        runOf[key] = (runOf[key] || []).concat(run.cells.map(function(x){ return x[0]+","+x[1]; }));
+      });
+    });
+    var b = el("div","hero-board hero-b-kakuro");
+    cur.cells = {}; cur.answers = {}; cur.filled = {}; cur.peers = {};
+    var whites = Object.keys(KAKURO_SOL);
+    cur.total = whites.length; cur.left = whites.length;
+    for (var r = 0; r < KAKURO.length; r++)
+      for (var c = 0; c < KAKURO[0].length; c++)(function(r,c){
+        var cell, k = r+","+c;
+        if (KAKURO[r][c] === "#"){
+          cell = el("div","hero-cell hero-black");
+          if (clueMap[k]){
+            if (clueMap[k].R != null) cell.appendChild(el("span","hero-cr",clueMap[k].R));
+            if (clueMap[k].D != null) cell.appendChild(el("span","hero-cd",clueMap[k].D));
+          }
+        } else {
+          cell = el("div","hero-cell hero-play");
+          cell.appendChild(el("span","hero-val"));
+          cur.cells[k] = cell; cur.answers[k] = KAKURO_SOL[k]; cur.peers[k] = runOf[k];
+          cell.addEventListener("click", function(){ selectCell(k); });
+        }
+        b.appendChild(cell);
+      })(r,c);
+    return b;
+  }
+  function buildNono(){
+    var b = el("div","hero-board hero-b-nono");
+    cur.cells = {}; cur.answers = {}; cur.filled = {}; cur.peers = {}; cur.mode = "paint";
+    var rowClues = NONO.map(cluesOf), colClues = [], r, c, cell;
+    for (c = 0; c < 7; c++) colClues.push(cluesOf(NONO.map(function(row){ return row[c]; }).join("")));
+    cur.total = NONO.join("").split("1").length - 1; cur.left = cur.total;
+    cur.rowClueCells = []; cur.colClueCells = [];
+    b.appendChild(el("div","hero-cell hero-clue"));
+    for (c = 0; c < 7; c++){
+      cell = el("div","hero-cell hero-clue");
+      colClues[c].forEach(function(n){ cell.appendChild(el("span",null,n)); });
+      cur.colClueCells.push(cell); b.appendChild(cell);
+    }
+    for (r = 0; r < 6; r++){
+      cell = el("div","hero-cell hero-clue", rowClues[r].join(" "));
+      cur.rowClueCells.push(cell); b.appendChild(cell);
+      for (c = 0; c < 7; c++)(function(r,c){
+        var k = r+","+c;
+        var cell = el("div","hero-cell hero-play");
+        cur.cells[k] = cell; cur.answers[k] = NONO[r][c] === "1" ? 1 : 0;
+        cell.addEventListener("pointerdown", function(e){
+          e.preventDefault();
+          cur.dragging = true;
+          cur.dragValue = (e.button === 2) ? "x" : cur.mode;
+          applyNono(k, cur.dragValue);
+        });
+        cell.addEventListener("pointerenter", function(){
+          if (cur.dragging) applyNono(k, cur.dragValue);
+        });
+        cell.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+        b.appendChild(cell);
+      })(r,c);
+    }
+    return b;
+  }
+  function applyNono(key, mode){
+    var cell = cur.cells[key], isHeart = cur.answers[key] === 1;
+    if (mode === "paint"){
+      if (cur.filled[key]) return;
+      if (isHeart){
+        cell.classList.remove("hero-xmark"); cell.textContent = "";
+        cell.classList.add("hero-paint","hero-ok"); cur.filled[key] = true; cur.left--;
+        refreshNonoClues(); setProgress();
+        if (cur.left === 0) finish();
+      } else {
+        cell.classList.remove("hero-bad"); void cell.offsetWidth; cell.classList.add("hero-bad");
+        setTimeout(function(){ cell.classList.remove("hero-bad"); }, 400);
+      }
+    } else { /* 打叉：只标记确定为空的格，叉在爱心上会抖 */
+      if (cur.filled[key]) return;
+      if (cell.classList.contains("hero-xmark")){
+        cell.classList.remove("hero-xmark"); cell.textContent = "";
+      } else if (!isHeart){
+        cell.classList.add("hero-xmark"); cell.textContent = "✕";
+      } else {
+        cell.classList.remove("hero-bad"); void cell.offsetWidth; cell.classList.add("hero-bad");
+        setTimeout(function(){ cell.classList.remove("hero-bad"); }, 400);
+      }
+    }
+  }
+  function refreshNonoClues(){
+    var r, c, doneRow, doneCol;
+    for (r = 0; r < 6; r++){
+      doneRow = true;
+      for (c = 0; c < 7; c++)
+        if (NONO[r][c] === "1" && !cur.filled[r+","+c]) doneRow = false;
+      cur.rowClueCells[r].classList.toggle("hero-clue-done", doneRow);
+    }
+    for (c = 0; c < 7; c++){
+      doneCol = true;
+      for (r = 0; r < 6; r++)
+        if (NONO[r][c] === "1" && !cur.filled[r+","+c]) doneCol = false;
+      cur.colClueCells[c].classList.toggle("hero-clue-done", doneCol);
+    }
+  }
+  document.addEventListener("pointerup", function(){ if (cur) cur.dragging = false; });
+
+  var BUILDERS = {
+    sudoku:function(){ return buildSudokuLike(false); },
+    killer:function(){ return buildSudokuLike(true); },
+    kakuro:buildKakuro,
+    nono:buildNono
+  };
+
+  function openGame(g){
+    cur = { game:g, sel:null, mode:"paint", dragging:false };
+    document.getElementById("heroPlayName").innerHTML = "";
+    document.getElementById("heroPlayName").appendChild(document.createTextNode(g.name));
+    document.getElementById("heroPlayName").appendChild(el("i",null,g.en));
+    playBoard.innerHTML = "";
+    playBoard.appendChild(BUILDERS[g.id]());
+    playWrap.classList.toggle("hero-wide", g.id === "nono" || g.id === "kakuro");
+    done.classList.remove("hero-show");
+    buildPad(); setProgress();
+    quad.classList.add("hero-hide");
+    play.classList.add("hero-show");
+    play.classList.remove("hero-zoom"); void play.offsetWidth; play.classList.add("hero-zoom");
+    window.scrollTo({top:0, behavior:"smooth"});
+  }
+  function closeGame(){
+    play.classList.remove("hero-show","hero-zoom");
+    quad.classList.remove("hero-hide");
+    cur = null;
+  }
+  document.getElementById("heroBackBtn").addEventListener("click", closeGame);
+  document.getElementById("heroDoneBack").addEventListener("click", closeGame);
+
+  document.addEventListener("keydown", function(e){
+    if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+    if (!cur) return;
+    if (e.key === "Escape") closeGame();
+    else if (/^[1-9]$/.test(e.key) && cur.game.id !== "nono") fillDigit(+e.key);
+    else if ((e.key === "Backspace" || e.key === "Delete") && cur.sel != null && !cur.filled[cur.sel]){
+      var v = cur.cells[cur.sel].querySelector(".hero-val");
+      if (v) v.textContent = "";
+    }
+  });
+
+  /* ================= 鼠标视差（lerp 平滑） ================= */
+  var stage = document.getElementById("heroStage");
+  var tx = 0, ty = 0, cx = 0, cy = 0, raf = null;
+  var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function loop(){
+    cx += (tx - cx) * 0.07; cy += (ty - cy) * 0.07;
+    stage.style.setProperty("--px", cx.toFixed(2) + "deg");
+    stage.style.setProperty("--py", cy.toFixed(2) + "deg");
+    if (Math.abs(tx-cx) > 0.01 || Math.abs(ty-cy) > 0.01) raf = requestAnimationFrame(loop);
+    else raf = null;
+  }
+  function kick(){ if (!raf && !reduce) raf = requestAnimationFrame(loop); }
+  stage.addEventListener("pointermove", function(e){
+    if (e.pointerType !== "mouse") return;
+    var r = stage.getBoundingClientRect();
+    tx = ((e.clientX - r.left) / r.width - 0.5) * 9;    /* 左右 ±4.5° */
+    ty = -((e.clientY - r.top) / r.height - 0.5) * 7;   /* 上下 ±3.5° */
+    kick();
+  });
+  stage.addEventListener("pointerleave", function(){ tx = 0; ty = 0; kick(); });
 })();
 </script>
 <script src="js/auth.js"></script>
