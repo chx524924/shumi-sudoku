@@ -493,7 +493,7 @@
       const pct = Math.round(filled / N * 100);
       const pe = $('progress-pct'), pf = $('progress-fill');
       if (pe) pe.textContent = pct + '%'; if (pf) pf.style.width = pct + '%';
-      const se = $('score'); if (se) se.textContent = fmtSec(elapsed);
+      /* 本局用时显示由 game-shell 自主时钟驱动 */
       if (filled === N && mistakes === 0 && !finished) win();
     }
 

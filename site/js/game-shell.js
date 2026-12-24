@@ -347,13 +347,7 @@
             var l = s.querySelector('.l');
             if (l && l.textContent.trim() === '计时') s.style.display = 'none';
           });
-          // 可见「本局用时」#score 与引擎隐藏计时器 #timer 同步（兜底，保证每秒走字）
-          var srcT = document.getElementById('timer');
-          var scoreEl = stats.querySelector('#score');
-          if (srcT && scoreEl) {
-            var tv = (srcT.textContent || '').trim();
-            if (/^\d+:\d{2}$/.test(tv) && scoreEl.textContent !== tv) scoreEl.textContent = tv;
-          }
+          // 「本局用时」由文末 shell 自主时钟驱动，不再镜像引擎 #timer
           return;
         }
         // 没有统计栏的游戏（数织/温度计/数和等数谜）：补一整排
@@ -372,12 +366,7 @@
               '<span class="v mono" id="ph-honor">&mdash;</span></div>';
           head.appendChild(box);
         }
-        var out = head.querySelector('#ph-time');
-        var src = document.getElementById('timer');
-        if (out && src) {
-          var v = (src.textContent || '').trim();
-          if (v && out.textContent !== v) out.textContent = v;
-        }
+        // ph-time 由文末 shell 自主时钟驱动
         paintHonor(head);
       }
 
@@ -756,4 +745,85 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
+})();
+
+/* ===== 操作栏时钟（shell 自主计时，不再镜像引擎 #timer）=====
+ * 背景：旧方案镜像引擎隐藏计时器，镜像链一断（统计盒自建命中、旧缓存 JS）
+ * 时钟就冻在 00:00。改为 shell 自己计时：
+ *  - 页面打开、对局棋盘可见即开始走字；
+ *  - 点难度 / 新游戏 / 再来一局 / 挑战入口 → 归零重计；
+ *  - 通关条/通关弹窗出现 → 停表；大厅可见（未开局）→ 不走字。
+ * 成绩用时仍以各引擎 elapsed 为准，本时钟仅负责显示。 */
+(function () {
+  'use strict';
+  var startTs = null, frozen = null;
+  function fmt(s) {
+    s = Math.max(0, Math.floor(s));
+    var m = String(Math.floor(s / 60)).padStart(2, '0');
+    var ss = String(s % 60).padStart(2, '0');
+    return m + ':' + ss;
+  }
+  function displayEl() {
+    return document.getElementById('ph-time') || document.getElementById('score');
+  }
+  function boardVisible() {
+    var bw = document.getElementById('board-wrap') || document.getElementById('play-state');
+    if (!bw) return false;
+    if (bw.style && bw.style.display === 'none') return false;
+    return bw.offsetParent !== null || bw.getClientRects().length > 0;
+  }
+  function wonVisible() {
+    return !!document.querySelector('.wb-bar, .wb-overlay');
+  }
+  function reset() { startTs = Date.now(); frozen = null; paint(); }
+  function paint() {
+    var el = displayEl();
+    if (!el || startTs == null) return;
+    var s = frozen != null ? frozen : (Date.now() - startTs) / 1000;
+    var v = fmt(s);
+    if (el.textContent !== v) el.textContent = v;
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    if (t.closest('#lobby-pills .lobby-pill, #dp-pills .pill, .lobby-chal, #btn-start-game, #start-btn')) {
+      setTimeout(reset, 0);
+      return;
+    }
+    var b = t.closest('button');
+    if (b && /新游戏|再来一局|重新开始|换一题/.test(b.textContent || '')) setTimeout(reset, 0);
+  }, true);
+  setInterval(function () {
+    if (!boardVisible()) return;
+    if (startTs == null) { reset(); return; }
+    if (wonVisible()) {
+      if (frozen == null) frozen = (Date.now() - startTs) / 1000;
+    } else if (frozen != null) {
+      // 通关框被关掉且未点新游戏：继续计时（与引擎行为一致性由成绩侧保证）
+      startTs = Date.now() - frozen * 1000;
+      frozen = null;
+    }
+    paint();
+  }, 500);
+})();
+/* 一屏适配:实测操作栏高度写入 --play-head-h,棋盘高度预算据此扣减(style.css --avail-h) */
+(function () {
+  function measure() {
+    var head = document.querySelector('.play-head');
+    if (!head) return;
+    var h = Math.round(head.getBoundingClientRect().height);
+    if (h > 0) document.documentElement.style.setProperty('--play-head-h', h + 'px');
+  }
+  measure();
+  window.addEventListener('resize', measure);
+  setInterval(measure, 1000);
+  try { new ResizeObserver(measure).observe(document.body); } catch (e) {}
+  // 操作栏是外壳后组装的:DOM 变化后重测,避免量到组装前的矮高度
+  try {
+    var queued = false;
+    new MutationObserver(function () {
+      if (queued) return; queued = true;
+      requestAnimationFrame(function () { queued = false; measure(); });
+    }).observe(document.body, { childList: true, subtree: true });
+  } catch (e) {}
 })();

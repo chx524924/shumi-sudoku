@@ -1624,12 +1624,15 @@ body.game-page .ops-bar .mode-toggle.on,body.game-page .ops-bar .mode-toggle.act
 body.game-page .game-ab .game-main{padding:0 0 48px}
 body.game-page .game-ab .board-col{align-items:center;min-width:0;width:100%}
 body.game-page .game-ab.game-mode .board-wrap{
-  --b:clamp(280px,calc(100vw - 396px),820px);
+  /* 一屏适配：宽高双约束。高度预算=100dvh-广告栏预留90px(现隐藏也算,将来上广告不挤棋盘)
+     -操作栏实测高(--play-head-h,game-shell写入,缺省112px)-上边距14-栏间距12-底部留白18 */
+  --avail-h:calc(100dvh - 90px - var(--play-head-h,112px) - 44px);
+  --b:clamp(280px,min(calc(100vw - 396px),var(--avail-h)),820px);
   margin:0 auto;max-width:100%;
 }
 body.game-page.variant-outside .game-ab.game-mode .board-wrap{
-  /* 上下标签区竖排后各高 60px（原 30px），高度预算多扣 60px，整盘总高不变 */
-  --b:clamp(220px,calc(100vw - 500px),760px);
+  /* 外提示上下标签区各60px,高度预算再扣120px,整盘(含标签)一屏 */
+  --b:clamp(220px,min(calc(100vw - 500px),calc(var(--avail-h) - 120px)),760px);
 }
 body.game-page .game-ab .board-mount{overflow-x:auto;overflow-y:visible;max-height:none;scrollbar-width:thin}
 body.game-page .board-wrap:has(.board-mount){background:var(--surface);border:1px solid var(--line);

@@ -258,7 +258,7 @@
       const pct = Math.round(filled / 81 * 100);
       const pe = $('progress-pct'), pf = $('progress-fill');
       if (pe) pe.textContent = pct + '%'; if (pf) pf.style.width = pct + '%';
-      const se = $('score'); if (se) se.textContent = fmtSec(elapsed);
+      /* 本局用时显示由 game-shell 自主时钟驱动 */
       if (filled === 81 && mistakes === 0 && !finished) win();
     }
     function selectCell(i) { if (finished) return; selected = i; updateHighlights(); }

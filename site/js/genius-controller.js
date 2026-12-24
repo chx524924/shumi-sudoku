@@ -281,7 +281,7 @@
       const pct = Math.round(filled / TOTAL * 100);
       const pe = $('progress-pct'), pf = $('progress-fill');
       if (pe) pe.textContent = pct + '%'; if (pf) pf.style.width = pct + '%';
-      const se = $('score'); if (se) se.textContent = fmtSec(elapsed);
+      /* 本局用时显示由 game-shell 自主时钟驱动 */
       if (filled === TOTAL && mistakes === 0 && !finished) win();
     }
     function selectCell(i) { if (finished) return; selected = i; updateHighlights(); }
@@ -373,7 +373,7 @@
           onHome: () => { WinBar.clear(boardEl.parentNode); showLobby(); },
         });
       }
-      if ($('score')) $('score').textContent = fmtSec(elapsed);
+      /* 同上 */
       // 通关瞬间先刷一次榜单，保证数据即时更新；提交成功后再刷一次并入新纪录。
       renderRank(currentRankTab, $('rank-list'));
       renderRank(currentRankTab, $('lobby-rank-list'));

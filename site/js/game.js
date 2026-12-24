@@ -517,7 +517,7 @@
     fillEl.style.width = pct + '%';
 
     const sc = fmtSec(elapsed);
-    if (scoreEl) scoreEl.textContent = sc;
+    /* 本局用时显示由 game-shell 自主时钟驱动 */
 
     // 取消失败机制：填满且全部正确即成功，无失败、无上限
     if (filled === 81 && mistakes === 0 && !finished) win();
@@ -689,7 +689,7 @@
 
     // 记录到个人数据（本地，仅用于个人回顾）
     recordGame(level, elapsed, mistakes, true);
-    if (scoreEl) scoreEl.textContent = fmtSec(elapsed);
+    /* 同上 */
 
     // 通关：棋盘上方显示统一祝贺条（不再弹覆盖式弹窗）
     const wrap = document.querySelector('.board-wrap');
