@@ -101,7 +101,7 @@ function handleLogin(name, password, clientId) {
   saveUsers();
   return {
     ok: true, name: u.name, uid, registered,
-    tier: u.afdian.tier, expiresAt: u.afdian.expiresAt,
+    tier: effectiveTier(u), expiresAt: u.afdian.expiresAt, benefits: benefitsOf(effectiveTier(u)),
   };
 }
 
@@ -165,12 +165,14 @@ function loadData() {
         playlog,
         players: obj.players || {},
         accounts: obj.accounts || {},
+        // 精通星级台账（永久保存，不随 playlog 裁剪丢失；结构见 mastery 一节）
+        mastery: (obj.mastery && typeof obj.mastery === 'object') ? obj.mastery : {},
       };
     }
   } catch (e) {
     console.error('读取数据失败，使用空数据:', e.message);
   }
-  return { playlog: [], players: {}, accounts: {} };
+  return { playlog: [], players: {}, accounts: {}, mastery: {} };
 }
 
 let data = loadData();
@@ -264,6 +266,8 @@ function claimGuestRecords(uid, clientId) {
   for (const s of data.playlog) {
     if (s.uid === guest) { s.uid = uid; n++; }
   }
+  // 精通星级台账同样从游客键并入账号键（同题去重合并，见 mastery 一节）
+  if (mergeMasteryLedger(uid, guest)) n++;
   if (n) { saveData(); invalidateAgg(); }
   return n;
 }
@@ -333,13 +337,62 @@ function ensureUsers() {
  * 不走爱发电开放接口（无官方 Webhook，只能轮询），零密钥、零回调。
  */
 const CODES_FILE = path.join(DATA_DIR, 'codes.json');
+/* 赞助两档（站长 2026-12-26/27 定版）：
+ *   sponsor99  ¥9.9/月 ：去广告 + 检查不限次 + 近期历史周期题（每日近30期/每周15期/每月6期），无提示；
+ *   sponsor199 ¥19.9/月：去广告 + 检查不限次 + 提示（每日及以下每局2次、每周/每月每局1次）
+ *                        + 全部历史周期题。
+ * 免费：检查每局2次、提示0次、只能玩当前周期题。
+ * benefits 字段约定（/api/me、/api/tiers、/api/redeem 共用同一结构）：
+ *   adFree          是否去广告；
+ *   checkPerGame    每局检查次数，null = 不限（checkUnlimited 同步为 true）；
+ *   hintPerGame     每局提示次数：dailyOrBelow=每日及以下难度，weekly/monthly=每周/每月；
+ *   history.scope   'none' 仅当前周期 / 'recent' 近期 / 'all' 全部历史；
+ *   history.daily/weekly/monthly  可回看期数，null = 全部（scope='all' 时）。
+ * 精通星级加成（检查/提示 +N）不在此表，由额度模块在 benefits 基础上叠加。 */
 const TIERS = {
-  free: { name: '免费', rank: 0, price: 0, days: 0, tips: '基础玩法与每日谜题' },
-  bronze: { name: '青铜发电', rank: 1, price: 5, days: 30, tips: '解锁当月全部历史谜题' },
-  silver: { name: '白银发电', rank: 2, price: 15, days: 30, tips: '解锁全部历史谜题 + AO 全榜数据' },
-  gold: { name: '黄金发电', rank: 3, price: 30, days: 30, tips: '全部权益 + 每月 3 次提示 + 金色主页边框' },
-  founder: { name: '创始会员', rank: 2, price: 39.9, days: 3650, tips: '永久白银权益 + 绝版「创始者」章' },
+  free: {
+    name: '免费', rank: 0, price: 0, days: 0, tips: '基础玩法与当前周期谜题',
+    benefits: {
+      adFree: false, checkPerGame: 2, checkUnlimited: false,
+      hintPerGame: { dailyOrBelow: 0, weekly: 0, monthly: 0 },
+      history: { scope: 'none', daily: 0, weekly: 0, monthly: 0 },
+    },
+  },
+  sponsor99: {
+    name: '赞助支持', rank: 1, price: 9.9, days: 30,
+    tips: '一个月去广告 + 检查不限次 + 近期历史周期题（每日近30期 / 每周15期 / 每月6期）',
+    benefits: {
+      adFree: true, checkPerGame: null, checkUnlimited: true,
+      hintPerGame: { dailyOrBelow: 0, weekly: 0, monthly: 0 },
+      history: { scope: 'recent', daily: 30, weekly: 15, monthly: 6 },
+    },
+  },
+  sponsor199: {
+    name: '全力赞助', rank: 2, price: 19.9, days: 30,
+    tips: '一个月去广告 + 检查不限次 + 提示学真技巧（每日及以下每局2次、每周/每月每局1次）+ 全部历史周期题',
+    benefits: {
+      adFree: true, checkPerGame: null, checkUnlimited: true,
+      hintPerGame: { dailyOrBelow: 2, weekly: 1, monthly: 1 },
+      history: { scope: 'all', daily: null, weekly: null, monthly: null },
+    },
+  },
 };
+/* 旧四档兼容映射：老用户 afdian.tier 与已发出的旧兑换码（codes.json 里的 tier）
+ * 仍可能是 bronze/silver/gold/founder，统一折算到新两档，不改写存量数据：
+ *   bronze(¥5) → sponsor99；silver(¥15)/gold(¥30)/founder(¥39.9) → sponsor199。
+ * 有效期沿用各自 expiresAt（founder 的长有效期不受影响）。 */
+const LEGACY_TIER_MAP = { bronze: 'sponsor99', silver: 'sponsor199', gold: 'sponsor199', founder: 'sponsor199' };
+function normalizeTier(tier) {
+  if (TIERS[tier]) return tier;
+  return LEGACY_TIER_MAP[tier] || 'free';
+}
+function benefitsOf(tier) {
+  const b = TIERS[normalizeTier(tier)].benefits;
+  return {
+    adFree: b.adFree, checkPerGame: b.checkPerGame, checkUnlimited: b.checkUnlimited,
+    hintPerGame: { ...b.hintPerGame }, history: { ...b.history },
+  };
+}
 
 let codes = {};
 function loadCodes() {
@@ -377,7 +430,62 @@ function tierExpired(u) {
   if (!a || !a.tier || a.tier === 'free') return true;
   return a.expiresAt ? a.expiresAt < Date.now() : false;
 }
-function effectiveTier(u) { return tierExpired(u) ? 'free' : (u.afdian.tier || 'free'); }
+function effectiveTier(u) { return tierExpired(u) ? 'free' : normalizeTier(u.afdian.tier); }
+
+/* ============ 检查 / 提示额度 + 辅助判定（站长 2026-12-26/27 定版）============
+ * 口径（服务端唯一权威，客户端传的次数/assisted 一律不认）：
+ *   检查：免费每局 2 + 精通星数（最高 7）；sponsor99 / sponsor199 不限次。
+ *   提示：仅 sponsor199，每日及以下每局 2 次、每周/每月每局 1 次，
+ *         5 星精通再 +1；免费 / sponsor99 为 0 次（按钮旁写 0 次）。
+ *   精通星级：读 mastery 台账（同 game+level 通关不同题 10/25/50/100/200
+ *         → 1~5 星），开局时快照进 entry.masteryStars，本局内不变；
+ *         赞助档位则逐次现查，中途兑换立即生效。
+ *   辅助判定：本局用过任一次检查或提示 → assisted，进辅助榜；
+ *         纯净榜只收 checksUsed=hintsUsed=0 的局。历史老局无此字段，按纯净计。
+ * 逐次记录：每次成功扣次都在 entry.assistLog 追加 {kind, ts}，
+ *   checksUsed/hintsUsed 为服务端计数（assistLog 封顶防不限检查刷爆存档，
+ *   超出部分只计数不逐条存，见 assistLogDropped）。 */
+function levelKind(level) {
+  const lv = String(level || '');
+  if (lv.indexOf('每月') >= 0) return 'monthly';
+  if (lv.indexOf('每周') >= 0) return 'weekly';
+  return 'dailyOrBelow'; // 每日 + 全部非周期难度
+}
+function isAssisted(e) {
+  return !!e && ((Number(e.checksUsed) || 0) > 0 || (Number(e.hintsUsed) || 0) > 0);
+}
+// 榜单分类过滤：'pure' 纯净（默认主榜）/ 'assisted' 辅助 / 'all' 全部
+function boardTypeOf(v) { return v === 'assisted' || v === 'all' ? v : 'pure'; }
+function inBoardType(e, type) {
+  if (type === 'all') return true;
+  return type === 'assisted' ? isAssisted(e) : !isAssisted(e);
+}
+function quotaOf(entry) {
+  const u = entry && entry.uid ? users.byUid[entry.uid] : null;
+  const tier = u ? effectiveTier(u) : 'free';
+  const stars = Math.max(0, Math.min(5, Math.floor(Number(entry && entry.masteryStars) || 0)));
+  const checksUsed = Math.max(0, Math.floor(Number(entry && entry.checksUsed) || 0));
+  const hintsUsed = Math.max(0, Math.floor(Number(entry && entry.hintsUsed) || 0));
+  const checkUnlimited = tier === 'sponsor99' || tier === 'sponsor199';
+  const checkLimit = checkUnlimited ? null : Math.min(7, 2 + stars);
+  let hintLimit = 0;
+  if (tier === 'sponsor199') {
+    hintLimit = levelKind(entry && entry.level) === 'dailyOrBelow' ? 2 : 1;
+    if (stars >= 5) hintLimit += 1;
+  }
+  return {
+    tier, stars, levelKind: levelKind(entry && entry.level),
+    assisted: checksUsed > 0 || hintsUsed > 0,
+    check: {
+      limit: checkLimit, used: checksUsed, unlimited: checkUnlimited,
+      left: checkUnlimited ? null : Math.max(0, checkLimit - checksUsed),
+    },
+    hint: {
+      limit: hintLimit, used: hintsUsed, unlimited: false,
+      left: Math.max(0, hintLimit - hintsUsed),
+    },
+  };
+}
 
 function redeemCode(code, uid) {
   code = String(code || '').trim().toUpperCase().replace(/[\s-]/g, '');
@@ -387,12 +495,13 @@ function redeemCode(code, uid) {
   if (rec.usedBy) return { ok: false, error: '兑换码已被使用' };
   const u = users.byUid[uid];
   if (!u) return { ok: false, error: '用户不存在' };
-  const t = TIERS[rec.tier] ? rec.tier : 'bronze';
+  const t = normalizeTier(rec.tier);   // 旧档兑换码按 LEGACY_TIER_MAP 折算
+  if (t === 'free') return { ok: false, error: '兑换码无效' };
   const days = Number(rec.days) > 0 ? Number(rec.days) : (TIERS[t].days || 30);
   const now = Date.now();
   const base = Math.max(now, u.afdian.expiresAt || 0);   // 续费不吞剩余时长
-  u.afdian.tier = (TIERS[u.afdian.tier] && TIERS[u.afdian.tier].rank > TIERS[t].rank && !tierExpired(u))
-    ? u.afdian.tier : t;
+  const cur = effectiveTier(u);        // 已是更高档且未过期：只延时长，不降档
+  u.afdian.tier = TIERS[cur].rank > TIERS[t].rank ? cur : t;
   u.afdian.expiresAt = base + days * 86400000;
   u.afdian.source = 'code';
   u.afdian.orderIds = (u.afdian.orderIds || []).concat([code]).slice(-20);
@@ -400,7 +509,47 @@ function redeemCode(code, uid) {
   rec.usedAt = now;
   saveUsers();
   saveCodes();
-  return { ok: true, tier: u.afdian.tier, tierName: TIERS[u.afdian.tier].name, expiresAt: u.afdian.expiresAt };
+  return {
+    ok: true, tier: u.afdian.tier, tierName: TIERS[u.afdian.tier].name,
+    expiresAt: u.afdian.expiresAt, benefits: benefitsOf(u.afdian.tier),
+  };
+}
+
+/* 批量生码（管理员入口 /api/admin/codes/generate 调用）：
+ * 码为 16 位（去易混淆字符 0/O/1/I），展示时按 4-4-4-4 分组，存 codes.json 时用无横线键；
+ * 每条记录标 tier + days，兑换时按 rec.tier 发权益。codes.json 在 site/data/ 下，
+ * 已被 .gitignore 排除（site/data/*），真实码不进 git；生成结果只在接口响应里返回一次，
+ * 分别粘贴到爱发电两个档位的「自动随机回复」即可。 */
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function generateCodes(tier, count, days) {
+  const t = String(tier || '');
+  if (t !== 'sponsor99' && t !== 'sponsor199') return { ok: false, error: 'tier 只能是 sponsor99 或 sponsor199' };
+  const n = Math.floor(Number(count));
+  if (!(n >= 1 && n <= 1000)) return { ok: false, error: 'count 需为 1~1000 的整数' };
+  const d = days == null || days === '' ? TIERS[t].days : Math.floor(Number(days));
+  if (!(d >= 1 && d <= 3650)) return { ok: false, error: 'days 需为 1~3650 的整数' };
+  const batch = 'b' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex');
+  const out = [];
+  while (out.length < n) {
+    let code = '';
+    const buf = crypto.randomBytes(16);
+    for (let i = 0; i < 16; i++) code += CODE_ALPHABET[buf[i] % CODE_ALPHABET.length];
+    if (codes[code]) continue;   // 与存量（含已用）撞码则重抽
+    codes[code] = { tier: t, days: d, createdAt: Date.now(), batch };
+    out.push(code.replace(/(.{4})(?=.)/g, '$1-'));
+  }
+  saveCodes();
+  return { ok: true, tier: t, tierName: TIERS[t].name, days: d, count: out.length, batch, codes: out };
+}
+function codeStats() {
+  const byTier = {};
+  for (const k of Object.keys(codes)) {
+    const rec = codes[k] || {};
+    const t = normalizeTier(rec.tier);
+    const s = byTier[t] || (byTier[t] = { total: 0, unused: 0, used: 0 });
+    s.total++; if (rec.usedBy) s.used++; else s.unused++;
+  }
+  return byTier;
 }
 
 
@@ -480,6 +629,7 @@ function buildAgg() {
   const names = Object.create(null);
   for (const s of data.playlog) {
     if (!isValidRun(s)) continue;
+    if (isAssisted(s)) continue; // 积分榜/个人排名 = 纯净口径，辅助局不计分
     const lv = String(s.level || '');
     if (!lv || isPeriodLevel(lv)) continue;          // 每日/每周/每月不进积分表
     const g = String(s.game || '');
@@ -574,6 +724,7 @@ function playerNameOf(uid) {
 // 个人排名页数据：每游戏一张表，行=最佳/AO3/AO5/AO12/合计，列=非周期难度
 function buildProfile(uid) {
   const a = getAgg();
+  const mastery = masteryView(uid);
   const manifest = loadLevelsManifest();
   const games = [];
   let grand = 0;
@@ -607,6 +758,7 @@ function buildProfile(uid) {
     const gt = (a.gameTotals[g] || []).filter(e => e.uid === uid)[0] || null;
     games.push({
       game: g, name: GAME_NAMES[g] || g, levels: cols, cells,
+      mastery: mastery[g] || {},
       sum: gameSum,
       rank: gt ? gt.rank : null,
       players: (a.gameTotals[g] || []).length,
@@ -695,6 +847,137 @@ function rewardFor(level) {
   return 3;
 }
 
+/* ============ 精通星级（站长 2026-12-26 定） ============
+ * 每款游戏、每个难度各算一份：通关不同题目累计 10/25/50/100/200 道
+ * 依次升 1~5 星，永久保留（台账存 scores.json 的 mastery，不随
+ * playlog 超 5 万条裁剪而丢失）。历史成绩追溯：台账首次建立时从
+ * 现有 playlog 种子化。同一道题只计 1 次：
+ *   - 新局由前端上报 puzzleKey（题面内容哈希，见 js/level.js Mastery）；
+ *   - 历史周期题无 puzzleKey，按 periodKey 去重（同期即同题）；
+ *   - 历史自由难度题当时没存题面标识，无法判重，每条通关记录计 1 道。
+ * 星级加成（检查/提示 +N）由额度模块读 profile.mastery 叠加，不在此算。
+ * 台账结构：data.mastery[owner] = { seeded, games: { game: { levelKey:
+ *   { count, seen: { puzzleIdentity: 1 } } } } }
+ * owner = uid（已登录）或 'g_<clientId>'（游客，登录时并入 uid）。
+ */
+const MASTERY_THRESHOLDS = [10, 25, 50, 100, 200];
+function starsForCount(count) {
+  let s = 0;
+  for (const t of MASTERY_THRESHOLDS) if (count >= t) s++;
+  return s;
+}
+// 难度键归一：「每日数独/每日谜题/每日」同一档；尺寸档多余空格抹平
+function masteryLevelKey(lv) {
+  return normLevel(String(lv || '').trim().replace(/\s+/g, ' '));
+}
+function masteryOwnerOf(clientId) {
+  return uidOfClient(clientId) || ('g_' + clientId);
+}
+function masteryPuzzleId(s) {
+  if (s.puzzleKey) return 'p:' + s.puzzleKey;
+  if (s.periodKey) return 'k:' + s.periodKey;
+  return 'e:' + s.id;
+}
+function masteryBelongs(owner, s) {
+  if (!s) return false;
+  if (s.uid && s.uid === owner) return true;
+  // 游客期记录（uid=g_<clientId>）在登录并入前也归该账号
+  const linked = (users.byUid[owner] && users.byUid[owner].linkedClients) || [];
+  if (s.clientId && linked.indexOf(s.clientId) >= 0 &&
+      (!s.uid || s.uid === 'g_' + s.clientId)) return true;
+  if (owner.indexOf('g_') === 0 && s.clientId === owner.slice(2) &&
+      (!s.uid || s.uid === owner)) return true;
+  return false;
+}
+function masteryCell(ledger, game, lvKey) {
+  if (!ledger.games[game]) ledger.games[game] = {};
+  if (!ledger.games[game][lvKey]) ledger.games[game][lvKey] = { count: 0, seen: {} };
+  return ledger.games[game][lvKey];
+}
+function masteryAdd(ledger, game, level, puzzleId) {
+  const cell = masteryCell(ledger, game, masteryLevelKey(level));
+  if (cell.seen[puzzleId]) return false;
+  cell.seen[puzzleId] = 1;
+  cell.count += 1;
+  return true;
+}
+// 取台账（首次自动从历史 playlog 种子化并落盘）
+function masteryLedger(owner) {
+  if (!data.mastery || typeof data.mastery !== 'object') data.mastery = {};
+  let ledger = data.mastery[owner];
+  if (!ledger) ledger = data.mastery[owner] = { seeded: false, games: {} };
+  if (!ledger.games) ledger.games = {};
+  if (!ledger.seeded) {
+    for (const s of data.playlog) {
+      if (!isValidRun(s) || !s.game || !s.level) continue;
+      if (isDirtyLevel(s.game, s.level)) continue;
+      if (!masteryBelongs(owner, s)) continue;
+      masteryAdd(ledger, s.game, s.level, masteryPuzzleId(s));
+    }
+    ledger.seeded = true;
+    saveData();
+  }
+  return ledger;
+}
+// 对外视图：{ game: { levelKey: { count, stars, next } } }，next=下一星还差几道（满星 null）
+function masteryView(owner) {
+  const ledger = masteryLedger(owner);
+  const out = {};
+  for (const g of Object.keys(ledger.games)) {
+    out[g] = {};
+    for (const lv of Object.keys(ledger.games[g])) {
+      const count = ledger.games[g][lv].count || 0;
+      const stars = starsForCount(count);
+      out[g][lv] = {
+        count, stars,
+        next: stars >= MASTERY_THRESHOLDS.length ? null : MASTERY_THRESHOLDS[stars] - count,
+      };
+    }
+  }
+  return out;
+}
+// 游客台账并入账号台账（登录 claim 时调用；同题去重合并）
+function mergeMasteryLedger(uid, guest) {
+  if (!data.mastery || !data.mastery[guest]) return false;
+  const src = data.mastery[guest];
+  const dst = masteryLedger(uid);
+  for (const g of Object.keys(src.games || {})) {
+    for (const lv of Object.keys(src.games[g])) {
+      const cell = masteryCell(dst, g, lv);
+      for (const pid of Object.keys(src.games[g][lv].seen || {})) {
+        if (!cell.seen[pid]) { cell.seen[pid] = 1; cell.count += 1; }
+      }
+    }
+  }
+  delete data.mastery[guest];
+  return true;
+}
+// 通关记账：返回该游戏+难度记账后视图与是否新计数/升星（before 为记账前快照）
+function recordMastery(entry, before) {
+  const owner = entry.uid || ('g_' + entry.clientId);
+  const ledger = masteryLedger(owner);
+  let counted = false;
+  if (isValidRun(entry) && entry.game && entry.level && !isDirtyLevel(entry.game, entry.level)) {
+    counted = masteryAdd(ledger, entry.game, entry.level, masteryPuzzleId(entry));
+    if (counted) saveData();
+  }
+  const lvKey = masteryLevelKey(entry.level);
+  const cell = (ledger.games[entry.game] || {})[lvKey] || { count: 0 };
+  const stars = starsForCount(cell.count || 0);
+  return {
+    game: entry.game, level: lvKey, count: cell.count || 0, stars,
+    next: stars >= MASTERY_THRESHOLDS.length ? null : MASTERY_THRESHOLDS[stars] - (cell.count || 0),
+    counted,
+    starUp: !!(before && stars > before.stars),
+  };
+}
+function masterySnapshot(entry) {
+  const owner = entry.uid || ('g_' + entry.clientId);
+  const ledger = masteryLedger(owner);
+  const cell = (ledger.games[entry.game] || {})[masteryLevelKey(entry.level)] || { count: 0 };
+  return { count: cell.count || 0, stars: starsForCount(cell.count || 0) };
+}
+
 // 玩家档案：仅统计通关对局（经验按难度发放），最佳用时（不再计算积分）
 function computeProfile(clientId) {
   const all = data.playlog.filter(s => s.clientId === clientId);
@@ -723,6 +1006,8 @@ function computeProfile(clientId) {
     xp,
     perGame,
     best,
+    // 精通星级：{ game: { levelKey: { count, stars, next } } }（难度键已归一）
+    mastery: masteryView(masteryOwnerOf(clientId)),
   };
 }
 
@@ -731,7 +1016,7 @@ function normLevel(l) { return String(l || '').replace(/谜题$/, '').replace(/�
 
 // cheat=true 时返回「外挂程序」榜：只收 time < 2s 的异常完成局（正常榜剔除的那些）。
 // 异常成绩照样记录、照样展示，但与正常成绩分榜，互不污染。
-function getBoard(period, clientId, gameFilter, levelFilter, cheat, periodKey) {
+function getBoard(period, clientId, gameFilter, levelFilter, cheat, periodKey, boardType) {
   const { start, end } = periodRange(period);
   const wantLevel = normLevel(levelFilter);
   // 指定期号（每日/每周/每月）时：直接按该期成绩出榜，不受时间窗限制（历史题也有独立榜单）
@@ -740,7 +1025,7 @@ function getBoard(period, clientId, gameFilter, levelFilter, cheat, periodKey) {
     ? (t) => Number(t) < 2    // 异常局（简单谜题 9 秒内属真人实力，只有 <2s 才疑似外挂）
     : (t) => Number(t) >= 2;  // 正常局
   const inRange = data.playlog.filter(s =>
-    s.completed && timeOK(s.time) &&
+    s.completed && timeOK(s.time) && inBoardType(s, boardTypeOf(boardType)) &&
     (byPeriod ? (s.periodKey === periodKey) : (s.ts >= start && s.ts < end)) &&
     (!gameFilter || s.game === gameFilter) &&
     (!wantLevel || normLevel(s.level) === wantLevel));
@@ -753,6 +1038,9 @@ function getBoard(period, clientId, gameFilter, levelFilter, cheat, periodKey) {
         name: s.name,
         time: s.time,
         level: s.level,
+        assisted: isAssisted(s),
+        checksUsed: Number(s.checksUsed) || 0,
+        hintsUsed: Number(s.hintsUsed) || 0,
       };
     }
   }
@@ -763,11 +1051,12 @@ function getBoard(period, clientId, gameFilter, levelFilter, cheat, periodKey) {
 
 // 平均成绩榜（AO3 / AO5 / AO10）：每个玩家取该游戏+难度下「最快 N 局」的平均用时。
 // 局数不足 N 的玩家不上榜（字面意义：N 次平均成绩）。返回按平均用时升序的前 50 名。
-function getAverageBoard(gameFilter, levelFilter, n, clientId) {
+function getAverageBoard(gameFilter, levelFilter, n, clientId, boardType) {
   n = Math.max(1, Math.min(20, Math.floor(Number(n) || 3)));
   const byPlayer = {};
   for (const s of data.playlog) {
     if (!s.completed || s.time == null || Number(s.time) < 10) continue; // 剔除异常局
+    if (!inBoardType(s, boardTypeOf(boardType))) continue; // 纯净/辅助分开算 AO
     if (gameFilter && s.game !== gameFilter) continue;
     if (levelFilter && s.level !== levelFilter) continue;
     if (!byPlayer[s.clientId]) byPlayer[s.clientId] = [];
@@ -1195,6 +1484,18 @@ async function handleAdminApi(req, res, url, route) {
     adminState = { user: next.user, salt: next.salt, hash: next.hash, ver: next.ver, custom: true };
     return sendAdmin(res, 200, { ok: true }, adminSetCookie(req, adminToken(), Math.floor(ADMIN_TTL / 1000)));
   }
+  /* ---- 赞助兑换码批量生成（需管理员会话）----
+   * POST /api/admin/codes/generate { tier:'sponsor99'|'sponsor199', count:1~1000, days?:默认30 }
+   * 生成的码写入 data/codes.json（不进 git），响应里返回一次明文，
+   * 分别粘贴到爱发电对应档位的「自动随机回复」；GET stats 只看余量、不回明文。 */
+  if (route === '/api/admin/codes/generate' && req.method === 'POST') {
+    const b = await readBody(req);
+    const r = generateCodes(b.tier, b.count, b.days);
+    return sendAdmin(res, r.ok ? 200 : 400, r);
+  }
+  if (route === '/api/admin/codes/stats' && req.method === 'GET') {
+    return sendAdmin(res, 200, { ok: true, byTier: codeStats() });
+  }
   /* ---- 百度普通收录 API 推送（需管理员会话） ---- */
   if (route === '/api/admin/baidu-push/state' && req.method === 'GET') {
     return sendAdmin(res, 200, { ok: true, ...baiduPushState() });
@@ -1505,18 +1806,60 @@ function bankWater(){
     const game = String(b.game || '').slice(0, 32);
     // 期号：每日 '2026-10-25' / 每周 '2026-W43' / 每月 '2026-10'（历史题重玩也归到该期榜单）
     const periodKey = String(b.periodKey || '').slice(0, 16);
+    // 题面标识（前端内容哈希）：精通星级「同一道题只计 1 次」去重用
+    const puzzleKey = /^[A-Za-z0-9_-]{1,64}$/.test(String(b.puzzleKey || '')) ? String(b.puzzleKey) : '';
     if (!clientId) return sendJSON(res, 400, { ok: false, error: 'missing clientId' });
+    const uid = uidOfClient(clientId) || ('g_' + clientId);
     const entry = {
       id: crypto.randomUUID(),
-      uid: uidOfClient(clientId) || ('g_' + clientId),
-      clientId, name, level, game, periodKey,
+      uid,
+      clientId, name, level, game, periodKey, puzzleKey,
       startTs: Date.now(),
       completed: false, time: null, mistakes: null,
       ts: null, entryDate: null,
+      // 检查/提示额度：星级开局快照，次数服务端逐次记（见 quotaOf）
+      masteryStars: masterySnapshot({ uid, clientId, game, level }).stars, // 星级台账见 mastery 一节
+      checksUsed: 0, hintsUsed: 0, assistLog: [],
     };
     data.playlog.push(entry);
     saveData();
-    return sendJSON(res, 200, { ok: true, id: entry.id });
+    return sendJSON(res, 200, { ok: true, id: entry.id, quota: quotaOf(entry) });
+  }
+
+  // 检查/提示扣次：客户端点按钮后先来这里扣，ok 才真正执行检查/提示。
+  // 额度与辅助判定只认服务端记录：不接受客户端自报次数/assisted；
+  // 必须持本局 id（UUID）且 clientId 与开局一致，防替别人扣次/标辅助。
+  if (route === '/api/playlog/assist' && req.method === 'POST') {
+    const b = await readBody(req);
+    const kind = b.kind === 'hint' ? 'hint' : (b.kind === 'check' ? 'check' : '');
+    if (!kind) return sendJSON(res, 400, { ok: false, error: 'kind 只能是 check 或 hint' });
+    const entry = data.playlog.find(e => e.id === String(b.id || ''));
+    if (!entry) return sendJSON(res, 404, { ok: false, error: 'session not found' });
+    if (entry.clientId !== String(b.clientId || '').slice(0, 64)) {
+      return sendJSON(res, 403, { ok: false, error: 'client mismatch' });
+    }
+    if (entry.completed) {
+      return sendJSON(res, 200, { ok: false, error: 'already completed', quota: quotaOf(entry) });
+    }
+    // 防连点/脚本刷不限检查把 assistLog 与存档刷爆：同局同类 250ms 内只扣一次
+    const now = Date.now();
+    const lastKey = kind === 'check' ? '_lastCheckAt' : '_lastHintAt';
+    if (entry[lastKey] && now - entry[lastKey] < 250) {
+      return sendJSON(res, 200, { ok: false, error: 'too_fast', quota: quotaOf(entry) });
+    }
+    const q = quotaOf(entry);
+    const slot = kind === 'check' ? q.check : q.hint;
+    if (!slot.unlimited && slot.left <= 0) {
+      return sendJSON(res, 200, { ok: false, error: 'quota_exhausted', quota: q });
+    }
+    entry[lastKey] = now;
+    if (kind === 'check') entry.checksUsed = (Number(entry.checksUsed) || 0) + 1;
+    else entry.hintsUsed = (Number(entry.hintsUsed) || 0) + 1;
+    if (!Array.isArray(entry.assistLog)) entry.assistLog = [];
+    if (entry.assistLog.length < 500) entry.assistLog.push({ kind, ts: now });
+    else entry.assistLogDropped = (Number(entry.assistLogDropped) || 0) + 1;
+    saveData();
+    return sendJSON(res, 200, { ok: true, kind, quota: quotaOf(entry) });
   }
 
   // 通关：标记完成、记录用时、写入排行榜
@@ -1527,8 +1870,18 @@ function bankWater(){
     const mistakes = Math.max(0, Math.floor(Number(b.mistakes) || 0));
     const entry = data.playlog.find(s => s.id === id);
     if (!entry) return sendJSON(res, 404, { ok: false, error: 'session not found' });
+    // 精通星级记账前快照（先定身份：完成前刚登录的局归账号台账）
+    const resolvedUid = uidOfClient(entry.clientId);
+    if (resolvedUid) entry.uid = resolvedUid;
+    else if (!entry.uid) entry.uid = 'g_' + entry.clientId;
+    const masteryBefore = entry.completed ? null : masterySnapshot(entry);
+    if (!entry.puzzleKey && /^[A-Za-z0-9_-]{1,64}$/.test(String(b.puzzleKey || ''))) {
+      entry.puzzleKey = String(b.puzzleKey);
+    }
     entry.completed = true;
     entry.time = time;
+    // 辅助判定只看服务端 checksUsed/hintsUsed，客户端传的同名字段一律忽略
+    delete entry._lastCheckAt; delete entry._lastHintAt;
     entry.mistakes = mistakes;
     entry.ts = Date.now();
     entry.entryDate = utcDayKey(entry.ts);
@@ -1537,12 +1890,19 @@ function bankWater(){
     if (resolved) entry.uid = resolved;
     else if (!entry.uid) entry.uid = 'g_' + entry.clientId;
     if (entry.name) data.players[entry.clientId] = { name: entry.name, lastSeen: entry.ts };
+    // 精通星级记账（同题只计 1 次；返回 counted/starUp 供前端提示升星）
+    const mastery = recordMastery(entry, masteryBefore);
     saveData();
     invalidateAgg();  // 新成绩入库 → 积分榜缓存失效
     const prof = computeProfile(entry.clientId);
     return sendJSON(res, 200, {
       ok: true,
       profile: prof,
+      mastery,
+      assisted: isAssisted(entry),
+      checksUsed: Number(entry.checksUsed) || 0,
+      hintsUsed: Number(entry.hintsUsed) || 0,
+      quota: quotaOf(entry),
     });
   }
 
@@ -1564,8 +1924,11 @@ function bankWater(){
     const limit = Math.max(1, Math.min(1000, Math.floor(Number(url.searchParams.get('limit')) || 50)));
     const cheat = url.searchParams.get('mode') === 'cheat';
     const periodKey = (url.searchParams.get('periodKey') || '').slice(0, 16);
-    const board = getBoard(period, clientId, url.searchParams.get('game'), level, cheat, periodKey).slice(0, limit);
-    return sendJSON(res, 200, { ok: true, period, board });
+    // 纯净榜为默认主榜；外挂榜（cheat）不分纯净/辅助，默认全收
+    const boardType = url.searchParams.get('board')
+      ? boardTypeOf(url.searchParams.get('board')) : (cheat ? 'all' : 'pure');
+    const board = getBoard(period, clientId, url.searchParams.get('game'), level, cheat, periodKey, boardType).slice(0, limit);
+    return sendJSON(res, 200, { ok: true, period, boardType, board });
   }
 
   // 难度清单（群英阁用）：?game=kakuro → 该游戏全部档位名（含尺寸与每日/每周/每月）
@@ -1586,8 +1949,9 @@ function bankWater(){
   if (route === '/api/ao' && req.method === 'GET') {
     const n = ['3', '5', '10'].includes(url.searchParams.get('n')) ? Number(url.searchParams.get('n')) : 3;
     const clientId = url.searchParams.get('clientId') || '';
-    const board = getAverageBoard(url.searchParams.get('game'), url.searchParams.get('level'), n, clientId);
-    return sendJSON(res, 200, { ok: true, n, board });
+    const boardType = boardTypeOf(url.searchParams.get('board'));
+    const board = getAverageBoard(url.searchParams.get('game'), url.searchParams.get('level'), n, clientId, boardType);
+    return sendJSON(res, 200, { ok: true, n, boardType, board });
   }
 
   // 动态 feed
@@ -1666,6 +2030,8 @@ function bankWater(){
       tier: u ? effectiveTier(u) : 'free',
       tierName: TIERS[u ? effectiveTier(u) : 'free'].name,
       expiresAt: (u && u.afdian.expiresAt) || 0,
+      // 权益（去广告/检查/提示/历史范围），结构见 TIERS 处注释；过期或游客即 free 权益
+      benefits: benefitsOf(u ? effectiveTier(u) : 'free'),
       favoriteGame,
     });
   }
@@ -1719,6 +2085,7 @@ function bankWater(){
   if (route === '/api/tiers' && req.method === 'GET') {
     const list = Object.keys(TIERS).filter(k => k !== 'free').map(k => ({
       id: k, name: TIERS[k].name, price: TIERS[k].price, days: TIERS[k].days, tips: TIERS[k].tips,
+      benefits: benefitsOf(k),
     }));
     return sendJSON(res, 200, { ok: true, tiers: list });
   }
