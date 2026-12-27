@@ -52,7 +52,7 @@
     return qs;
   }
 
-  var state = { game: GAMES[0], level: GAMES[0].levels[0], board: 'pure' }; // 纯净榜默认，辅助榜切换
+  var state = { game: GAMES[0], level: GAMES[0].levels[0], board: 'pure' }; // 纯净版默认，辅助版切换
 
   function clientId() {
     return (window.Auth && Auth.clientId) ? Auth.clientId() : (localStorage.getItem('shumi_client_id') || '');
@@ -225,7 +225,7 @@
     if (t) t.textContent = '群英阁 · ' + state.game.name + '榜';
     renderGameList();
     renderDiffs();
-    // 纯净榜 / 辅助榜切换
+    // 纯净版 / 辅助版切换
     var bt = document.getElementById('ly-board-type');
     if (bt) bt.querySelectorAll('[data-board]').forEach(function (b) {
       b.onclick = function () {

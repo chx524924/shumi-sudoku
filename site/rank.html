@@ -54,15 +54,17 @@
   <section class="zone-c">
     <div class="ad-strip"></div>
 
-    <h1 class="ly-title" id="ly-title">群英阁 · 数织榜</h1>
+    <div class="ly-title-row">
+      <h1 class="ly-title" id="ly-title">群英阁 · 数织榜</h1>
+      <div class="ly-board-toggle" id="ly-board-type" role="tablist" aria-label="榜单版本">
+        <button type="button" class="ly-board-btn active" data-board="pure" title="零提示、零检查的成绩">纯净版</button>
+        <button type="button" class="ly-board-btn" data-board="assisted" title="用过提示或检查的成绩">辅助版</button>
+      </div>
+    </div>
 
     <div class="ly-panel">
       <div class="ly-panel-head">选择难度</div>
       <div class="ly-diff-pills" id="ly-diffs"></div>
-      <div class="ly-diff-pills" id="ly-board-type" style="margin-top:10px">
-        <button type="button" class="ly-diff active" data-board="pure" title="零提示、零检查的成绩">纯净榜</button>
-        <button type="button" class="ly-diff" data-board="assisted" title="用过提示或检查的成绩">辅助榜</button>
-      </div>
     </div>
 
     <!-- 总排名：表格形式，置于今日/本周/本月上方 -->

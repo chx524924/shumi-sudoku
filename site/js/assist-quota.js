@@ -3,7 +3,7 @@
  *   检查：免费每局 2 + 精通星数（最高 7）；9.9 / 19.9 赞助不限次。
  *   提示：仅 19.9，每日及以下每局 2 次、每周/每月 1 次，5 星 +1；
  *         免费 / 9.9 为 0 次（按钮旁写 0 次）。
- *   用过任一次检查或提示 → 本局进辅助榜；纯净榜零提示零检查。
+ *   用过任一次检查或提示 → 本局进辅助版；纯净版零提示零检查。
  *
  * 接入方式（统一拦截，各引擎零改动）：
  *   1) 页面在 game-shell.js 之前引入本文件；
@@ -69,15 +69,15 @@
       badge(hb, 'hint-left', '(' + quota.hint.left + ')');
       hb.disabled = finished || quota.hint.left <= 0;
       hb.title = quota.hint.limit > 0
-        ? '提示：本局还剩 ' + quota.hint.left + ' 次（用过进辅助榜）'
+        ? '提示：本局还剩 ' + quota.hint.left + ' 次（用过进辅助版）'
         : '提示为全力赞助（¥19.9）权益，本局 0 次';
     }
     if (cb) {
       badge(cb, 'check-left', quota.check.unlimited ? '(不限)' : '(' + quota.check.left + ')');
       cb.disabled = finished || (!quota.check.unlimited && quota.check.left <= 0);
       cb.title = quota.check.unlimited
-        ? '检查不限次（用过进辅助榜）'
-        : '检查：本局还剩 ' + quota.check.left + ' 次（用过进辅助榜）';
+        ? '检查不限次（用过进辅助版）'
+        : '检查：本局还剩 ' + quota.check.left + ' 次（用过进辅助版）';
     }
   }
 

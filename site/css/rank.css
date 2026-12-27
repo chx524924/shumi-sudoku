@@ -7,6 +7,43 @@
   margin: 4px 0 2px;
   letter-spacing: .5px;
 }
+.ly-title-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+/* 纯净版 / 辅助版：分段切换（与难度 pills 区分） */
+.ly-board-toggle {
+  display: inline-flex;
+  padding: 3px;
+  gap: 3px;
+  background: var(--surface-3);
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+}
+.ly-board-btn {
+  padding: 5px 18px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--text-3);
+  cursor: pointer;
+  transition: background .15s, color .15s, box-shadow .15s;
+}
+.ly-board-btn:hover { color: var(--text); }
+.ly-board-btn.active {
+  background: #1d4ed8;
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(29, 78, 216, .35);
+}
+.ly-board-btn[data-board="assisted"].active {
+  background: #ff6a1a;
+  box-shadow: 0 2px 8px rgba(255, 106, 26, .35);
+}
 
 /* 通用面板（与 A区 玩法/难度卡同风格） */
 .ly-panel {

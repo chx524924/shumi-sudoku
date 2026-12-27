@@ -440,8 +440,8 @@ function effectiveTier(u) { return tierExpired(u) ? 'free' : normalizeTier(u.afd
  *   精通星级：读 mastery 台账（同 game+level 通关不同题 10/25/50/100/200
  *         → 1~5 星），开局时快照进 entry.masteryStars，本局内不变；
  *         赞助档位则逐次现查，中途兑换立即生效。
- *   辅助判定：本局用过任一次检查或提示 → assisted，进辅助榜；
- *         纯净榜只收 checksUsed=hintsUsed=0 的局。历史老局无此字段，按纯净计。
+ *   辅助判定：本局用过任一次检查或提示 → assisted，进辅助版；
+ *         纯净版只收 checksUsed=hintsUsed=0 的局。历史老局无此字段，按纯净计。
  * 逐次记录：每次成功扣次都在 entry.assistLog 追加 {kind, ts}，
  *   checksUsed/hintsUsed 为服务端计数（assistLog 封顶防不限检查刷爆存档，
  *   超出部分只计数不逐条存，见 assistLogDropped）。 */
@@ -1924,7 +1924,7 @@ function bankWater(){
     const limit = Math.max(1, Math.min(1000, Math.floor(Number(url.searchParams.get('limit')) || 50)));
     const cheat = url.searchParams.get('mode') === 'cheat';
     const periodKey = (url.searchParams.get('periodKey') || '').slice(0, 16);
-    // 纯净榜为默认主榜；外挂榜（cheat）不分纯净/辅助，默认全收
+    // 纯净版为默认主榜；外挂榜（cheat）不分纯净/辅助，默认全收
     const boardType = url.searchParams.get('board')
       ? boardTypeOf(url.searchParams.get('board')) : (cheat ? 'all' : 'pure');
     const board = getBoard(period, clientId, url.searchParams.get('game'), level, cheat, periodKey, boardType).slice(0, limit);
