@@ -712,6 +712,23 @@
     .hero-v7 .hero-tracks{margin-top:34px;padding-top:0}
     .hero-v7 .hero-stage{max-width:760px;margin:0 auto;width:100%}
   }
+  /* 入口卡+小字上移，底部留呼吸感 */
+  .hero-v7 .hero-copy{padding-bottom:38px}
+  /* 向下滚动提示：双层箭头尖（无箭身），悬浮于入口卡右下与数和棋盘左下之间 */
+  .hero-v7{position:relative}
+  .hero-scrollhint{position:absolute;left:calc(59% - 24px);bottom:6px;z-index:20;width:48px;height:48px;
+    border:none;background:transparent;cursor:pointer;padding:0;display:grid;place-items:center;
+    transition:opacity .45s ease,transform .45s ease}
+  .hero-scrollhint svg{width:40px;height:40px;overflow:visible;filter:drop-shadow(0 4px 8px rgba(29,78,216,.28))}
+  .hero-scrollhint .chev{fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:5;
+    animation:hero-chev 1.8s ease-in-out infinite}
+  .hero-scrollhint .chev1{stroke:#1d4ed8}
+  .hero-scrollhint .chev2{stroke:#ff6a1a;animation-delay:.22s}
+  @keyframes hero-chev{0%,100%{transform:translateY(-3px);opacity:.45}50%{transform:translateY(4px);opacity:1}}
+  .hero-scrollhint:hover svg{transform:scale(1.12)}
+  .hero-scrollhint.hero-hint-hide{opacity:0;pointer-events:none;transform:translateY(10px)}
+  @media (prefers-reduced-motion:reduce){.hero-scrollhint .chev{animation:none;opacity:1}}
+  @media (max-width:1240px){.hero-scrollhint{left:calc(50% - 24px);bottom:2px}.hero-v7 .hero-copy{padding-bottom:0}}
   @media (max-width:620px){
     .hero-v7 h1{font-size:42px}
     .hero-v7 h1 .hero-slogan-sub{font-size:21px}
@@ -806,6 +823,9 @@
         <div class="hero-pad" id="heroPad"></div>
       </div>
     </div>
+    <button class="hero-scrollhint" id="heroScrollHint" type="button" aria-label="向下滚动，查看全部游戏">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><path class="chev chev1" d="M8 10 L24 24 L40 10"/><path class="chev chev2" d="M8 24 L24 38 L40 24"/></svg>
+    </button>
   </section>
     <div class="stats" aria-label="数谜概览">
       <div><div class="n">21<em> 款</em></div><div class="t">数谜 7 款 + 数独 14 款</div></div>
@@ -1611,6 +1631,17 @@
     kick();
   });
   stage.addEventListener("pointerleave", function(){ tx = 0; ty = 0; kick(); });
+})();
+</script>
+<script>
+(function(){
+  var hint=document.getElementById("heroScrollHint"); if(!hint) return;
+  hint.addEventListener("click",function(){
+    var t=document.getElementById("logic");
+    if(t) t.scrollIntoView({behavior:"smooth",block:"start"});
+  });
+  function onScroll(){ hint.classList.toggle("hero-hint-hide", window.scrollY>90); }
+  window.addEventListener("scroll",onScroll,{passive:true}); onScroll();
 })();
 </script>
 <script src="js/auth.js"></script>
