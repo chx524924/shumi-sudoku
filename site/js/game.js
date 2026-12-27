@@ -51,7 +51,7 @@
   const notesToggleEl= document.getElementById('tg-notes');
 
   /* ---- 状态 ---- */
-  let level = '简单';           // 当前选中的难度
+  let level = '入门';           // 当前选中的难度（7 档：入门/进阶/精英/大师 + 每日/每周/每月数独）
   let puzzle = [], solution = [];
   let board = [], given = [], hintFlag = [];
   let notes = [];
@@ -62,7 +62,7 @@
   let history = [];
   let finished = false;
   let hintsLeft = 3;
-  let checksLeft = 2;
+  let checksLeft = 9999; // 检查额度归服务端（assist-quota.js），本地不设限
   let mistakes = 0;
   let elapsed = 0, timerId = null;
   let cellEls = [];
@@ -126,7 +126,7 @@
     sessionId = null;
     const pk = (window.Period && Period.modeOf(level)) ? Period.key(level) : '';
     const st = await apiPost('/api/playlog/start', {
-      clientId: CLIENT.id(), name: CLIENT.getName() || '', level, game: 'sudoku', periodKey: pk,
+      clientId: CLIENT.id(), name: CLIENT.getName() || '', level, game: 'sudoku', periodKey: pk, puzzleKey: (window.Mastery ? Mastery.puzzleKeyOf(puzzle) : ''),
     });
     if (st && st.ok) sessionId = st.id;
   }
@@ -142,11 +142,11 @@
     if (!identity) return null;
     if (!sessionId) {
       const pk = (window.Period && Period.modeOf(level)) ? Period.key(level) : '';
-      const st = await apiPost('/api/playlog/start', { clientId: identity.clientId, name: identity.name, level, game: 'sudoku', periodKey: pk });
+      const st = await apiPost('/api/playlog/start', { clientId: identity.clientId, name: identity.name, level, game: 'sudoku', periodKey: pk, puzzleKey: (window.Mastery ? Mastery.puzzleKeyOf(puzzle) : '') });
       if (st && st.ok) sessionId = st.id;
     }
     if (sessionId) {
-      await apiPost('/api/playlog/complete', { id: sessionId, time: elapsed, mistakes, name: identity.name, clientId: identity.clientId });
+      await apiPost('/api/playlog/complete', { id: sessionId, time: elapsed, mistakes, name: identity.name, clientId: identity.clientId, puzzleKey: (window.Mastery ? Mastery.puzzleKeyOf(puzzle) : '') });
     }
     return identity;
   }
@@ -312,6 +312,7 @@
 
   /* ========== 初始化 / 新游戏 ========== */
 
+  let newGameToken = 0;
   // keepPuzzle=true：「重来一遍」——沿用同一道题，只清空填写 / 计时 / 撤销 / 提示次数
   function newGame(lv, keepPuzzle) {
     if (lv) level = lv;
@@ -319,12 +320,25 @@
     // 同步棋盘下方「题目日期」下拉框（非日/周/月难度自动隐藏）
     if (window.Period) Period.sync(level);
 
+    // 题库未加载完先等它（ensure 有 5s 超时兜底），避免首局/切档退回随机生成、
+    // 周期题出现「同日不同题」；等待期间切了档则作废本次开局
+    if (!keepPuzzle && window.Bank && Bank._cache[Bank.cacheKey('sudoku', level)] === undefined) {
+      const tok = ++newGameToken, waitLevel = level;
+      Bank.ensure('sudoku', waitLevel).then(() => {
+        if (tok === newGameToken && level === waitLevel) newGame(waitLevel);
+      });
+      return;
+    }
+
     if (!keepPuzzle) {
       try {
-        // 每日/每周/每月：优先取静态题库中的「当期固定题」（对所有玩家一致）
+        // 周期档按所选期号精确取题（不用 Period.pick：它在所选历史期缺题时会
+        // 退回当期题，历史期号下会挂错题）；题库只含未来期，当前/历史期缺题
+        // 时走下方种子兜底，与上线前完全一致，不覆盖历史
         let fixed = null;
-        if (window.Period) fixed = Period.pick('sudoku', level);
-        if (!fixed && window.Bank) {
+        if (window.Period && Period.modeOf(level) && window.Bank) {
+          try { fixed = Bank.getByKey('sudoku', level, Period.key(level)); } catch (e) { fixed = null; }
+        } else if (window.Bank) {
           try { fixed = Bank.pickSync('sudoku', level); } catch (e) { fixed = null; }
         }
         if (fixed && fixed.puzzle && fixed.solution) {
@@ -333,7 +347,9 @@
         } else {
           // 兜底：按「游戏+难度+期号」做确定性生成，保证同期所有玩家拿到同一题
           const pk = (window.Period && Period.modeOf(level)) ? Period.key(level) : '';
-          const gen = () => Sudoku.newGame(level);
+          // 兜底生成器只认旧档名，新 7 档映射到最接近的旧档（仅题库缺失时用）
+          const fbLevel = { '入门': '简单', '进阶': '中等', '精英': '困难', '大师': '困难' }[level] || level;
+          const gen = () => Sudoku.newGame(fbLevel);
           const result = (pk && window.Seed) ? Seed.run('sudoku|' + level + '|' + pk, gen) : gen();
           if (!result || !result.puzzle || !result.solution) {
             console.error('[数独] 引擎返回异常', result);
@@ -356,7 +372,7 @@
     finished = false;
     mistakes = 0;
     hintsLeft = 3;
-    checksLeft = 2;
+    checksLeft = 9999;
     elapsed = 0;
     history = [];
     errorCells.clear();
@@ -386,6 +402,10 @@
     startPlaylog(); // 记录本局游玩日志（开始时间 / 难度），通关时补全
     // 题目入库：登记全局唯一题目 ID（供后续按 ID 重玩 / 收费回放）
     if (window.PuzzleBank) PuzzleBank.register('sudoku', level, { puzzle, solution });
+    // 19.9 逻辑提示：登记当前盘面 provider（实时算，不点格不给数）
+    if (window.HintUI) HintUI.newRound('sudoku', level, () => ({
+      kind: 'sudoku', board: board.slice(), solution: solution.slice(),
+    }));
     // 难度切换后立即同步「最快榜单」到当前难度（此前切难度后榜单停在默认/旧难度）
     renderRank(currentRankTab, rankListEl);
     renderRank(currentRankTab, lobbyRankListEl);
@@ -899,6 +919,9 @@
   });
   updateProfileUI();
   // 游客也能直接玩，不再强制弹出登录
+
+  // 预热 7 档题库，自动开局/点档即时取题（开局另有 ensure 等待兜底）
+  if (window.Bank) Bank.preload('sudoku', ['入门', '进阶', '精英', '大师', '每日数独', '每周数独', '每月数独']);
 
   // 默认显示大厅（renderRank 内部会异步从后端拉取共享榜单）
   showLobby();

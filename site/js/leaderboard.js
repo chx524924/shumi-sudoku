@@ -48,10 +48,11 @@
       var pk = currentPeriodKey(lv);
       if (pk) qs += '&periodKey=' + encodeURIComponent(pk);
     }
+    qs += '&board=' + state.board; // pure 纯净 / assisted 辅助（服务端分类）
     return qs;
   }
 
-  var state = { game: GAMES[0], level: GAMES[0].levels[0] };
+  var state = { game: GAMES[0], level: GAMES[0].levels[0], board: 'pure' }; // 纯净榜默认，辅助榜切换
 
   function clientId() {
     return (window.Auth && Auth.clientId) ? Auth.clientId() : (localStorage.getItem('shumi_client_id') || '');
@@ -135,7 +136,7 @@
   async function renderAo(n, rowsId, gen) {
     setRows(rowsId, emptyHtml('加载中…'));
     var data = await apiGet('/api/ao?n=' + n + '&game=' + encodeURIComponent(state.game.id)
-      + '&level=' + encodeURIComponent(state.level)
+      + '&level=' + encodeURIComponent(state.level) + '&board=' + state.board
       + '&clientId=' + encodeURIComponent(clientId()));
     if (gen !== undefined && gen !== renderGen) return; // 已切换游戏/难度，丢弃过期结果
     var list = (data && data.board) || [];
@@ -224,6 +225,17 @@
     if (t) t.textContent = '群英阁 · ' + state.game.name + '榜';
     renderGameList();
     renderDiffs();
+    // 纯净榜 / 辅助榜切换
+    var bt = document.getElementById('ly-board-type');
+    if (bt) bt.querySelectorAll('[data-board]').forEach(function (b) {
+      b.onclick = function () {
+        state.board = b.getAttribute('data-board');
+        bt.querySelectorAll('[data-board]').forEach(function (x) {
+          x.classList.toggle('active', x === b);
+        });
+        renderAll();
+      };
+    });
     renderAll();
     if (window.Level && document.getElementById('user-card')) {
       Level.renderInto(document.getElementById('user-card'), state.game.id);

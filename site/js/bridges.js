@@ -364,9 +364,9 @@
     if (diff && diff.cols) genOpt.cols = diff.cols;
     // 优先取静态题库（每日/每周/月按日期锁题，自由练习随机抽）；未命中再实时生成
     const lvName = (diff && diff.name) || String(size);
-    let puzzle = null;
-    if (window.Bank) { try { puzzle = Bank.pickSync('bridges', lvName); } catch (e) { puzzle = null; } }
-    if (!puzzle) puzzle = (opts && opts.puzzle) || generate(size, genOpt);
+    let puzzle = (opts && opts.puzzle) || null;
+    if (!puzzle && window.Bank && !(window.Period && Period.modeOf(lvName))) { try { puzzle = Bank.pickSync('bridges', lvName); } catch (e) { puzzle = null; } }
+    if (!puzzle) puzzle = generate(size, genOpt);
     if (window.PuzzleBank) PuzzleBank.register('bridges', lvName, puzzle);
     if (!puzzle) { boardEl.textContent = '生成失败，请重试'; return { puzzle, destroy() {} }; }
     const { R, C, islands, edges, solution: sol } = puzzle;

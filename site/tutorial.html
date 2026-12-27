@@ -43,6 +43,20 @@
   .tut-badge{position:absolute;top:10px;right:10px;font-size:11px;font-weight:800;padding:3px 9px;
     border-radius:999px;background:var(--orange,#ff6a1a);color:#fff}
   .tut-beta-note{font-size:13px;color:var(--muted)}
+  .tut-sponsor{margin-top:40px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:24px}
+  .tut-sponsor h2{font-size:20px;font-weight:900;color:var(--ink);margin:0 0 8px}
+  .tut-sponsor>p{font-size:14px;line-height:1.8;color:var(--ink2);margin:0 0 16px}
+  .tut-tiers{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .tut-tier{border:1px solid var(--line);border-radius:12px;padding:16px}
+  .tut-tier.hot{border:2px solid var(--orange,#ff6a1a)}
+  .tut-tier h3{margin:0 0 8px;font-size:16px;font-weight:900;color:var(--ink)}
+  .tut-tier h3 small{color:var(--muted);font-weight:700;font-size:13px}
+  .tut-tier ul{margin:0;padding-left:18px}
+  .tut-tier li{font-size:13.5px;line-height:1.8;color:var(--ink2)}
+  .tut-sponsor .tut-go{margin:16px 0 0;font-size:14px}
+  .tut-sponsor .tut-go a{color:var(--blue);font-weight:800;text-decoration:none}
+  .tut-sponsor .tut-go a:hover{text-decoration:underline}
+  @media(max-width:900px){.tut-tiers{grid-template-columns:1fr}}
   @media(max-width:620px){.tut-grid{grid-template-columns:1fr}.tut-search{width:100%}}
 </style>
   <link rel="manifest" href="manifest.webmanifest">
@@ -77,6 +91,42 @@
     <input class="tut-search" id="tut-search" type="search" placeholder="搜游戏名，如：杀手">
   </div>
   <div id="tut-list"></div>
+
+  <section class="tut-sponsor" id="sponsor-benefits">
+    <h2>检查、提示与赞助权益</h2>
+    <p>每局都可以用「检查」看看填得对不对；「提示」会指出当前盘面能用的技巧和大致区域，不直接点格、也不直接给数字，学到的是真技巧。用过提示或检查的成绩进辅助榜；纯净榜只收零提示、零检查的成绩。</p>
+    <div class="tut-tiers">
+      <div class="tut-tier">
+        <h3>普通玩家</h3>
+        <ul>
+          <li>「检查」每局 2 次，精通每升 1 星、当前难度再 +1 次（最高 7 次）</li>
+          <li>「提示」0 次</li>
+          <li>所有游戏照常玩</li>
+        </ul>
+      </div>
+      <div class="tut-tier">
+        <h3>助力赞助 <small>¥9.9 /月</small></h3>
+        <ul>
+          <li>「检查」次数无限</li>
+          <li>近期历史周期题可玩</li>
+          <li>一个月去广告</li>
+        </ul>
+      </div>
+      <div class="tut-tier hot">
+        <h3>全力赞助 <small>¥19.9 /月</small></h3>
+        <ul>
+          <li>「提示」功能开启，学到真技巧（每日及以下每局 2 次、每周/每月 1 次）</li>
+          <li>「检查」次数无限</li>
+          <li>所有历史周期题可玩</li>
+          <li>一个月去广告</li>
+        </ul>
+      </div>
+    </div>
+    <p class="tut-go">不赞助也完全没关系，不关闭广告、每天来玩一局同样是在支持本站。<a href="sponsor.html">去赞助页看看 →</a></p>
+    <h2 style="margin-top:28px">精通星级与等级</h2>
+    <p>每款游戏、每个难度各有一份「精通星级」：通关<b>不同题目</b>累计 10 / 25 / 50 / 100 / 200 道，依次升 1–5 星（同一道题重复通关只计 1 道），星级永久保留，以往的通关成绩也会追溯计入。游戏页难度按钮下方和个人档案里都能看到当前星级与距下一星还差几道。星级加成只作用于当前难度：普通玩家每升 1 星，该难度每局「检查」+1 次（2 次起、最高 7 次）；全力赞助玩家在该难度练到 5 星后，每局「提示」再 +1 次。赞助有效期内全站自动去广告，到期恢复。</p>
+    <p>账号等级为 Lv.0–Lv.500，通关得经验升级，只显示等级与进度条。等级与精通星级互不影响：等级看总积累，星级看单个游戏单个难度的深耕。</p>
+  </section>
 </main>
 
 <section class="page-intro" data-seo-intro><strong>关于玩法说明</strong>　我要聪明网全部游戏玩法：数织、数和、标准数独与变形数独、温度计、划斜线、点灯、数回、搭桥的规则与目标。</section>

@@ -102,9 +102,9 @@
       </div>
     </div>
 
-    <!-- 会员权益：暂时隐藏（等爱发电主页与档位最终确认后再打开，去掉 hidden 即可） -->
-    <div class="ly-panel" id="pf-member" hidden>
-      <div class="ly-panel-head">会员权益 <span class="ly-head-sub">爱发电赞助 · 兑换码即时到账</span></div>
+    <!-- 赞助权益：两档（¥9.9 赞助支持 / ¥19.9 全力赞助）+ 兑换码；查看他人主页时由 profile.js 隐藏 -->
+    <div class="ly-panel" id="pf-member">
+      <div class="ly-panel-head">赞助权益 <span class="ly-head-sub">爱发电赞助 · 兑换码即时到账</span></div>
       <div class="pf-tiers" id="pf-tiers"></div>
       <div class="pf-redeem">
         <input id="pf-code" class="pf-input" placeholder="输入兑换码（爱发电付款后自动发放）" maxlength="24" autocomplete="off">
@@ -123,9 +123,8 @@
 
 <script src="js/auth.js"></script>
 <script src="js/level.js"></script>
-<script src="js/sponsor-card.js"></script>
 <script src="js/profile.js"></script>
-<script src="js/ads.js"></script>
+<script src="js/adgate.js"></script>
   <script>
   if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){});});}
   </script>

@@ -78,6 +78,45 @@
     }
   }
 
+  // 精通星级：给难度按钮挂星级小字（★ 已得星 + 距下一星进度，悬停看详情）
+  function paintMasteryPills(mastery) {
+    if (!mastery || !window.Mastery) return;
+    var key = '';
+    try {
+      key = new URLSearchParams(location.search).get('g') ||
+        location.pathname.split('/').pop().replace(/\.html$/, '');
+    } catch (e) {}
+    if (!mastery[key]) return;
+    if (!document.getElementById('style-mastery-stars')) {
+      var st = document.createElement('style');
+      st.id = 'style-mastery-stars';
+      st.textContent = '.mastery-stars{display:block;font-size:10px;line-height:1.3;' +
+        'color:#e8a020;font-weight:700;letter-spacing:.02em}';
+      document.head.appendChild(st);
+    }
+    var btns = document.querySelectorAll('#dp-pills button, #dp-challenge button, #lobby-pills button, #lobby-challenge button');
+    Array.prototype.forEach.call(btns, function (b) {
+      var lv = b.getAttribute('data-mastery-level');
+      if (!lv) {
+        lv = (b.dataset && b.dataset.level) ||
+          (b.querySelector('.lc-name') && b.querySelector('.lc-name').textContent) ||
+          (b.textContent || '').replace(/\(\d+\)/g, '');
+        lv = String(lv || '').trim();
+        if (lv) b.setAttribute('data-mastery-level', lv);
+      }
+      var cell = Mastery.cellOf(mastery, key, lv);
+      var span = b.querySelector('.mastery-stars');
+      if (!cell || !cell.count) { if (span) span.remove(); return; }
+      if (!span) {
+        span = document.createElement('span');
+        span.className = 'mastery-stars';
+        b.appendChild(span);
+      }
+      span.textContent = Mastery.label(cell);
+      b.title = Mastery.title(cell);
+    });
+  }
+
   function refreshCompleted() {
     var cid = (window.Auth && Auth.clientId) ? Auth.clientId() : (localStorage.getItem('shumi_client_id') || '');
     if (!cid) { completedLoaded = true; return Promise.resolve(); }
@@ -88,12 +127,15 @@
         if (d && d.ok && d.profile) {
           completedTotal = d.profile.completedGames || 0;
           paintHonor(document.querySelector('.ops-stats'));
+          paintMasteryPills(d.profile.mastery);
         }
       })
       .catch(function () { completedLoaded = true; });
   }
   // 供各引擎在通关后调用（数谜通关会走 loadRank，那里会顺带刷新）
   window.__SHUMI_STATS_REFRESH__ = refreshCompleted;
+  // 登录/退出后星级归属变化，重刷难度按钮星级
+  window.addEventListener('shumi:auth', function () { refreshCompleted(); });
 
   function ready(fn) {
     if (document.readyState !== 'loading') fn();
@@ -162,12 +204,14 @@
         '<a class="gb-brand ly-entry" href="rank.html?g=' + encodeURIComponent(key) + '" title="查看本游戏群英阁">' +
           '<span class="ly-icon">🏆</span><span class="logo-text">群英阁</span>' +
         '</a>' +
+        '<a class="sponsor-entry" href="sponsor.html">赞助支持</a>' +
       '</section>' +
       '<section class="zone-c" id="zone-c"></section>' +
       '<section class="zone-d" id="zone-d">' +
         /* D 区顺序：广告位 → 最快榜单 → 进度/快捷键等辅助卡 */
         '<div class="ad-box" id="ad-d"></div>' +
         '<div class="rank-d" id="rank-d"></div>' +
+        '<a class="sponsor-entry" href="sponsor.html">赞助支持</a>' +
         '<div class="side-extra" id="side-extra"></div>' +
       '</section>';
 
@@ -594,24 +638,32 @@
     body.appendChild(foot);
     if (window.__SHUMI_THEME_SYNC__) window.__SHUMI_THEME_SYNC__();
 
-    /* 广告：游戏页统一接入。必须等外壳生成 #ad-d 后再加载 ads.js，
-       否则脚本启动时找不到容器。首页自己单独引 ads.js，这里不会重复。 */
-    if (!document.querySelector('script[src$="js/ads.js"]')) {
-      const adScript = document.createElement('script');
-      adScript.src = 'js/ads.js';
-      document.head.appendChild(adScript);
+    /* 广告：游戏页统一接入，经去广告门 adgate.js 判定——
+       有效赞助用户跳过加载 ads.js（容器不动、赞助卡不进页面）；
+       其余玩家在外壳生成 #ad-d 后加载 ads.js + 关广告赞助卡。 */
+    if (window.ShumiAdGate) {
+      ShumiAdGate.load();
+    } else if (!document.querySelector('script[src$="js/adgate.js"]')) {
+      const gateScript = document.createElement('script');
+      gateScript.src = 'js/adgate.js';
+      gateScript.onload = function () { if (window.ShumiAdGate) ShumiAdGate.load(); };
+      gateScript.onerror = function () {
+        // adgate 加载失败兜底：按旧方式直接加载广告，不丢广告位
+        ['js/ads.js', 'js/sponsor-card.js'].forEach(function (src) {
+          if (!document.querySelector('script[src$="' + src + '"]')) {
+            const s = document.createElement('script');
+            s.src = src;
+            document.head.appendChild(s);
+          }
+        });
+      };
+      document.head.appendChild(gateScript);
     }
     /* 新手/高手 track 标签：操作栏游戏名下方图标行 + 底部卡名图标（见 track.js） */
     if (!document.querySelector('script[src$="js/track.js"]')) {
       const trackScript = document.createElement('script');
       trackScript.src = 'js/track.js';
       document.head.appendChild(trackScript);
-    }
-    /* 关广告后赞助卡：旁观广告容器状态，不拦截关闭（见 sponsor-card.js） */
-    if (!document.querySelector('script[src$="js/sponsor-card.js"]')) {
-      const sponsorScript = document.createElement('script');
-      sponsorScript.src = 'js/sponsor-card.js';
-      document.head.appendChild(sponsorScript);
     }
     // 底部游戏网格放进同一个 flex 容器：右侧栏（sticky）能一直冻结到页面最底部
     ab.appendChild(bottom);
@@ -671,21 +723,41 @@
         return (b.textContent || '').replace(/\(\d+\)/g, '').trim();
       }
 
-      // —— 历史题赞助拦截（目前用于数织；其余游戏保持原样）——
-      var SPONSOR_URL = window.SHUMI_AFDIAN_URL || 'https://afdian.com/a/shumi';
-      var sponsor = { ok: false, checked: false };
+      // —— 历史周期题分档（全游戏统一，2026-12-27）——
+      // 免费只当前期；¥9.9 近期（每日近30/每周15/每月6，含当前期）；¥19.9 全部过去期。
+      // 权益以 /api/me 的 benefits.history 为准注入 Period.setAccess，下拉只列可选期；
+      // 查到权益前 Period 默认免费档，不先放历史。旧服务端无 benefits 时按 tier 折算。
+      var SPONSOR_URL = 'sponsor.html'; /* 赞助入口先落本站赞助页，再由赞助页去爱发电 */
+      function historyOf(d) {
+        if (d && d.benefits && d.benefits.history) return d.benefits.history;
+        var t = (d && d.tier) || 'free';
+        if (t === 'sponsor199' || t === 'silver' || t === 'gold' || t === 'founder') return { scope: 'all' };
+        if (t === 'sponsor99' || t === 'bronze') return { scope: 'recent', daily: 30, weekly: 15, monthly: 6 };
+        return { scope: 'none' };
+      }
       function checkSponsor() {
-        if (key !== 'nonogram') { sponsor.checked = true; return; }
-        if (!window.Auth || !Auth.clientId) { sponsor.checked = true; return; }
-        fetch('/api/profile?clientId=' + encodeURIComponent(Auth.clientId()))
+        var cid = (window.Auth && Auth.clientId) ? Auth.clientId()
+          : (localStorage.getItem('shumi_client_id') || '');
+        if (!cid) { if (Period.setAccess) Period.setAccess({ scope: 'none' }); return; }
+        fetch('/api/me?clientId=' + encodeURIComponent(cid))
           .then(function (r) { return r.json(); })
-          .then(function (d) {
-            sponsor.ok = !!(d && d.ok && d.tier && d.tier !== 'free');
-            sponsor.checked = true;
-          })
-          .catch(function () { sponsor.checked = true; });
+          .then(function (d) { if (Period.setAccess) Period.setAccess(historyOf(d && d.ok ? d : null)); })
+          .catch(function () { /* 查不到权益保持免费档（只当前期），不误放历史 */ });
       }
       function showSponsorModal() {
+        // 弹窗样式原只在 puzzle.css（数谜页），数独页不加载 → shell 自带一份兜底
+        if (!document.getElementById('style-sponsor-pop')) {
+          var st = document.createElement('style');
+          st.id = 'style-sponsor-pop';
+          st.textContent = '.sponsor-pop{position:fixed;inset:0;z-index:9998;display:none;align-items:center;justify-content:center;background:rgba(6,9,14,.66);backdrop-filter:blur(2px)}' +
+            '.sponsor-pop.show{display:flex}' +
+            '.sponsor-pop .sponsor-card{width:360px;max-width:92vw;text-align:center;background:var(--surface,#11151c);border:1px solid var(--line,#222a36);border-radius:18px;padding:24px;box-shadow:0 24px 60px -12px rgba(0,0,0,.6)}' +
+            '.sponsor-pop .sponsor-title{font-size:18px;font-weight:700;color:var(--text,#e8ecf4);margin-bottom:10px}' +
+            '.sponsor-pop .sponsor-desc{font-size:13px;line-height:1.7;color:var(--text-2,#9aa6b6);margin:0 0 18px}' +
+            '.sponsor-pop .sponsor-actions{display:flex;gap:10px;justify-content:center}' +
+            '.sponsor-pop .sponsor-actions .btn{flex:1}';
+          document.head.appendChild(st);
+        }
         var el = document.getElementById('sponsor-pop');
         if (!el) {
           el = document.createElement('div');
@@ -693,9 +765,9 @@
           el.className = 'sponsor-pop';
           el.innerHTML = '<div class="sponsor-card">' +
             '<div class="sponsor-title">历史谜题为赞助者专享</div>' +
-            '<p class="sponsor-desc">赞助后可回看并重玩全部历史题目，感谢支持数谜站。</p>' +
+            '<p class="sponsor-desc"></p>' +
             '<div class="sponsor-actions">' +
-            '<a class="btn btn-primary" href="' + SPONSOR_URL + '" target="_blank" rel="noopener">去爱发电支持</a>' +
+            '<a class="btn btn-primary" href="' + SPONSOR_URL + '">去赞助本站</a>' +
             '<button class="btn btn-ghost" id="sponsor-close">暂不</button>' +
             '</div></div>';
           document.body.appendChild(el);
@@ -703,16 +775,21 @@
             if (e.target === el || (e.target && e.target.id === 'sponsor-close')) el.classList.remove('show');
           });
         }
+        var scope = Period.access ? Period.access().scope : 'none';
+        el.querySelector('.sponsor-desc').textContent = scope === 'recent'
+          ? '你已可回看近期历史题（每日近30期 / 每周15期 / 每月6期）；¥19.9 全力赞助可回看并重玩全部历史周期题。'
+          : '当前周期题人人可玩；¥9.9 赞助可回看近期历史题（每日近30期 / 每周15期 / 每月6期），¥19.9 全力赞助可回看全部历史周期题。';
         el.classList.add('show');
       }
-      if (key === 'nonogram') checkSponsor();
+      checkSponsor();
+      window.addEventListener('shumi:auth', checkSponsor);
 
       Period.attach({
         gameId: key,
         anchor: boardEl,
         onChange: function (nk) {
-          // 选了历史期：未赞助 → 弹赞助页并回滚到当前期；已赞助 → 正常出题
-          if (key === 'nonogram' && window.Period.isCurrent && !Period.isCurrent(nk) && !sponsor.ok) {
+          // 下拉只列可选期；此处二次守卫（权益刚变化/列表过期）：越档 → 弹窗并回滚当前期
+          if (Period.allowed && !Period.allowed(nk)) {
             showSponsorModal();
             Period.restore();
             return;

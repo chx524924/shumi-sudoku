@@ -1,7 +1,13 @@
 /* ===== 数谜 ShuMi — 每日/每周/每月 期号与日期选择 =====
  * 目的：让所有数独/数谜游戏的「每日谜题 / 每周谜题 / 每月谜题」：
  *   1) 对所有玩家固定不变（同一天/周/月 => 同一题，取自静态题库 bank/<game>/daily|weekly|monthly.json）
- *   2) 棋盘下方提供日期下拉框，可回看历史：每日 30 天 / 每周 10 周 / 每月 6 个月
+ *   2) 棋盘下方提供日期下拉框，按赞助档位分档回看历史（2026-12-27 站长定）：
+ *        免费（scope='none'）   只列当前期；
+ *        ¥9.9（scope='recent'） 筛选器范围：每日近30期 / 每周15期 / 每月6期（含当前期）；
+ *        ¥19.9（scope='all'）   全部过去期；将来期任何人不可选、不列出。
+ *      历史期只列题库里真实存在的期（Bank.listPast / listAllPast），缺口期不列、
+ *      不拿种子兜底题冒充；当前期恒列（题库缺当期时控制器种子兜底，同期同题）。
+ *      无 bank 的游戏（九联/蜂巢）目前只列当前期，待建周期题库后再进历史权益。
  *   3) 成绩按「期号」上榜（playlog.periodKey / /api/board?periodKey=），历史题也能有独立榜单
  *
  * 用法（各游戏控制器）：
@@ -10,11 +16,13 @@
  *   Period.pick(gameId, level)  -> 从题库取该期题目（取不到返回 null，由控制器实时生成兜底）
  *   Period.attach({ gameId, anchor, onChange })  -> 在棋盘下方注入日期下拉框
  *   Period.sync(level)          -> 难度变化后刷新下拉框（非日/周/月难度自动隐藏）
+ *   Period.setAccess(history)   -> 注入权益 history（/api/me benefits.history），刷新列表
+ *   Period.allowed(key)         -> 该期号是否在当前档位可选范围内
  */
 (function (global) {
   'use strict';
 
-  var LIMIT = { daily: 30, weekly: 10, monthly: 6 };
+  var LIMIT = { daily: 30, weekly: 15, monthly: 6 };
   var LABEL = { daily: '题目日期', weekly: '题目周次', monthly: '题目月份' };
 
   var state = {
@@ -25,7 +33,12 @@
     items: [],    // [{ key, label }]
     bar: null,
     select: null,
+    linkEl: null,
     onChange: null,
+    // 历史权益（默认免费档：只当前期；game-shell 查 /api/me 后 setAccess 注入，
+    // 查到之前不先放历史，避免未赞助玩家闪现可选历史期）
+    access: { scope: 'none', daily: 0, weekly: 0, monthly: 0 },
+    pendingBank: '', // 正在等加载的题库缓存键，防重复 ensure
   };
 
   function pad(n) { return String(n); }
@@ -65,16 +78,14 @@
     return currentKey(m);
   }
 
-  // 从静态题库取该期题目
+  // 从静态题库取该期题目：只按所选期号精确取。历史期缺题时绝不退回当期题
+  // （会在历史期号下挂错题、污染该期榜单）；返回 null 由控制器按期号种子兜底。
   function pick(gameId, level) {
     var m = modeOf(level);
     if (!m || !global.Bank) return null;
     var k = key(level);
     try {
-      var p = global.Bank.getByKey(gameId || state.gameId, level, k);
-      if (p) return p;
-      // 题库未加载完时退回 pickSync（当期）
-      return global.Bank.pickSync(gameId || state.gameId, level, m, new Date());
+      return global.Bank.getByKey(gameId || state.gameId, level, k) || null;
     } catch (e) { return null; }
   }
 
@@ -91,24 +102,69 @@
   function periodLabel(mode, d) {
     if (mode === 'daily') return dayKey(d) + ' ' + WD[bj(d).getUTCDay()];
     if (mode === 'weekly') { var wk = weekKey(d).split('-W'); return wk[0] + ' 第' + wk[1] + '周'; }
-    return d.getUTCFullYear() + '年' + (d.getUTCMonth() + 1) + '月';
+    var b = bj(d); return b.getUTCFullYear() + '年' + (b.getUTCMonth() + 1) + '月';
   }
-  function addPeriod(mode, base, k) {
-    if (mode === 'daily') return new Date(base.getTime() + k * 86400000);
-    if (mode === 'weekly') return new Date(base.getTime() + k * 7 * 86400000);
-    return new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + k, base.getUTCDate()));
+
+  // 温度计弯曲档是另一套题库（daily-bent 等），列表也要查对应那套
+  function bankMode(mode) {
+    return mode + (state.level && state.level.indexOf('弯曲') >= 0 ? '-bent' : '');
   }
 
   function buildItems(gameId, mode) {
-    // 无论题库是否已加载/是否有该期，都完整列出最近 N 期（题库缺失时由确定性生成兜底）
-    var out = [];
-    var now = new Date();
-    for (var i = 0; i < LIMIT[mode]; i++) {
-      var d = addPeriod(mode, now, -i);
-      var k = keyOfDate(mode, d);
-      out.push({ key: k, label: labelText(mode, periodLabel(mode, d), i) });
+    var cur = currentKey(mode);
+    var out = [{ key: cur, label: labelText(mode, periodLabel(mode, new Date()), 0) }];
+    var scope = state.access.scope;
+    if (scope !== 'recent' && scope !== 'all') return out; // 免费：只当前期
+    if (!global.Bank) return out; // 九联/蜂巢无 bank：只当前期（见文件头）
+    var bm = bankMode(mode);
+    var ck = global.Bank.cacheKey ? global.Bank.cacheKey(gameId, bm) : gameId + '/' + bm;
+    if (!global.Bank._cache || global.Bank._cache[ck] === undefined) {
+      // 题库还没加载完：先只列当前期，加载完自动刷新列表（不卡开局）
+      if (state.pendingBank !== ck && global.Bank.ensure) {
+        state.pendingBank = ck;
+        var lv = state.level;
+        global.Bank.ensure(gameId, lv).then(function () {
+          if (state.pendingBank === ck) state.pendingBank = '';
+          if (state.mode === mode && state.level === lv) sync(lv);
+        });
+      }
+      return out;
+    }
+    var cap = state.access[mode];
+    if (!(cap > 0)) cap = LIMIT[mode];
+    var past = scope === 'all'
+      ? (global.Bank.listAllPast ? global.Bank.listAllPast(gameId, bm) : [])
+      : (global.Bank.listPast ? global.Bank.listPast(gameId, bm, cap) : []);
+    for (var i = 0; i < past.length; i++) {
+      if (past[i].key === cur) continue; // 当前期已在首位
+      out.push({ key: past[i].key, label: past[i].label });
     }
     return out;
+  }
+
+  // 该期号是否在当前档位可选范围内（下拉只列可选期，此为 onChange 二次守卫）
+  function allowed(k) {
+    for (var i = 0; i < state.items.length; i++) if (state.items[i].key === k) return true;
+    return false;
+  }
+
+  // 注入历史权益：history = /api/me benefits.history
+  //   { scope:'none'|'recent'|'all', daily, weekly, monthly }（recent 的期数含当前期）
+  function setAccess(history) {
+    var h = history || {};
+    var scope = (h.scope === 'recent' || h.scope === 'all') ? h.scope : 'none';
+    var next = {
+      scope: scope,
+      daily: scope === 'recent' ? (h.daily > 0 ? h.daily : LIMIT.daily) : 0,
+      weekly: scope === 'recent' ? (h.weekly > 0 ? h.weekly : LIMIT.weekly) : 0,
+      monthly: scope === 'recent' ? (h.monthly > 0 ? h.monthly : LIMIT.monthly) : 0,
+    };
+    var changed = next.scope !== state.access.scope ||
+      next.daily !== state.access.daily || next.weekly !== state.access.weekly ||
+      next.monthly !== state.access.monthly;
+    state.access = next;
+    if (changed && state.mode && state.bar) sync(state.level);
+    return state.access;
   }
 
   function ensureBar() {
@@ -124,11 +180,18 @@
       state.key = sel.value;
       if (typeof state.onChange === 'function') state.onChange(state.key);
     });
+    // 历史题赞助入口（小字，不抢棋盘）：免费档提示近期历史，9.9 档提示全部历史，
+    // 19.9 档已全开则不显示。先落本站赞助页。
+    var link = document.createElement('a');
+    link.className = 'period-sponsor';
+    link.href = 'sponsor.html';
     bar.appendChild(lb);
     bar.appendChild(sel);
+    bar.appendChild(link);
     state.bar = bar;
     state.select = sel;
     state.labelEl = lb;
+    state.linkEl = link;
     return bar;
   }
 
@@ -141,6 +204,8 @@
       '.period-bar .period-label{white-space:nowrap;}',
       '.period-bar .period-select{height:32px;padding:0 10px;border-radius:8px;background:var(--surface-2,#1a212c);color:var(--text,#e8ecf4);border:1px solid var(--line,#222a36);font-size:13px;cursor:pointer;max-width:60vw;}',
       '.period-bar .period-select:focus{outline:none;border-color:var(--accent,#3E8BFF);}',
+      '.period-bar .period-sponsor{font-size:12px;color:var(--text-3,#7c8798);text-decoration:none;white-space:nowrap;}',
+      '.period-bar .period-sponsor:hover{color:var(--accent,#3E8BFF);text-decoration:underline;}',
     ].join('');
     document.head.appendChild(st);
   }
@@ -173,16 +238,8 @@
     if (!state.bar) return;
 
     var items = buildItems(state.gameId, m);
-    // 题库还没加载完：先显示当前期占位，200ms 后重试一次
-    if (!items.length) {
-      items = [{ key: currentKey(m), label: labelText(m, currentKey(m), 0) }];
-      setTimeout(function () {
-        var again = buildItems(state.gameId, m);
-        if (again.length > 1) { state.items = again; renderItems(); }
-      }, 400);
-    }
     state.items = items;
-    // 选中的期号若不在列表（例如跨天），回落到当前期
+    // 选中的期号若不在可选列表（跨天 / 换档 / 权益变化），回落到当前期
     var has = false;
     for (var i = 0; i < items.length; i++) if (items[i].key === state.key) has = true;
     if (!has) state.key = items.length ? items[0].key : currentKey(m);
@@ -200,6 +257,12 @@
       html += '<option value="' + it.key + '"' + (it.key === state.key ? ' selected' : '') + '>' + it.label + '</option>';
     }
     state.select.innerHTML = html;
+    if (state.linkEl) {
+      var scope = state.access.scope;
+      state.linkEl.textContent = scope === 'none' ? '历史题 · 赞助可玩'
+        : scope === 'recent' ? '全部历史 · 全力赞助' : '';
+      state.linkEl.style.display = state.linkEl.textContent ? '' : 'none';
+    }
   }
 
   // 题库该关是否已经加载完成（用于「等题库加载再开局」，避免同一天有人拿到随机兜底题）
@@ -218,6 +281,9 @@
     isReady: isReady,
     attach: attach,
     sync: sync,
+    setAccess: setAccess,
+    allowed: allowed,
+    access: function () { return state.access; },
     selected: function () { return state.key; },
     // 是否为「当前期」（非历史题）
     isCurrent: function (k) { var m = modeOf(state.level); return !!m && k === currentKey(m); },

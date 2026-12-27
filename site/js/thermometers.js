@@ -843,7 +843,7 @@
     if (diff && diff.bentMode) genOpt.bentMode = true;
     // 优先题库同步抽题（每日/每周/每月按日期锁题），失败退回实时生成
     let puzzle = (opts && opts.puzzle) || null;
-    if (!puzzle && window.Bank) {
+    if (!puzzle && window.Bank && !(window.Period && Period.modeOf((diff && diff.name) || ''))) {
       try { puzzle = Bank.pickSync('thermometers', (diff && diff.name) || String(size)); } catch (e) {}
     }
     if (!puzzle) puzzle = generate(size, genOpt);
@@ -853,7 +853,7 @@
         hasExtremeClues(puzzle.rowCounts, puzzle.colCounts, puzzle.R || size, puzzle.C || size)) {
       let retry = null;
       for (let i = 0; i < 6 && !retry; i++) {
-        try { retry = window.Bank ? Bank.pickSync('thermometers', (diff && diff.name) || String(size)) : null; } catch (e) { /* 忽略 */ }
+        try { retry = (window.Bank && !(window.Period && Period.modeOf((diff && diff.name) || ''))) ? Bank.pickSync('thermometers', (diff && diff.name) || String(size)) : null; } catch (e) { /* 忽略 */ }
         if (retry && hasExtremeClues(retry.rowCounts, retry.colCounts, retry.R || size, retry.C || size)) retry = null;
       }
       puzzle = retry || generate(size, genOpt);

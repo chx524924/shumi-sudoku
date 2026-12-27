@@ -2221,7 +2221,8 @@
       if (window.Period) {
         try { puzzle = Period.pick('kakuro', (diff && diff.name) || ''); } catch (e) { puzzle = null; }
       }
-      if (!puzzle && window.Bank) {
+      // 周期档缺题时不走 pickSync（会拿当期题挂到所选历史期号下），落到下方按期号种子生成
+      if (!puzzle && window.Bank && !(window.Period && Period.modeOf((diff && diff.name) || ''))) {
         try { puzzle = Bank.pickSync('kakuro', (diff && diff.name) || String(size)); } catch (e) { puzzle = null; }
       }
       if (!puzzle) {
@@ -2427,8 +2428,10 @@
     }
     const undoBtn = mkTool('撤销', 'undo');
     const eraseBtn = mkTool('擦除', 'erase');
-    const hintBtn = mkTool('提示', 'hint', '(3)');
+    const hintBtn = mkTool('提示', 'hint', '(0)');
+    hintBtn.id = 'btn-hint'; // 接统一额度模块 assist-quota.js
     const checkBtn = mkTool('检查', 'check', '(2)');
+    checkBtn.id = 'btn-check';
     const shareBtn = mkTool('分享', 'share');
     shareBtn.addEventListener('click', () => {
       const url = location.origin + location.pathname;
@@ -2885,7 +2888,7 @@
       checkWin();
     }
 
-    let checkLeft = 2;   // 「检查」每局 2 次（与全站口径一致）
+    let checkLeft = 9999; // 检查额度归服务端（assist-quota.js），本地不设限
     function doCheck() {
       if (checkLeft <= 0) { setStatus('检查次数已用完'); return; }
       checkLeft--;
@@ -2960,6 +2963,13 @@
           cellEls[r][c].classList.add('done');
       setStatus('本期谜题已完成，等下一期更新后自动解锁可再做');
     }
+    // 19.9 逻辑提示：登记当前盘面 provider（和值组合/交集，不点格不给数）
+    if (window.HintUI) HintUI.newRound('kakuro', (diff && diff.name) || String(size), () => ({
+      kind: 'kakuro',
+      values: values.map(row => row.slice()),
+      solution: grid.map(row => row.map(g => (g && !g.b ? g.sol : 0))),
+      runs: runList.map(run => ({ cells: run.cells, sum: run.sum, dir: run.type })),
+    }));
     refreshMarks();     // 开局先按设置刷一遍（此时所有数组已初始化）
     document.addEventListener('keydown', onKey);
 

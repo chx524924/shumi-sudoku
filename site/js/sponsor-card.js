@@ -32,9 +32,9 @@
 (function () {
   'use strict';
 
-  /* 爱发电主页地址全站唯一出处：将来换真实地址只改这一行。
-     profile.js / game-shell.js 都读 window.SHUMI_AFDIAN_URL。 */
-  window.SHUMI_AFDIAN_URL = window.SHUMI_AFDIAN_URL || 'https://afdian.com/a/shumi';
+  /* 爱发电主页地址全站唯一出处（profile.js 读 window.SHUMI_AFDIAN_URL）。
+     赞助入口先落本站赞助页 sponsor.html，由赞助页再去爱发电。 */
+  window.SHUMI_AFDIAN_URL = window.SHUMI_AFDIAN_URL || 'https://ifdian.net/a/51congming';
 
   var IDS = ['ad-d', 'ad-top'];
   var watched = {};
@@ -106,6 +106,7 @@
   }
 
   function showCard(container) {
+    if (window.__SHUMI_ADFREE__) return; /* 去广告用户：赞助卡永不触发 */
     if (!container || !container.parentNode) return;
     if (document.querySelector('.sponsor-card')) return; /* 同页只出一张 */
 
@@ -117,7 +118,7 @@
       '<div class="sponsor-card-body">' +
         '<h3>不想看广告？</h3>' +
         '<p>这是我的心声！您<b class="sp-hl-blue">不关闭广告</b>或每一次<b class="sp-hl-orange">爱心赞助</b>，都能收获一份<b class="sp-hl-blue">智慧的成长</b>，以及我的<b class="sp-hl-orange">倾力开发</b>——把<b class="sp-hl-blue">新玩法一直做下去</b>，惠及更多玩家。</p>' +
-        '<a class="sponsor-card-go" href="' + window.SHUMI_AFDIAN_URL + '" target="_blank" rel="noopener">去赞助本站</a>' +
+        '<a class="sponsor-card-go" href="sponsor.html">去赞助本站</a>' +
         '<button type="button" class="sponsor-card-ads">继续看广告</button>' +
         '<button type="button" class="sponsor-card-no">不用了，谢谢</button>' +
       '</div>';

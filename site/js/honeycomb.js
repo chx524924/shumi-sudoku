@@ -551,7 +551,7 @@
     let sessionId = null;
     async function startPlaylog() {
       sessionId = null;
-      const st = await apiPost('/api/playlog/start', { clientId: CLIENT.id(), name: CLIENT.getName() || '', level, game: 'honeycomb', periodKey: (window.Period && Period.modeOf(level)) ? Period.key(level) : '' });
+      const st = await apiPost('/api/playlog/start', { clientId: CLIENT.id(), name: CLIENT.getName() || '', level, game: 'honeycomb', periodKey: (window.Period && Period.modeOf(level)) ? Period.key(level) : '', puzzleKey: (window.Mastery ? Mastery.puzzleKeyOf(puzzle) : '') });
       if (st && st.ok) sessionId = st.id;
     }
     async function finishRecording() {
@@ -564,10 +564,10 @@
       updateProfileUI();
       if (!identity) return null;
       if (!sessionId) {
-        const st = await apiPost('/api/playlog/start', { clientId: identity.clientId, name: identity.name, level, game: 'honeycomb', periodKey: (window.Period && Period.modeOf(level)) ? Period.key(level) : '' });
+        const st = await apiPost('/api/playlog/start', { clientId: identity.clientId, name: identity.name, level, game: 'honeycomb', periodKey: (window.Period && Period.modeOf(level)) ? Period.key(level) : '', puzzleKey: (window.Mastery ? Mastery.puzzleKeyOf(puzzle) : '') });
         if (st && st.ok) sessionId = st.id;
       }
-      if (sessionId) await apiPost('/api/playlog/complete', { id: sessionId, time: elapsed, mistakes, name: identity.name, clientId: identity.clientId });
+      if (sessionId) await apiPost('/api/playlog/complete', { id: sessionId, time: elapsed, mistakes, name: identity.name, clientId: identity.clientId, puzzleKey: (window.Mastery ? Mastery.puzzleKeyOf(puzzle) : '') });
       return identity;
     }
 

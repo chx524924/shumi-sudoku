@@ -709,42 +709,6 @@
     return { rowClues, colClues };
   }
 
-  // 棋盘下方「历史谜题」选择列表：最近 30 每日 / 15 每周 / 6 每月，按日期标注。
-  // 点击载入该日期题（取自建好 JSON，与所有玩家一致）。当前免费开放。
-  function attachReplayBar(boardEl, diff, hooks, mode) {
-    const cap = mode === 'daily' ? 30 : mode === 'weekly' ? 15 : 6;
-    const name = mode === 'daily' ? '每日' : mode === 'weekly' ? '每周' : '每月';
-    const bar = document.createElement('div');
-    bar.className = 'nm-replay';
-    const title = document.createElement('div');
-    title.className = 'nm-replay-title';
-    title.textContent = '历史' + name + '谜题（可重玩 · 当前免费）';
-    bar.appendChild(title);
-    const list = document.createElement('div');
-    list.className = 'nm-replay-list';
-    const past = (window.Bank && window.Bank.listPast) ? window.Bank.listPast('nonogram', mode, cap) : [];
-    if (!past.length) {
-      const empty = document.createElement('div');
-      empty.className = 'nm-replay-empty';
-      empty.textContent = '历史题生成中，稍后刷新即可重玩…';
-      list.appendChild(empty);
-    } else {
-      past.forEach(function (it) {
-        const b = document.createElement('button');
-        b.className = 'nm-replay-item';
-        b.type = 'button';
-        b.textContent = it.label;
-        b.onclick = function () {
-          // 载入该日期的题（与所有玩家一致，取自同一份 JSON）
-          Nonogram.render(boardEl, diff, hooks, { key: it.key });
-        };
-        list.appendChild(b);
-      });
-    }
-    bar.appendChild(list);
-    boardEl.appendChild(bar);
-  }
-
   // ===== 渲染与交互 =====
   function render(boardEl, diff, hooks, opts) {
     opts = opts || {};
@@ -755,19 +719,19 @@
     const isDateMode = modeKey === 'daily' || modeKey === 'weekly' || modeKey === 'monthly';
     // 优先从本地题库抽题：日期模式按 opts.date（不传=今天/本周/本月）取固定题，对所有玩家一致；
     // 自由练习随机抽。题库未预加载或该日期未生成时退回实时生成，保证永不卡死。
-    let puzzle = null;
-    if (window.Bank && window.Bank.pickSync) {
+    let puzzle = opts.puzzle || null;   // 所选期精确题（puzzle-core 按期号取）/ 重来一遍，优先于一切
+    if (!puzzle && window.Bank && window.Bank.pickSync) {
       if (isDateMode) {
-        // 重玩历史题走确切日期键 getByKey；否则取今天/本周/本月固定题
-        puzzle = opts.key && window.Bank.getByKey
-          ? window.Bank.getByKey('nonogram', modeKey, opts.key)
+        // 按确切期号取：opts.key > Period 所选期 > 当期；缺题返回 null 落种子生成，不拿当期题冒充历史期
+        var selKey = opts.key || (window.Period && Period.key(diff.name)) || null;
+        puzzle = selKey && window.Bank.getByKey
+          ? window.Bank.getByKey('nonogram', modeKey, selKey)
           : window.Bank.pickSync('nonogram', modeKey, modeKey, opts.date || null);
       } else {
         puzzle = window.Bank.pickSync('nonogram', diff.key, diff.key);
       }
     }
     if (!puzzle) puzzle = generate({ R, C });
-    if (!puzzle && opts.puzzle) puzzle = opts.puzzle;   // 重来一遍：沿用同一道题
     const { rowClues, colClues, solution } = puzzle;
     if (window.PuzzleBank) PuzzleBank.register('nonogram', (diff && diff.name) || (R + 'x' + C), { R, C, rowClues, colClues, solution });
 
@@ -915,9 +879,8 @@
     wrap.appendChild(toolbar);
     boardEl.appendChild(wrap);
 
-    // 历史谜题重玩列表（每日/每周/每月，放棋盘下方；当前免费开放）
-    // 历史题统一走棋盘下方的期号下拉框，不再在右侧重复一排选择栏。
-    // 选历史期时由期号下拉的 onChange 统一处理（含赞助拦截）。
+    // 历史题统一走棋盘下方的期号下拉框（period.js 分档：免费当前期 / 9.9 近期 / 19.9 全部），
+    // 不再在棋盘内重复一排选择栏。
 
     document.addEventListener('mouseup', onMouseUp);
     document.addEventListener('touchend', onMouseUp);
@@ -1129,6 +1092,12 @@
     }
     // 新局开始：重置「检查」次数
     if (window.CheckLimit) window.CheckLimit.reset();
+    // 19.9 逻辑提示：登记当前盘面 provider（逐线推演，不点格）
+    if (window.HintUI) HintUI.newRound('nonogram', (diff && diff.name) || modeKey, () => ({
+      kind: 'nonogram',
+      state: state.map(row => row.slice()),
+      rowClues, colClues, solution,
+    }));
     window.GameActions = {
       undo: function () { if (!done && history.length) undo(); },
       erase: function () {

@@ -122,9 +122,15 @@
   </url>
   <url>
     <loc>https://51congming.com/tutorial.html</loc>
-    <lastmod>2026-12-14</lastmod>
+    <lastmod>2026-12-27</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://51congming.com/sponsor.html</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
   </url>
   <url>
     <loc>https://51congming.com/privacy.html</loc>

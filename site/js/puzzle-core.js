@@ -195,7 +195,7 @@
       const name = (isLoggedIn() && getPlayerName()) ? getPlayerName() : '';
       const st = await api('/api/playlog/start', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ clientId: getClientId(), name, level: this.diff.name, game: this.cfg.gameId, periodKey: this._periodKey }),
+        body: JSON.stringify({ clientId: getClientId(), name, level: this.diff.name, game: this.cfg.gameId, periodKey: this._periodKey, puzzleKey: (window.Mastery ? Mastery.puzzleKeyOf(this._lastPuzzle || (this.controller && this.controller.puzzle)) : '') }),
       });
       if (st && st.ok) this._sessionId = st.id;
       // 难度切换后立即同步「最快榜单」到当前难度（榜单在游戏页常驻可见，切难度需即时刷新）
@@ -247,11 +247,11 @@
     async _submitScore(identity, time, mistakes) {
       const level = this.diff.name;
       if (!this._sessionId) {
-        const st = await api('/api/playlog/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clientId: identity.clientId, name: identity.name, level, game: this.cfg.gameId, periodKey: this._periodKey || '' }) });
+        const st = await api('/api/playlog/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clientId: identity.clientId, name: identity.name, level, game: this.cfg.gameId, periodKey: this._periodKey || '', puzzleKey: (window.Mastery ? Mastery.puzzleKeyOf(this._lastPuzzle || (this.controller && this.controller.puzzle)) : '') }) });
         if (st && st.ok) this._sessionId = st.id;
       }
       if (!this._sessionId) return false;
-      const done = await api('/api/playlog/complete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: this._sessionId, time, mistakes, name: identity.name, clientId: identity.clientId }) });
+      const done = await api('/api/playlog/complete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: this._sessionId, time, mistakes, name: identity.name, clientId: identity.clientId, puzzleKey: (window.Mastery ? Mastery.puzzleKeyOf(this._lastPuzzle || (this.controller && this.controller.puzzle)) : '') }) });
       if (done && done.ok) { this._uploaded = true; return true; }
       return false;
     },

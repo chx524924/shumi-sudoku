@@ -24,7 +24,7 @@
     let settings = { same: true, peer: true, auto: false };
     let errorCells = new Set();
     const UNDO_LIMIT = 10;   // 撤销栈上限：最多可连续撤销 10 步
-    let history = [], finished = false, hintsLeft = 3, checksLeft = 2, mistakes = 0, elapsed = 0, timerId = null;
+    let history = [], finished = false, hintsLeft = 3, checksLeft = 9999 /* 检查额度归服务端 assist-quota.js，本地不设限 */, mistakes = 0, elapsed = 0, timerId = null;
     let cellEls = [], gameStarted = false, notesMode = false;
     let currentRankTab = 'day';
     let gameExtra = {}; // 该局标记/提示/笼和
@@ -346,7 +346,7 @@
       sessionId = null;
       const pk = (window.Period && Period.modeOf(level)) ? Period.key(level) : '';
       const st = await apiPost('/api/playlog/start', {
-        clientId: CLIENT.id(), name: CLIENT.getName() || '', level, game: rule.id, periodKey: pk,
+        clientId: CLIENT.id(), name: CLIENT.getName() || '', level, game: rule.id, periodKey: pk, puzzleKey: (window.Mastery ? Mastery.puzzleKeyOf(puzzle) : ''),
       });
       if (st && st.ok) sessionId = st.id;
     }
@@ -362,11 +362,11 @@
       if (!identity) return null;
       if (!sessionId) {
         const pk = (window.Period && Period.modeOf(level)) ? Period.key(level) : '';
-        const st = await apiPost('/api/playlog/start', { clientId: identity.clientId, name: identity.name, level, game: rule.id, periodKey: pk });
+        const st = await apiPost('/api/playlog/start', { clientId: identity.clientId, name: identity.name, level, game: rule.id, periodKey: pk, puzzleKey: (window.Mastery ? Mastery.puzzleKeyOf(puzzle) : '') });
         if (st && st.ok) sessionId = st.id;
       }
       if (sessionId) {
-        await apiPost('/api/playlog/complete', { id: sessionId, time: elapsed, mistakes, name: identity.name, clientId: identity.clientId });
+        await apiPost('/api/playlog/complete', { id: sessionId, time: elapsed, mistakes, name: identity.name, clientId: identity.clientId, puzzleKey: (window.Mastery ? Mastery.puzzleKeyOf(puzzle) : '') });
       }
       return identity;
     }
@@ -429,7 +429,7 @@
           try { res = Period.pick(rule.id, level); } catch (e) { res = null; }
         }
         // 其他难度：优先从本地题库取题（即时、不卡 UI）；题库未加载/缺失则退回实时生成
-        if (!res && global.Bank && isBankedLevel(level)) {
+        if (!res && global.Bank && isBankedLevel(level) && !(global.Period && Period.modeOf(level))) {
           try { res = global.Bank.pickSync(rule.id, normalizeLevel(level)); } catch (e) { res = null; }
         }
         // 锯齿数独：题库题必须自带「入库时的实际区域」，否则区域与解不匹配（锯齿显示错误）→ 丢弃退回实时生成
@@ -461,7 +461,7 @@
       }
       board = puzzle.slice(); given = puzzle.map(v => v !== 0); hintFlag = puzzle.map(() => false);
       notes = puzzle.map(() => new Set());
-      selected = -1; finished = false; mistakes = 0; hintsLeft = 3; checksLeft = 2; elapsed = 0; history = []; errorCells.clear();
+      selected = -1; finished = false; mistakes = 0; hintsLeft = 3; checksLeft = 9999; elapsed = 0; history = []; errorCells.clear();
       // 新局重置「提示 / 检查」次数徽标
       const hb0 = $('btn-hint');
       if (hb0) { hb0.disabled = false; const hl0 = hb0.querySelector('.hint-left'); if (hl0) hl0.textContent = '(3)'; }
@@ -497,6 +497,23 @@
       startPlaylog(); // 记录本局游玩日志（开始时间 / 难度），通关时补全
     // 题目入库：登记全局唯一题目 ID（供后续按 ID 重玩 / 收费回放）
     if (window.PuzzleBank) PuzzleBank.register(rule.id, level, { puzzle, solution, extras: gameExtra });
+    // 19.9 逻辑提示：按变体约束登记当前盘面 provider（实时算，不点格不给数）
+    if (window.HintUI) HintUI.newRound(rule.id, level, () => {
+      const input = { kind: 'sudoku', board: board.slice(), solution: solution.slice() };
+      const t = playRule.type;
+      if (t === 'jigsaw') input.boxUnits = (gameExtra.regions || playRule.regions || []);
+      else if (playRule.regions) {
+        input.extraUnits = playRule.regions;
+        input.extraLabel = t === 'diagonal' || t === 'window-diag' || t === 'pyramid-diag'
+          ? '对角线/窗口区域' : t === 'windoku' ? '窗口区域' : t === 'pyramid' ? '金字塔区域' : null;
+      }
+      if (t === 'killer') input.cages = gameExtra.cageSums || [];
+      if (t === 'outside') input.outside = gameExtra.outside || null;
+      if (t === 'vx') { input.marks = gameExtra.marks || []; input.fullMark = 'vx'; }
+      if (t === 'consecutive') { input.marks = gameExtra.marks || []; input.fullMark = 'con'; }
+      if (t === 'nonconsecutive') input.nonconsecutive = true;
+      return input;
+    });
     // 难度切换后立即同步「最快榜单」到当前难度：此前切难度后榜单停在旧难度/默认难度，
     // 只有通关或点 tab 才刷新，导致「点难度时榜单与难度不同步」。此处用当前 level 重新拉取并写回难度标题。
     renderRank(currentRankTab, $('rank-list'));

@@ -24,6 +24,8 @@
   // 难度名 → 英文存储键（避免中文文件名/日期模式歧义；与 nonogram 的 daily/weekly/monthly 一致）
   function modeOf(level) {
     if (level === 'daily' || level === 'weekly' || level === 'monthly') return level;
+    // 温度计弯曲档题库键 daily-bent / weekly-bent / monthly-bent，期号口径同基础档
+    if (level === 'daily-bent' || level === 'weekly-bent' || level === 'monthly-bent') return level.slice(0, -5);
     if (level && level.indexOf('每日') >= 0) return 'daily';
     if (level && level.indexOf('每周') >= 0) return 'weekly';
     if (level && level.indexOf('每月') >= 0) return 'monthly';
@@ -31,11 +33,16 @@
   }
   function fileKey(level) {
     var m = modeOf(level);
-    // 每日/每周/每月 → daily/weekly/monthly；带「弯曲」的是另一套题库 → daily-bent / weekly-bent / monthly-bent
-    if (m) return level.indexOf('弯曲') >= 0 ? m + '-bent' : m;
+    // 每日/每周/每月 → daily/weekly/monthly；带「弯曲」/ -bent 后缀的是另一套题库 → daily-bent 等
+    if (m) return (level.indexOf('弯曲') >= 0 || /-bent$/.test(level)) ? m + '-bent' : m;
     if (level === '简单') return 'easy';
     if (level === '中等') return 'medium';
     if (level === '困难') return 'hard';
+    // 标准数独 7 档自由练习（2026-12-25 接线）：入门/进阶/精英/大师
+    if (level === '入门') return 'beginner';
+    if (level === '进阶') return 'advanced';
+    if (level === '精英') return 'elite';
+    if (level === '大师') return 'master';
     // 「5x5 普通」「25x30 困难」「7x7 Dense」等 尺寸+难度 档位 → '5x5-normal' 形式
     var m2 = /^(\d+x\d+)\s*(简单|普通|中等|困难|Dense)$/.exec(level);
     if (m2) return m2[1] + '-' + (m2[2] === '简单' ? 'easy' : (m2[2] === '普通' || m2[2] === '中等') ? 'normal' : m2[2] === '困难' ? 'hard' : 'dense');
@@ -122,13 +129,16 @@
 
   function dayLabel(d) { return dayKey(d) + ' ' + WD[bj(d).getUTCDay()]; }
   function weekLabel(d) { var wk = weekKey(d).split('-W'); return wk[0] + ' 第' + wk[1] + '周'; }
-  function monthLabel(d) { return d.getUTCFullYear() + '年' + (d.getUTCMonth() + 1) + '月'; }
+  function monthLabel(d0) { var d = bj(d0); return d.getUTCFullYear() + '年' + (d.getUTCMonth() + 1) + '月'; }
   function labelOf(level, d) { var m = modeOf(level) || 'daily'; return m === 'daily' ? dayLabel(d) : m === 'weekly' ? weekLabel(d) : monthLabel(d); }
 
   function addPeriod(mode, base, k) {
+    mode = modeOf(mode) || mode;
     if (mode === 'daily') return new Date(base.getTime() + k * 86400000);
     if (mode === 'weekly') return new Date(base.getTime() + k * 7 * 86400000);
-    return new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + k, base.getUTCDate()));
+    // 月份按北京时间、固定月中，避免月末溢出跳月（如 1-31 减 1 月变 3 月）
+    var b = bj(base);
+    return new Date(Date.UTC(b.getUTCFullYear(), b.getUTCMonth() + k, 15));
   }
 
   // 同步抽题：仅当该关已预加载完成才返回；否则 null（render 退回 generate）
@@ -151,7 +161,7 @@
     return null;
   }
 
-  // 最近 n 期已生成的题（降序），用于历史重玩列表
+  // 最近 n 期已生成的题（降序，含当前期），用于 9.9 历史重玩列表；mode 可带 -bent
   function listPast(game, mode, n) {
     var data = cache[ckey(game, mode)];
     if (!data || typeof data !== 'object') return [];
@@ -163,6 +173,31 @@
       if (data[k]) out.push({ key: k, label: labelOf(mode, d), puzzle: data[k] });
     }
     return out;
+  }
+
+  // 全部过去期（19.9 历史周期题）：键解析为期起始日，只收 <= 当前期的，将来期一律不列。
+  // 9.9 走 listPast 的筛选器范围（每日30/每周15/每月6），19.9 走本函数全量过去期。
+  function keyDate(mode, k) {
+    mode = modeOf(mode) || mode;
+    var m;
+    if (mode === 'daily' && (m = /^(\d+)-(\d+)-(\d+)$/.exec(k))) return Date.UTC(+m[1], +m[2] - 1, +m[3]);
+    if (mode === 'monthly' && (m = /^(\d+)-(\d+)$/.exec(k))) return Date.UTC(+m[1], +m[2] - 1, 1);
+    if (mode === 'weekly' && (m = /^(\d+)-W(\d+)$/.exec(k))) {
+      var jan4 = Date.UTC(+m[1], 0, 4);
+      var dn = (new Date(jan4).getUTCDay() + 6) % 7;
+      return jan4 - dn * 86400000 + (+m[2] - 1) * 604800000;
+    }
+    return null;
+  }
+  function listAllPast(game, mode) {
+    var data = cache[ckey(game, mode)];
+    if (!data || typeof data !== 'object') return [];
+    var cur = keyDate(mode, keyOf(mode, new Date()));
+    return Object.keys(data)
+      .map(function (k) { return { key: k, t: keyDate(mode, k), puzzle: data[k] }; })
+      .filter(function (x) { return x.t != null && x.t <= cur; })
+      .sort(function (a, b) { return b.t - a.t; })
+      .map(function (x) { return { key: x.key, label: labelOf(mode, new Date(x.t + 12 * 3600000)), puzzle: x.puzzle }; });
   }
 
   // 异步抽题：确保加载后再抽（兜底）
@@ -202,6 +237,7 @@
     getByKey: getByKey,
     cacheKey: ckey,
     listPast: listPast,
+    listAllPast: listAllPast,
     preload: preload,
     size: function (game, level) {
       var a = cache[ckey(game, level)];

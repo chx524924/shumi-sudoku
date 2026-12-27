@@ -12,6 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700;900&family=Noto+Sans+SC:wght@400;500;700;900&family=JetBrains+Mono:wght@500;700&family=Fraunces:ital,opsz,wght@1,9..144,600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
+<style>.lv-tag{font-size:10px;font-weight:400;opacity:.65;margin-left:6px;white-space:nowrap}</style>
 <script src="js/theme.js"></script>
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#0e1116">
@@ -61,9 +62,10 @@
   <div class="lobby-diff">
     <span class="lobby-section-label">常规难度</span>
     <div class="lobby-pills" id="lobby-pills">
-      <button class="lobby-pill active" data-level="简单">简单</button>
-      <button class="lobby-pill" data-level="中等">中等</button>
-      <button class="lobby-pill" data-level="困难">困难</button>
+      <button class="lobby-pill active" data-level="入门">入门<small class="lv-tag">新手友好</small></button>
+      <button class="lobby-pill" data-level="进阶">进阶<small class="lv-tag">新手友好</small></button>
+      <button class="lobby-pill" data-level="精英">精英<small class="lv-tag">进阶玩家</small></button>
+      <button class="lobby-pill" data-level="大师">大师<small class="lv-tag">进阶玩家</small></button>
     </div>
   </div>
 
@@ -72,17 +74,17 @@
     <span class="lobby-section-label">挑战模式 <span style="font-size:10px;color:var(--warn);background:var(--warn);color:#fff;padding:1px 6px;border-radius:4px;font-weight:700;margin-left:4px">限时</span></span>
     <div class="lobby-challenge-grid" id="lobby-challenge">
       <button class="lobby-chal" data-level="每日数独">
-        <div class="lc-top"><span class="lc-icon">&#9733;</span><span class="lc-name">每日数独</span></div>
-        <span class="lc-desc">难度超过困难，每日一题</span>
+        <div class="lc-top"><span class="lc-icon">&#9733;</span><span class="lc-name">每日数独<small class="lv-tag">高手挑战</small></span></div>
+        <span class="lc-desc">高手挑战，每日一题</span>
         <span class="lc-badge">HOT</span>
       </button>
       <button class="lobby-chal" data-level="每周数独">
-        <div class="lc-top"><span class="lc-icon">&#9760;</span><span class="lc-name">每周数独</span></div>
-        <span class="lc-desc">高手进阶，每周更新</span>
+        <div class="lc-top"><span class="lc-icon">&#9760;</span><span class="lc-name">每周数独<small class="lv-tag">高手挑战</small></span></div>
+        <span class="lc-desc">高手挑战，每周更新</span>
       </button>
       <button class="lobby-chal" data-level="每月数独">
-        <div class="lc-top"><span class="lc-icon">&#9812;</span><span class="lc-name">每月数独</span></div>
-        <span class="lc-desc">大师级，月度终极挑战</span>
+        <div class="lc-top"><span class="lc-icon">&#9812;</span><span class="lc-name">每月数独<small class="lv-tag">高手挑战</small></span></div>
+        <span class="lc-desc">高手挑战，月度终极一题</span>
       </button>
     </div>
   </div>
@@ -286,6 +288,9 @@
 <script src="js/winbar.js"></script>
 <script src="js/period.js"></script>
 <script src="js/seed.js"></script>
+<script src="js/hint-engine.js"></script>
+<script src="js/hint-ui.js"></script>
+<script src="js/assist-quota.js"></script>
 <script src="js/game-shell.js"></script>
   <script>
   if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){});});}

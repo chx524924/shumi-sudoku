@@ -59,6 +59,10 @@
     <div class="ly-panel">
       <div class="ly-panel-head">选择难度</div>
       <div class="ly-diff-pills" id="ly-diffs"></div>
+      <div class="ly-diff-pills" id="ly-board-type" style="margin-top:10px">
+        <button type="button" class="ly-diff active" data-board="pure" title="零提示、零检查的成绩">纯净榜</button>
+        <button type="button" class="ly-diff" data-board="assisted" title="用过提示或检查的成绩">辅助榜</button>
+      </div>
     </div>
 
     <!-- 总排名：表格形式，置于今日/本周/本月上方 -->
@@ -119,8 +123,7 @@
 <script src="js/variants-data.js"></script>
 <script src="js/period.js"></script>
 <script src="js/leaderboard.js"></script>
-<script src="js/ads.js"></script>
-<script src="js/sponsor-card.js"></script>
+<script src="js/adgate.js"></script>
   <script>
   if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){});});}
   </script>

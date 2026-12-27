@@ -11,7 +11,7 @@
   var state = { data: null, game: qs.get('g') || '' };
 
   // 爱发电地址全站唯一出处在 js/sponsor-card.js（window.SHUMI_AFDIAN_URL）
-  var AFDIAN_URL = window.SHUMI_AFDIAN_URL || 'https://afdian.com/a/shumi';
+  var AFDIAN_URL = window.SHUMI_AFDIAN_URL || 'https://ifdian.net/a/51congming';
 
   function clientId() {
     return (window.Auth && Auth.clientId) ? Auth.clientId() : (localStorage.getItem('shumi_client_id') || '');
@@ -116,6 +116,17 @@
       var cell = g.cells[lv] || { sum: 0 };
       html += '<td class="pf-gsum">' + (cell.sum > 0 ? f2(cell.sum) : '—') + '</td>';
     });
+    html += '</tr>';
+
+    // 精通星级行：每难度通关不同题目 10/25/50/100/200 道升 1~5 星（永久）
+    html += '<tr><th class="pf-rowhead">精通</th>';
+    g.levels.forEach(function (lv) {
+      var cell = window.Mastery ? Mastery.cellIn(g.mastery, lv) : null;
+      if (!cell || !cell.count) { html += '<td><div class="pf-sc empty">—</div></td>'; return; }
+      html += '<td title="' + esc(Mastery.title(cell)) + '">' +
+        '<div class="pf-sc" style="color:#e8a020">' + esc(Mastery.label(cell)) + '</div>' +
+        '<div class="pf-rk">' + cell.count + ' 道</div></td>';
+    });
     html += '</tr></tbody></table>';
 
     var wrap = document.getElementById('pf-table-wrap');
@@ -211,10 +222,12 @@
     });
   }
 
-  /* ---------- 会员档位 + 兑换码 ---------- */
+  /* ---------- 赞助档位 + 兑换码 ---------- */
   async function renderTiers() {
+    var panel = document.getElementById('pf-member');
+    if (panel) panel.hidden = !!wantU;   // 查看他人主页时不显示自己的赞助/兑换面板
     var box = document.getElementById('pf-tiers');
-    if (!box) return;
+    if (!box || wantU) return;
     var d = await apiGet('/api/tiers');
     var list = (d && d.tiers) || [];
     var mine = (state.data && state.data.user && state.data.user.tier) || 'free';
@@ -258,6 +271,8 @@
       msg.textContent = '兑换成功：' + r.tierName + '，有效期至 ' +
         new Date(r.expiresAt).toLocaleDateString('zh-CN');
       inp.value = '';
+      if (state.data && state.data.user) state.data.user.tier = r.tier;
+      renderTiers();   // 刷新档位卡的「当前」标记
     });
   }
 
@@ -284,7 +299,7 @@
     renderAccount();
     bindLogout();
     bindEmail();
-    renderTiers();     // 会员权益面板暂时隐藏（#pf-member hidden），逻辑保留，去掉 hidden 即恢复
+    renderTiers();     // 赞助权益面板（两档 + 兑换框），查看他人主页时自动隐藏
     bindRedeem();
     if (window.Level && document.getElementById('user-card')) {
       Level.renderInto(document.getElementById('user-card'), state.game);

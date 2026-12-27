@@ -373,7 +373,7 @@
     const size = diff && diff.size ? diff.size : 7;
     // 优先题库同步抽题（每日/每周/每月按日期锁题），失败退回实时生成
     let puzzle = (opts && opts.puzzle) || null;
-    if (!puzzle && window.Bank) {
+    if (!puzzle && window.Bank && !(window.Period && Period.modeOf((diff && diff.name) || ''))) {
       try { puzzle = Bank.pickSync('slant', (diff && diff.name) || String(size)); } catch (e) {}
     }
     if (!puzzle) {
