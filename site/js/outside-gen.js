@@ -151,15 +151,71 @@
     return { count, complete: !aborted };
   }
 
+  /* 独立精确覆盖（Algorithm X）计数器：与上面的传播计数器完全不同的建模，
+   * 用作入闸复核（防传播剪枝类不健全 bug，类杀手旧案）。
+   * 列 = 格(81)+行数(81)+列数(81)+宫数(81)+窗口数字(每条线索数字一列)；
+   * 放置 (格,数字) 覆盖其 4 个数独列 + 它满足的窗口数字列。数到 2 即停。 */
+  function countSolutionsExact(hints, limit) {
+    limit = limit || 2;
+    const wdCol = new Map();
+    let ncols = 324;
+    hints.forEach((h, hi) => { for (const d of h.digits) wdCol.set(hi * 10 + d, ncols++); });
+    const rows = [];
+    const colRows = Array.from({ length: ncols }, () => []);
+    for (let i = 0; i < 81; i++) {
+      const r = (i / 9) | 0, c = i % 9, bx = ((r / 3) | 0) * 3 + ((c / 3) | 0);
+      for (let d = 1; d <= 9; d++) {
+        const cols = [i, 81 + r * 9 + (d - 1), 162 + c * 9 + (d - 1), 243 + bx * 9 + (d - 1)];
+        hints.forEach((h, hi) => {
+          if (h.digits.includes(d) && h.cells.includes(i)) cols.push(wdCol.get(hi * 10 + d));
+        });
+        const ri = rows.length;
+        rows.push(cols);
+        for (const col of cols) colRows[col].push(ri);
+      }
+    }
+    let count = 0;
+    const activeCol = new Array(ncols).fill(true);
+    const activeRow = new Array(rows.length).fill(true);
+    function search(covered) {
+      if (count >= limit) return;
+      if (covered === ncols) { count++; return; }
+      let bestList = null;
+      for (let col = 0; col < ncols; col++) {
+        if (!activeCol[col]) continue;
+        const list = colRows[col].filter(ri => activeRow[ri]);
+        if (!list.length) return;
+        if (!bestList || list.length < bestList.length) { bestList = list; if (list.length === 1) break; }
+      }
+      for (const ri of bestList) {
+        const deactCols = [], deactRows = [];
+        for (const col of rows[ri]) {
+          activeCol[col] = false; deactCols.push(col);
+          for (const rj of colRows[col]) if (activeRow[rj]) { activeRow[rj] = false; deactRows.push(rj); }
+        }
+        search(covered + deactCols.length);
+        for (const rj of deactRows) activeRow[rj] = true;
+        for (const col of deactCols) activeCol[col] = true;
+        if (count >= limit) return;
+      }
+    }
+    search(0);
+    return count;
+  }
+
   // 难度参数：3 数字提示上限 max3（越少越难）。提示数在唯一性约束下通常无法低于 36，
   // 故难度梯度主要由 max3 驱动：强提示(3数字)越少 → 越难。
   function targets(level) {
+    if (level === '入门') return { hints: 36, max3: 30 };
+    if (level === '进阶') return { hints: 36, max3: 23 };
+    if (level === '精英') return { hints: 33, max3: 18 };
+    if (level === '大师') return { hints: 28, max3: 12 };
     if (level === '简单') return { hints: 36, max3: 26 };
     if (level === '中等') return { hints: 34, max3: 20 };
     if (level === '困难') return { hints: 30, max3: 14 };
-    if (level === '每日') return { hints: 26, max3: 10 };
-    if (level === '每周') return { hints: 22, max3: 7 };
-    return { hints: 18, max3: 5 }; // 每月
+    if (level === '每日') return { hints: 24, max3: 9 };
+    if (level === '每周') return { hints: 19, max3: 6 };
+    return { hints: 16, max3: 6 }; // 每月
   }
 
   // 单次尝试：给一个解，三阶段降级，全程用求解器保证唯一解。
@@ -235,6 +291,8 @@
       const sol = genSolution();
       if (!sol) continue;
       const hints = buildForSolution(sol, tgt, 150000, 40000);
+      // 入闸复核：独立精确覆盖计数必须恰为 1，否则整题作废重来
+      if (countSolutionsExact(hints, 2) !== 1) continue;
       const n3 = hints.filter(h => h.digits.length === 3).length;
       const score = hints.length * 10 + n3; // 越小越难（越接近目标）
       if (!best || score < best.score) best = { sol, hints, score };
@@ -259,6 +317,6 @@
     };
   }
 
-  global.OutsideGen = { generate, genSolution, countSolutions, allWindows };
+  global.OutsideGen = { generate, genSolution, countSolutions, countSolutionsExact, allWindows };
 })(typeof window !== 'undefined' ? window : globalThis);
 if (typeof module !== 'undefined' && module.exports) module.exports = globalThis.OutsideGen;

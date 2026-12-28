@@ -121,13 +121,16 @@
     }
     function renderLobbyPills() {
       const lp = $('lobby-pills'); if (!lp) return;
-      lp.innerHTML = rule.levels.map((lv, i) => `<button class="lobby-pill ${i === 0 ? 'active' : ''}" data-level="${lv}">${lv}</button>`).join('');
+      const TAG = { '入门': '新手友好', '进阶': '新手友好', '精英': '进阶玩家', '大师': '进阶玩家' };
+      const hasChal = !!$('lobby-challenge');
+      const pillLevels = rule.levels.filter(lv => !(hasChal && /^(每日|每周|每月)/.test(lv)));
+      lp.innerHTML = pillLevels.map((lv, i) => `<button class="lobby-pill ${i === 0 ? 'active' : ''}" data-level="${lv}">${lv}${TAG[lv] ? `<small class="lv-tag">${TAG[lv]}</small>` : ''}</button>`).join('');
       level = rule.levels[0];
     }
     // 难度归一化：挑战按钮带"数独"后缀（每日数独）→ 引擎用的无后缀（每日）
     function normalizeLevel(lv) { return lv ? lv.replace(/数独$/, '') : lv; }
     // 需要走本地题库的难度（对齐需求：困难/每日/周/月 用题库形式，避免实时生成卡 UI）
-    function isBankedLevel(lv) { const n = normalizeLevel(lv); return n === '困难' || n === '每日' || n === '每周' || n === '每月'; }
+    function isBankedLevel(lv) { const n = normalizeLevel(lv); return n === '困难' || n === '入门' || n === '进阶' || n === '精英' || n === '大师' || n === '每日' || n === '每周' || n === '每月'; }
 
     function setupPills() {
       const lp = $('lobby-pills'); if (!lp) return;
