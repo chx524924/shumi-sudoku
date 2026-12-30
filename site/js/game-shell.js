@@ -420,6 +420,48 @@
         paintHonor(head);
       }
 
+      // 「选难度」弹窗：克隆左栏难度按钮（点击代理原按钮开局），点选即关并回到棋盘
+      function openDiffPicker() {
+        var old = document.querySelector('.nd-diff-pop');
+        if (old) { old.remove(); return; }
+        var src = Array.prototype.slice.call(document.querySelectorAll(
+          '#dp-pills button, #dp-challenge button'));
+        if (!src.length) {
+          var dp = document.getElementById('diff-panel');
+          if (dp) dp.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          return;
+        }
+        var pop = document.createElement('div');
+        pop.className = 'nd-diff-pop';
+        pop.innerHTML = '<div class="nd-diff-card" role="dialog" aria-label="选择难度">' +
+          '<div class="nd-diff-head"><span>选择难度（点击即开局）</span>' +
+          '<button type="button" class="nd-diff-close" aria-label="关闭">✕</button></div>' +
+          '<div class="nd-diff-grid"></div></div>';
+        var grid = pop.querySelector('.nd-diff-grid');
+        src.forEach(function (b) {
+          var c = document.createElement('button');
+          c.type = 'button';
+          c.className = 'nd-diff-opt' + (b.classList.contains('active') ? ' active' : '');
+          var name = (b.dataset && b.dataset.level) ||
+            (b.querySelector('.lc-name') && b.querySelector('.lc-name').textContent) ||
+            (b.childNodes[0] && b.childNodes[0].textContent) || b.textContent;
+          var stars = b.querySelector('.mastery-stars');
+          c.innerHTML = '<span></span>' + (stars ? '<small></small>' : '');
+          c.querySelector('span').textContent = String(name).trim();
+          if (stars) c.querySelector('small').textContent = stars.textContent;
+          c.addEventListener('click', function () {
+            pop.remove();
+            b.click();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          });
+          grid.appendChild(c);
+        });
+        pop.addEventListener('click', function (e) {
+          if (e.target === pop || e.target.closest('.nd-diff-close')) pop.remove();
+        });
+        document.body.appendChild(pop);
+      }
+
       function ensure() {
         var head = zoneC.querySelector('.play-head');
         var bars = Array.prototype.slice.call(zoneC.querySelectorAll('.ops-bar'));
@@ -487,12 +529,26 @@
         syncStats(head);
         // 笔记开关吸顶偏移 = 操作栏实际高度（手机端 .notes-dock 用）
         try { document.documentElement.style.setProperty('--play-head-h', head.offsetHeight + 'px'); } catch (e) {}
-        // 笔记开关统一搬到操作栏正下方（zone-c 层）：留在棋盘 overflow 容器里 sticky 会被顶偏/失效
+        // 笔记开关旁「选难度」（不吸顶）：静态行占位 + 笔记 dock 负边距叠回同排，
+        // 滚动时只有笔记开关吸顶，选难度随页面滚走（站长 2026-12-30）
         var docks = ab.querySelectorAll('.notes-dock');
-        if (docks.length) {
-          var dock = docks[docks.length - 1];
-          Array.prototype.forEach.call(docks, function (d) { if (d !== dock) d.remove(); });
-          if (dock.parentNode !== zoneC) zoneC.insertBefore(dock, head.nextSibling);
+        var dock = docks.length ? docks[docks.length - 1] : null;
+        Array.prototype.forEach.call(docks, function (d) { if (d !== dock) d.remove(); });
+        var ndRow = zoneC.querySelector('.nd-row');
+        if (!ndRow) {
+          ndRow = document.createElement('div');
+          ndRow.className = 'nd-row';
+          ndRow.innerHTML = '<span class="nd-spacer" aria-hidden="true"></span>' +
+            '<button type="button" class="nd-diff-btn" id="btn-pick-diff">选难度</button>';
+          ndRow.querySelector('.nd-diff-btn').addEventListener('click', openDiffPicker);
+        }
+        ndRow.classList.toggle('nd-has-notes', !!dock);
+        if (ndRow.parentNode !== zoneC || ndRow.previousSibling !== head) {
+          zoneC.insertBefore(ndRow, head.nextSibling);
+        }
+        // 笔记开关统一搬到操作栏正下方（zone-c 层）：留在棋盘 overflow 容器里 sticky 会被顶偏/失效
+        if (dock && (dock.parentNode !== zoneC || dock.previousSibling !== ndRow)) {
+          zoneC.insertBefore(dock, ndRow.nextSibling);
         }
         // 统计栏搬空后，原来的 .game-header 壳子直接删掉，省下一整行高度
         var gh = ab.querySelector('.game-header');

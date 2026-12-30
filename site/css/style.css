@@ -1962,3 +1962,30 @@ html[data-theme="dark"] .sp-hl-blue{color:#7db4ff}
     background:var(--surface);border:1px solid var(--line);box-shadow:0 8px 24px -14px rgba(21,26,34,.45)}
   body.game-page .notes-dock .mode-toggle{width:184px;height:38px;min-height:38px}
 }
+
+/* 笔记开关旁「选难度」（2026-12-30）：静态行不吸顶，笔记 dock 叠回同排且手机吸顶 */
+.nd-row{display:flex;justify-content:center;align-items:center;gap:8px;margin:6px auto 2px}
+.nd-row .nd-spacer{display:none;width:184px;height:38px;flex:none}
+.nd-row.nd-has-notes .nd-spacer{display:block}
+.nd-diff-btn{width:110px;height:38px;min-height:38px;flex:none;border-radius:12px;cursor:pointer;
+  background:var(--surface-3,var(--surface));border:1px solid var(--line-2,var(--line));color:var(--text);
+  font-family:inherit;font-size:14px;font-weight:700}
+.nd-diff-btn:active{transform:scale(.97)}
+.nd-row + .notes-dock{margin:-52px auto 2px;transform:translateX(-59px);position:relative;z-index:69}
+.nd-diff-pop{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;
+  background:rgba(10,16,28,.45);backdrop-filter:blur(3px);padding:18px;box-sizing:border-box}
+.nd-diff-card{width:min(420px,100%);max-height:82vh;overflow:auto;background:var(--surface);color:var(--text);
+  border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 24px 60px -20px rgba(0,0,0,.5)}
+.nd-diff-head{display:flex;align-items:center;justify-content:space-between;font-weight:900;margin-bottom:12px}
+.nd-diff-close{border:0;background:transparent;color:var(--text);font-size:17px;cursor:pointer;padding:6px}
+.nd-diff-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.nd-diff-opt{min-height:48px;border-radius:11px;cursor:pointer;font-family:inherit;font-size:15px;font-weight:800;
+  background:var(--surface-3,var(--surface));border:1px solid var(--line-2,var(--line));color:var(--text);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:7px}
+.nd-diff-opt small{font-size:10px;color:#e8a020;font-weight:700}
+.nd-diff-opt.active{background:var(--accent,#2563eb);border-color:transparent;color:#fff}
+@media(max-width:860px){
+  body.game-page .nd-row + .notes-dock{position:sticky;top:calc(var(--play-head-h,150px) + 10px);margin-top:-58px}
+  body.game-page .nd-row .nd-spacer{height:44px}
+  body.game-page .nd-diff-btn{height:44px;min-height:44px}
+}
