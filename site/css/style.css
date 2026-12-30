@@ -1990,16 +1990,16 @@ html[data-theme="dark"] .sp-hl-blue{color:#7db4ff}
   /* 笔记开关 / 选难度 / 玩法说明三格同排（无笔记的游戏两格） */
   body.game-page .nd-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
   body.game-page .nd-row.nd-has-notes{grid-template-columns:1.35fr 1fr 1fr}
-  body.game-page .nd-row .nd-spacer{width:auto;height:44px}
-  body.game-page .nd-diff-btn{width:100%;height:44px;min-height:44px}
+  body.game-page .nd-row .nd-spacer{width:auto;height:36px}
+  body.game-page .nd-diff-btn{width:100%;height:36px;min-height:36px}
   body.game-page .nd-row .rules-wrap{min-width:0}
-  body.game-page .nd-row .rules-btn{height:44px;min-height:44px;padding:0 8px;justify-content:center;
+  body.game-page .nd-row .rules-btn{height:36px;min-height:36px;padding:0 8px;justify-content:center;
     gap:5px;border-radius:12px;background:var(--surface-3,var(--surface));
     border:1px solid var(--line-2,var(--line));font-size:14px;white-space:nowrap}
   body.game-page .nd-row .rules-btn-arrow{display:none}
   body.game-page .nd-row .rules-pop{left:auto;right:0;top:calc(100% + 8px);z-index:90}
   /* 笔记 dock 叠回第一格同排、吸顶、大小随格宽固定（滚动不变） */
   body.game-page .nd-row + .notes-dock{position:sticky;top:calc(var(--play-head-h,150px) + 10px);
-    width:calc((100% - 16px) * 1.35 / 3.35);margin:-58px 0 2px;transform:none}
-  body.game-page .nd-row + .notes-dock .mode-toggle{width:100%;font-size:13.5px}
+    width:calc((100% - 16px) * 1.35 / 3.35);margin:-50px 0 2px;transform:none;padding:2px}
+  body.game-page .nd-row + .notes-dock .mode-toggle{width:100%;height:30px;min-height:30px;font-size:13.5px}
 }

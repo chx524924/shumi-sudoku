@@ -495,13 +495,28 @@
           ul.className = 'ops-user';
           ul.href = 'profile.html';
           ul.title = '个人中心';
+          // 未登录时左上是「登录」按钮：进登录/注册弹窗，不进个人中心（档案）
+          ul.addEventListener('click', function (e) {
+            var logged = window.Auth && window.Auth.isLoggedIn
+              ? window.Auth.isLoggedIn()
+              : (function () { try { return localStorage.getItem('shumi_logged_in') === '1'; } catch (err) { return false; } })();
+            if (!logged && window.Auth && window.Auth.open) {
+              e.preventDefault();
+              window.Auth.open().catch(function () {});
+            }
+          });
           head.insertBefore(ul, head.firstChild);
         }
         var userEl = head.querySelector('.ops-user');
         var uname = '';
-        try { uname = localStorage.getItem('shumi_player_name') || ''; } catch (e) {}
-        var utext = uname || '登录';
+        var loggedIn = false;
+        try {
+          uname = localStorage.getItem('shumi_player_name') || '';
+          loggedIn = localStorage.getItem('shumi_logged_in') === '1' && !!uname;
+        } catch (e) {}
+        var utext = loggedIn ? uname : '登录';
         if (userEl.textContent !== utext) userEl.textContent = utext;
+        userEl.title = loggedIn ? '个人中心' : '登录 / 注册';
         var trackLine = head.querySelector('.ops-track-line');
         if (trackLine) {
           var diffEl = trackLine.querySelector('.ops-diff');
