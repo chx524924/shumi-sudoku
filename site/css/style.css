@@ -1887,7 +1887,7 @@ html[data-theme="dark"] .sp-hl-blue{color:#7db4ff}
 .sponsor-card-strip .sponsor-card-no{margin:0}
 @media(max-width:860px){.sponsor-card-strip{flex-wrap:wrap;padding:12px 40px 12px 14px}}
 
-/* 游戏页小字赞助入口（左栏底部 + 右栏榜单卡下，game-shell 注入）：不明显但看得到 */
+/* 游戏页小字赞助入口（左栏底部一处，game-shell 注入）：不明显但看得到 */
 .sponsor-entry{display:block;text-align:center;font-size:12px;line-height:1.6;color:var(--text-3);text-decoration:none;padding:2px 0}
 .sponsor-entry:hover{color:var(--accent);text-decoration:underline}
 
@@ -1998,10 +1998,14 @@ html[data-theme="dark"] .sp-hl-blue{color:#7db4ff}
     border:1px solid var(--line-2,var(--line));font-size:14px;white-space:nowrap}
   body.game-page .nd-row .rules-btn-arrow{display:none}
   body.game-page .nd-row .rules-pop{left:auto;right:0;top:calc(100% + 8px);z-index:90}
-  /* 笔记 dock 叠回第一格同排、吸顶、大小随格宽固定（滚动不变） */
+  /* 笔记行紧凑（2026-12-30 站长截图）：上下只留 6px，不再叠 margin+栏间距 */
+  body.game-page .game-ab .zone-c{gap:6px}
+  body.game-page .nd-row{margin:0 auto}
+  /* 笔记 dock 叠回第一格同排、吸顶、大小随格宽固定（滚动不变）；无外框与同排等高 */
   body.game-page .nd-row + .notes-dock{position:sticky;top:calc(var(--play-head-h,150px) + 10px);
-    width:calc((100% - 16px) * 1.35 / 3.35);margin:-50px 0 2px;transform:none;padding:2px}
-  body.game-page .nd-row + .notes-dock .mode-toggle{width:100%;height:30px;min-height:30px;font-size:13.5px}
+    width:calc((100% - 16px) * 1.35 / 3.35);margin:-42px 0 0;transform:none;padding:0;
+    background:transparent;border:0;box-shadow:none}
+  body.game-page .nd-row + .notes-dock .mode-toggle{width:100%;height:36px;min-height:36px;font-size:13.5px}
 }
 
 /* 手机数独家族数字按钮吸底（2026-12-30）：1-9 键盘固定在吸底广告上方，

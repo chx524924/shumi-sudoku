@@ -204,14 +204,13 @@
         '<a class="gb-brand ly-entry" href="rank.html?g=' + encodeURIComponent(key) + '" title="查看本游戏群英阁">' +
           '<span class="ly-icon">🏆</span><span class="logo-text">群英阁</span>' +
         '</a>' +
-        '<a class="sponsor-entry" href="sponsor.html">赞助支持</a>' +
+        '<a class="sponsor-entry" href="sponsor.html">赞助本站</a>' +
       '</section>' +
       '<section class="zone-c" id="zone-c"></section>' +
       '<section class="zone-d" id="zone-d">' +
         /* D 区顺序：广告位 → 最快榜单 → 进度/快捷键等辅助卡 */
         '<div class="ad-box" id="ad-d"></div>' +
         '<div class="rank-d" id="rank-d"></div>' +
-        '<a class="sponsor-entry" href="sponsor.html">赞助支持</a>' +
         '<div class="side-extra" id="side-extra"></div>' +
       '</section>';
 
