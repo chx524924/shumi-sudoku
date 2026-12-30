@@ -2426,13 +2426,13 @@
       toolsGrid.appendChild(b);
       return b;
     }
-    const undoBtn = mkTool('撤销', 'undo');
-    const eraseBtn = mkTool('擦除', 'erase');
+    const undoBtn = mkTool('撤销', 'undo'); undoBtn.id = 'btn-undo';
+    const eraseBtn = mkTool('擦除', 'erase'); eraseBtn.id = 'btn-erase';
     const hintBtn = mkTool('提示', 'hint', '(0)');
     hintBtn.id = 'btn-hint'; // 接统一额度模块 assist-quota.js
     const checkBtn = mkTool('检查', 'check', '(2)');
     checkBtn.id = 'btn-check';
-    const shareBtn = mkTool('分享', 'share');
+    const shareBtn = mkTool('分享', 'share'); shareBtn.id = 'btn-share';
     shareBtn.addEventListener('click', () => {
       const url = location.origin + location.pathname;
       const label = shareBtn.querySelector('span');
@@ -2443,7 +2443,7 @@
         }).catch(() => {});
       }
     });
-    const setBtn = mkTool('设置', 'gear');
+    const setBtn = mkTool('设置', 'gear'); setBtn.id = 'btn-settings';
     undoBtn.addEventListener('click', undo);
     eraseBtn.addEventListener('click', clearSel);
     hintBtn.addEventListener('click', doHint);
@@ -2464,7 +2464,7 @@
     const newBtn = document.createElement('button');
     newBtn.type = 'button';
     newBtn.className = 'action-btn ops-btn-new';
-    newBtn.textContent = '新谜题';
+    newBtn.textContent = '新游戏';
     newBtn.title = '换一道新题（同难度）';
     newBtn.onclick = () => { if (window.__PC__) window.__PC__.startGame(); };
     toolsRow2.appendChild(newBtn);
@@ -2490,8 +2490,8 @@
     backHome.type = 'button';
     backHome.id = 'btn-ops-back';
     backHome.className = 'action-btn ops-btn-back';
-    backHome.innerHTML = '&larr; 返回大厅';
-    backHome.onclick = () => { if (window.__PC__) window.__PC__.backToLobby(); };
+    backHome.innerHTML = '其他谜题';
+    backHome.onclick = () => { const t = document.getElementById('games-bottom'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
     toolsRow2.appendChild(backHome);
 
     // 输入模式：候选开关（与数独同款 mode-toggle，空格快捷键）
@@ -2500,13 +2500,14 @@
     candToggle.setAttribute('aria-pressed', 'false');
     candToggle.innerHTML = '<span class="tg-dot"></span><span class="tg-label">笔记模式：关</span>';
     candToggle.addEventListener('click', () => setPencil(!pencil));
-    toolsRow2.appendChild(candToggle);
+    candToggle.classList.add('kk-notes-dock');
     const modeHint = document.createElement('span');
     modeHint.className = 'mode-hint';
     modeHint.innerHTML = '按 <kbd>空格</kbd> 切换';
     toolsRow2.appendChild(modeHint);
 
     wrap.insertBefore(tools, scroller);
+    const nd=document.createElement('div');nd.className='notes-dock';nd.appendChild(candToggle);wrap.insertBefore(nd,scroller);
     // 计时器与「退出本局」已搬进操作栏，顶部旧工具栏不再需要
     if (oldBar && oldBar.parentNode) oldBar.style.display = 'none';
 

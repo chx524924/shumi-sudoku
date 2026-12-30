@@ -312,7 +312,7 @@
       newBtn.id = 'btn-new';
       newBtn.className = 'action-btn ops-btn-new';
       newBtn.title = '换一道新题（同难度）';
-      newBtn.innerHTML = '<span>新谜题</span>';
+      newBtn.innerHTML = '<span>新游戏</span>';
       newBtn.onclick = function () {
         if (window.__PC__ && typeof window.__PC__.startGame === 'function') return window.__PC__.startGame();
         var p = document.querySelector('#dp-pills .pill.active, #lobby-pills .lobby-pill.active');
@@ -338,22 +338,28 @@
       backHome.type = 'button';
       backHome.id = 'btn-ops-back';
       backHome.className = 'action-btn ops-btn-back';
-      backHome.innerHTML = '<span>&larr; 返回大厅</span>';
+      backHome.innerHTML = '<span>其他谜题</span>';
       backHome.addEventListener('click', function () {
-        if (typeof window.__SHUMI_LOBBY__ === 'function') return window.__SHUMI_LOBBY__();
-        if (window.__PC__ && typeof window.__PC__.backToLobby === 'function') return window.__PC__.backToLobby();
-        location.href = 'index.html#games';
+        var t = document.getElementById('games-bottom');
+        if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
       row2.appendChild(backHome);
 
       // 笔记模式：只有带候选数的谜题才出现
       var notesBtn = ab.querySelector('#tg-notes');
-      if (notesBtn) row2.appendChild(notesBtn);
+      var notesDock = null;
+      if (notesBtn) {
+        notesDock = document.createElement('div');
+        notesDock.className = 'notes-dock';
+        notesDock.appendChild(notesBtn);
+      }
       var modeHint = ab.querySelector('.mode-hint');
       if (modeHint) row2.appendChild(modeHint);
 
       if (row2.children.length) bar.appendChild(row2);
       host.insertBefore(bar, host.firstChild);
+      // 笔记开关：操作栏正下方、棋盘上方；手机端吸顶在操作栏下（见 style.css .notes-dock）
+      if (notesDock) host.insertBefore(notesDock, bar.nextSibling);
 
       // ===== 计时器统一隐藏：只保留右上角「本局用时」 =====
       var timerEl = ab.querySelector('#timer');
@@ -442,6 +448,36 @@
           head.appendChild(tb);
           if (window.__SHUMI_THEME_SYNC__) window.__SHUMI_THEME_SYNC__();
         }
+        if (!head.querySelector('.ops-user')) {
+          var ul = document.createElement('a');
+          ul.className = 'ops-user';
+          ul.href = 'profile.html';
+          ul.title = '个人中心';
+          head.insertBefore(ul, head.firstChild);
+        }
+        var userEl = head.querySelector('.ops-user');
+        var uname = '';
+        try { uname = localStorage.getItem('shumi_player_name') || ''; } catch (e) {}
+        var utext = uname || '登录';
+        if (userEl.textContent !== utext) userEl.textContent = utext;
+        var trackLine = head.querySelector('.ops-track-line');
+        if (trackLine) {
+          var diffEl = trackLine.querySelector('.ops-diff');
+          if (!diffEl) {
+            diffEl = document.createElement('span');
+            diffEl.className = 'ops-diff';
+            trackLine.appendChild(diffEl);
+          }
+          var act = document.querySelector('#dp-pills .pill.active, #dp-challenge .pill.active, #lobby-pills .lobby-pill.active, #lobby-challenge .lobby-chal.active');
+          var dtext = '';
+          if (act) {
+            dtext = (act.dataset && act.dataset.level) ||
+              (act.querySelector('.lc-name') && act.querySelector('.lc-name').textContent) ||
+              act.textContent || '';
+            dtext = String(dtext).replace(/★[^\s]*/g, '').replace(/\(\d+\)/g, '').trim();
+          }
+          if (diffEl.textContent !== dtext) diffEl.textContent = dtext;
+        }
         if (!head.querySelector('.ops-gname')) {
           var gn = document.createElement('span');
           gn.className = 'ops-gname';
@@ -449,6 +485,15 @@
           head.insertBefore(gn, head.firstChild);
         }
         syncStats(head);
+        // 笔记开关吸顶偏移 = 操作栏实际高度（手机端 .notes-dock 用）
+        try { document.documentElement.style.setProperty('--play-head-h', head.offsetHeight + 'px'); } catch (e) {}
+        // 笔记开关统一搬到操作栏正下方（zone-c 层）：留在棋盘 overflow 容器里 sticky 会被顶偏/失效
+        var docks = ab.querySelectorAll('.notes-dock');
+        if (docks.length) {
+          var dock = docks[docks.length - 1];
+          Array.prototype.forEach.call(docks, function (d) { if (d !== dock) d.remove(); });
+          if (dock.parentNode !== zoneC) zoneC.insertBefore(dock, head.nextSibling);
+        }
         // 统计栏搬空后，原来的 .game-header 壳子直接删掉，省下一整行高度
         var gh = ab.querySelector('.game-header');
         if (gh && !gh.querySelector('.stats')) gh.remove();
@@ -462,7 +507,7 @@
       } catch (e) {}
       setInterval(function () {
         var head = ab.querySelector('.play-head');
-        if (head) syncStats(head);
+        if (head) ensure();
       }, 800);
     })();
 
@@ -836,9 +881,13 @@
   var startTs = null, frozen = null;
   function fmt(s) {
     s = Math.max(0, Math.floor(s));
-    var m = String(Math.floor(s / 60)).padStart(2, '0');
     var ss = String(s % 60).padStart(2, '0');
-    return m + ':' + ss;
+    if (s >= 3600) { // 超1小时切 H:MM:SS，几千上万分钟也不撑宽计时器
+      var h = Math.floor(s / 3600);
+      var mm = String(Math.floor(s % 3600 / 60)).padStart(2, '0');
+      return h + ':' + mm + ':' + ss;
+    }
+    return String(Math.floor(s / 60)).padStart(2, '0') + ':' + ss;
   }
   function displayEl() {
     return document.getElementById('ph-time') || document.getElementById('score');
@@ -868,18 +917,15 @@
       return;
     }
     var b = t.closest('button');
-    if (b && /新游戏|再来一局|重新开始|换一题/.test(b.textContent || '')) setTimeout(reset, 0);
+    if (b && /新游戏|新谜题|再来一局|重新开始|换一题|重来一遍/.test(b.textContent || '')) setTimeout(reset, 0);
   }, true);
   setInterval(function () {
     if (!boardVisible()) return;
     if (startTs == null) { reset(); return; }
     if (wonVisible()) {
       if (frozen == null) frozen = (Date.now() - startTs) / 1000;
-    } else if (frozen != null) {
-      // 通关框被关掉且未点新游戏：继续计时（与引擎行为一致性由成绩侧保证）
-      startTs = Date.now() - frozen * 1000;
-      frozen = null;
     }
+    // 通关后停留在结束时间，不归零、不续走；点新游戏/重来/换难度才 reset
     paint();
   }, 500);
 })();

@@ -46,7 +46,7 @@
     var logic = GAMES.filter(function (g) { return g.group === 'logic'; });
     var sudoku = GAMES.filter(function (g) { return g.group === 'sudoku'; });
     el.innerHTML =
-      '<div class="gb-head"><h2 class="gb-title">换个游戏玩</h2>' +
+      '<div class="gb-head"><h2 class="gb-title">换种谜题解</h2>' +
       '<span class="gb-desc">逻辑数谜 ' + logic.length + ' 款 · 数独家族 ' + sudoku.length + ' 款，点卡片直达</span></div>' +
       '<div class="gb-sub">逻辑数谜</div><div class="gb-grid">' +
       logic.map(function (g) { return card(g, activeKey); }).join('') + '</div>' +
