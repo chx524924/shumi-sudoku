@@ -1890,3 +1890,31 @@ html[data-theme="dark"] .sp-hl-blue{color:#7db4ff}
 /* 游戏页小字赞助入口（左栏底部 + 右栏榜单卡下，game-shell 注入）：不明显但看得到 */
 .sponsor-entry{display:block;text-align:center;font-size:12px;line-height:1.6;color:var(--text-3);text-decoration:none;padding:2px 0}
 .sponsor-entry:hover{color:var(--accent);text-decoration:underline}
+
+/* ===== 手机端 H5 响应式层（2026-12-28）：仅 ≤860px，桌面三栏零影响；ads 容器/loader 不动 ===== */
+@media(max-width:860px){
+  html{-webkit-text-size-adjust:100%}
+  body{-webkit-tap-highlight-color:transparent}
+  input,select,textarea{font-size:16px} /* 防 iOS 聚焦自动放大 */
+  .game-ab{padding:8px 10px 40px;gap:14px}
+  /* 棋盘优先：中栏（操作栏+棋盘）排第一，难度/玩法其次，榜单最后 */
+  .game-ab .zone-c{order:-1}
+  .game-ab .zone-a{order:0}
+  .game-ab .zone-d{order:1;max-height:none;overflow:visible}
+  .game-ab .games-bottom{order:2}
+  .game-ab .game-main{padding:0 0 24px}
+  .game-ab .board-wrap,.game-ab .board-mount{max-width:100%}
+  /* 触控目标 ≥44px */
+  .game-ab button,.game-ab .pill,.game-ab .lobby-pill,.game-ab .lobby-chal{min-height:44px;touch-action:manipulation}
+  .pad button,.numpad button{min-height:52px;font-size:18px;touch-action:manipulation}
+  .board-mount,.sudoku-board,.board-wrap{touch-action:manipulation}
+  /* 难度改两列，少滚屏 */
+  .game-ab .lobby-pills,.game-ab .pills{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .game-ab .lobby-challenge-grid{display:grid;grid-template-columns:1fr;gap:8px}
+  .game-ab .zone-d .ad-box{width:100%}
+  .ops-bar{position:sticky;top:0;z-index:30}
+}
+@media(max-width:420px){
+  .game-ab{padding:6px 6px 36px}
+  .game-ab .lobby-pills,.game-ab .pills{grid-template-columns:1fr 1fr}
+}

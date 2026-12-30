@@ -737,7 +737,24 @@
     .hero-v7 .track-card{min-height:0;padding:22px 24px}
     .hero-v7 .hero-deco-px{right:64px}
     .hero-v7 .track-card.master .hero-deco-px{right:76px}
-  }</style>
+  }
+  /* 手机端 H5（2026-12-28）：顶栏不挤压换行 */
+  @media (max-width:620px){
+    header .wrap{padding:0 12px}
+    .logo{white-space:nowrap;gap:7px;font-size:18px}
+    .logo-svg{width:32px;height:32px}
+    .nav-right{gap:6px;flex:none}
+    #auth-badge{white-space:nowrap}
+    #auth-badge .auth-label{display:none}
+    #track-tag{display:none}
+    .btn-login{white-space:nowrap;padding:0 12px;min-height:40px}
+    .icon-btn{width:40px;height:40px;flex:none}
+    .hero-v7 .hero-stage{display:none} /* 手机首屏直达入口卡，3D 棋盘桌面专属 */
+    .hero-checks{gap:6px 14px}
+    button,a{touch-action:manipulation}
+    input,select{font-size:16px}
+  }
+</style>
 </head>
 <body>
 

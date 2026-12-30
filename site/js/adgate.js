@@ -60,6 +60,9 @@
     window.__SHUMI_ADFREE__ = false;
     loadScript('js/ads.js');
     loadScript('js/sponsor-card.js');
+    // 手机 H5 吸底横幅（独立模块，自带 m 域名+手机宽度守卫；
+    // 赞助去广告时与 ads.js 一起不加载，PC 广告不受影响）
+    loadScript('js/mobile-ads.js');
   }
   function skipAds() {
     state.decided = true;
