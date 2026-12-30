@@ -546,6 +546,18 @@
         if (ndRow.parentNode !== zoneC || ndRow.previousSibling !== head) {
           zoneC.insertBefore(ndRow, head.nextSibling);
         }
+        // 手机端：玩法说明移上来与「选难度」并列（下方难度栏手机端隐藏，见 style.css；
+        // 难度按钮仍在 DOM 里，选难度弹窗克隆/代理点击不受影响）。桌面恢复左栏原位。
+        var rulesWrap = ab.querySelector('.rules-wrap');
+        if (rulesWrap) {
+          var isMobile = window.matchMedia && window.matchMedia('(max-width:860px)').matches;
+          if (isMobile) {
+            if (rulesWrap.parentNode !== ndRow) ndRow.appendChild(rulesWrap);
+          } else if (rulesWrap.parentNode !== ab.querySelector('.zone-a')) {
+            var zoneA = ab.querySelector('.zone-a');
+            zoneA.insertBefore(rulesWrap, ab.querySelector('#diff-panel'));
+          }
+        }
         // 笔记开关统一搬到操作栏正下方（zone-c 层）：留在棋盘 overflow 容器里 sticky 会被顶偏/失效
         if (dock && (dock.parentNode !== zoneC || dock.previousSibling !== ndRow)) {
           zoneC.insertBefore(dock, ndRow.nextSibling);
