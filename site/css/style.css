@@ -2003,3 +2003,19 @@ html[data-theme="dark"] .sp-hl-blue{color:#7db4ff}
     width:calc((100% - 16px) * 1.35 / 3.35);margin:-50px 0 2px;transform:none;padding:2px}
   body.game-page .nd-row + .notes-dock .mode-toggle{width:100%;height:30px;min-height:30px;font-size:13.5px}
 }
+
+/* 手机数独家族数字按钮吸底（2026-12-30）：1-9 键盘固定在吸底广告上方，
+   无广告（无填充/赞助去广告/关卡）时贴屏幕底；桌面仍隐藏（键盘输入） */
+@media(max-width:860px){
+  body.game-page:has(.num-pad){padding-bottom:76px}
+  body.game-page .game-mode .num-pad{
+    display:grid!important;position:fixed;left:0;right:0;
+    bottom:var(--ad-m-h,0px);z-index:80;width:auto;max-width:none;
+    grid-template-columns:repeat(9,1fr);gap:6px;
+    padding:8px 10px max(8px,env(safe-area-inset-bottom,0px));
+    background:var(--surface);border-top:1px solid var(--line);
+    box-shadow:0 -8px 24px -16px rgba(21,26,34,.45);box-sizing:border-box;
+  }
+  body.game-page .game-mode .num-pad:empty{display:none!important}
+  body.game-page .game-mode .num-key{height:52px;min-height:52px;border-radius:10px;touch-action:manipulation}
+}

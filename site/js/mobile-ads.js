@@ -116,9 +116,19 @@
     return { bar: bar, slot: slot, close: close };
   }
 
+  /* 数独数字键盘吸底在广告上方：把广告实际高度写进 --ad-m-h，
+     键盘 bottom 跟随；页脚留白 = 广告高 + 键盘高（无键盘的游戏为 0） */
+  function padHeight() {
+    var pad = document.querySelector('.num-pad');
+    if (!pad || !pad.children.length) return 0;
+    var h = pad.offsetHeight;
+    return h > 0 && getComputedStyle(pad).position === 'fixed' ? h : 0;
+  }
   function syncPadding() {
-    if (els.bar.style.display === 'none') { document.body.style.paddingBottom = ''; return; }
-    document.body.style.paddingBottom = els.bar.offsetHeight + 'px';
+    var adH = els.bar.style.display === 'none' ? 0 : els.bar.offsetHeight;
+    document.documentElement.style.setProperty('--ad-m-h', adH + 'px');
+    var total = adH + padHeight();
+    document.body.style.paddingBottom = total ? total + 'px' : '';
   }
   function showBar() {
     els.bar.style.visibility = 'visible';
@@ -128,7 +138,7 @@
   }
   function hideBar() {
     els.bar.style.display = 'none';
-    document.body.style.paddingBottom = '';
+    syncPadding();
   }
 
   /* ---------- 关闭 → 赞助卡（与 PC sponsor-card.js 同规则） ---------- */
@@ -375,6 +385,9 @@
   function init() {
     if (!document.body) { setTimeout(init, 100); return; }
     els = buildBar();
+    if (window.ResizeObserver) {
+      try { new ResizeObserver(function () { syncPadding(); }).observe(els.bar); } catch (e) {}
+    }
     if (testMode) {
       els.slot.innerHTML =
         '<div style="height:60px;display:flex;align-items:center;justify-content:center;' +
