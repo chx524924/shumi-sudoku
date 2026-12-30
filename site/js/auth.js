@@ -237,14 +237,25 @@
       cid = clientId();
       logged = localStorage.getItem(LS_LOGIN) === '1' || !!getName();
     } catch (e) { return; }
-    if (!logged) { applyPilot(false); return; } // 游客不发请求
+    // 未登录也发一次：主域/m 站共用 Cookie 时服务端会回身份，本域直接认领（登录互通）
     return fetch('/api/session', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'same-origin',
       body: JSON.stringify({ clientId: cid }),
     }).then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (d) { applyPilot(!!(d && d.pilot)); })
+      .then(function (d) {
+        applyPilot(!!(d && d.pilot));
+        if (d && !d.ok && isLoggedIn()) {
+          // 另一域名已退出（服务端解绑）：本域同步退出，避免假登录态
+          try { localStorage.removeItem(LS_NAME); localStorage.removeItem(LS_LOGIN); localStorage.removeItem(LS_UID); } catch (e) {}
+          notifyAuthChange();
+        }
+        if (d && d.ok && d.clientId && d.name && !isLoggedIn()) {
+          try { localStorage.setItem(LS_CLIENT, d.clientId); } catch (e) {}
+          setIdentity(d.name, d.uid || '');
+        }
+      })
       .catch(function () {});
   }
   try { applyPilot(PILOT_LOCAL.indexOf(getName()) >= 0); } catch (e) {}

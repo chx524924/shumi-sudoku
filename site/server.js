@@ -1786,14 +1786,17 @@ function bankWater(){
   // 只认服务端 users 库里的绑定关系，前端传什么昵称都不影响判定。
   if (route === '/api/session' && req.method === 'POST') {
     const b = await readBody(req);
-    const cid = String(b.clientId || '').slice(0, 64);
-    const uid = cid ? uidOfClient(cid) : '';
+    let cid = String(b.clientId || '').slice(0, 64);
+    let uid = cid ? uidOfClient(cid) : '';
+    // 跨域互通：本域 localStorage 还没身份时，认 .51congming.com 共用 Cookie 里的设备号
+    if (!uid) { const cc = playerCookieCid(req); if (cc) { cid = cc; uid = uidOfClient(cc); } }
     const noStore = { 'Cache-Control': 'no-store' };
     if (!uid) {
       return sendJSON(res, 200, { ok: false, pilot: false },
         Object.assign({ 'Set-Cookie': playerCookie(req, '', 0) }, noStore));
     }
-    return sendJSON(res, 200, { ok: true, pilot: isPilotUid(uid) },
+    const u = users.byUid[uid] || {};
+    return sendJSON(res, 200, { ok: true, pilot: isPilotUid(uid), clientId: cid, uid, name: u.name || '' },
       Object.assign({ 'Set-Cookie': playerCookie(req, cid, PLAYER_TTL) }, noStore));
   }
 
@@ -2141,7 +2144,9 @@ function playerCookie(req, cid, maxAge) {
   // 线上反代有时不传 x-forwarded-proto：非本机域名一律按 https 处理
   const secure = (proto === 'https' || req.socket.encrypted || (!isLocal && !proto)) ? '; Secure' : '';
   const val = cid ? cid + '.' + playerSign(cid) : '';
-  return `${PLAYER_COOKIE}=${val}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`;
+  // 主域与 m 子域共用登录：Domain=.51congming.com（本机/其他域名不加）
+  const domain = (host === '51congming.com' || host.endsWith('.51congming.com')) ? '; Domain=.51congming.com' : '';
+  return `${PLAYER_COOKIE}=${val}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${domain}${secure}`;
 }
 function readPlayerCookie(req) {
   const raw = String(req.headers.cookie || '');
@@ -2155,6 +2160,13 @@ function playerUid(req) {
   const cid = raw.slice(0, i), sig = raw.slice(i + 1);
   if (!cid || !safeEqual(sig, playerSign(cid))) return '';
   return uidOfClient(cid); // 设备解绑（退出登录）后 Cookie 立即失效
+}
+function playerCookieCid(req) {
+  const raw = readPlayerCookie(req);
+  const i = raw.lastIndexOf('.');
+  if (i <= 0) return '';
+  const cid = raw.slice(0, i), sig = raw.slice(i + 1);
+  return (cid && safeEqual(sig, playerSign(cid)) && uidOfClient(cid)) ? cid : '';
 }
 function isPilotUid(uid) {
   const u = users.byUid[uid];
@@ -2268,8 +2280,33 @@ ensureUsers(); // 用户库：有则加载，无则由 accounts/players/playlog 
 purgeDirtyLevels(); // 清除历史脏难度记录（数和·简单 等），幂等
 loadCodes();   // 兑换码池
 
+/* 手机主域跳 m 站、桌面 m 站跳回主域（广告位域名对齐 + 登录互通）。
+   只跳页面请求：API/静态资源/验证文件/后台不跳；爬虫不跳保收录；?nomobile=1 可逃逸。 */
+function hostRedirect(req, res, url) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return false;
+  const host = String(req.headers.host || '').split(':')[0].toLowerCase();
+  const isMain = host === '51congming.com' || host === 'www.51congming.com';
+  const isMobileHost = host === 'm.51congming.com';
+  if (!isMain && !isMobileHost) return false;
+  const path = url.pathname;
+  if (path.startsWith('/api/') || /\.(?:js|css|json|xml|txt|svg|png|jpe?g|gif|webp|ico|webmanifest|woff2?)$/i.test(path)) return false;
+  if (path.includes('admin') || path.includes('seo-push')) return false;
+  if (url.searchParams.get('nomobile') === '1') return false;
+  const ua = String(req.headers['user-agent'] || '');
+  if (/bot|crawl|spider|slurp|bingpreview|facebookexternalhit/i.test(ua)) return false;
+  const isMobileUa = /Android.*Mobile|iPhone|iPod|Windows Phone|webOS|BlackBerry|Opera Mini|IEMobile/i.test(ua);
+  let target = '';
+  if (isMain && isMobileUa) target = 'https://m.51congming.com';
+  else if (isMobileHost && !isMobileUa) target = 'https://51congming.com';
+  if (!target) return false;
+  res.writeHead(302, { Location: target + path + url.search, 'Cache-Control': 'no-store', Vary: 'User-Agent' });
+  res.end();
+  return true;
+}
+
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
+  if (hostRedirect(req, res, url)) return;
   if (url.pathname.startsWith('/api/')) {
     handleApi(req, res, url).catch(e => {
       console.error('API error:', e);

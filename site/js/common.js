@@ -36,7 +36,8 @@
       let id = localStorage.getItem('shumi_client_id');
       if (!id) { id = (crypto.randomUUID && crypto.randomUUID()) || ('c' + Date.now() + Math.random().toString(16).slice(2)); localStorage.setItem('shumi_client_id', id); }
       let name = localStorage.getItem('shumi_player_name') || '';
-      return { id: () => id, getName: () => name, setName: (n) => { name = (n || '').trim().slice(0, 16); localStorage.setItem('shumi_player_name', name); } };
+      // id/name 每次读 localStorage：跨域认领身份（auth.js）后立即生效，不用旧缓存
+      return { id: () => localStorage.getItem('shumi_client_id') || id, getName: () => localStorage.getItem('shumi_player_name') || '', setName: (n) => { name = (n || '').trim().slice(0, 16); localStorage.setItem('shumi_player_name', name); } };
     })();
 
     async function apiGet(path) { try { const r = await fetch(path); return r.ok ? await r.json() : null; } catch { return null; } }
