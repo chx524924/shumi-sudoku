@@ -93,8 +93,9 @@ footer a:hover{color:#1d4ed8;text-decoration:underline}
 <p>还没注册本站账号？先注册再兑换，权益记在账号上，换设备也不丢。</p></div>
 </div>
 
-<footer>© 2026 我要聪明 · 51congming.com<br><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">沪ICP备2026058405号</a></footer>
+<footer>© <span class="foot-year">2026</span> 我要聪明 · 51congming.com<br><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">沪ICP备2026058405号</a></footer>
 </div>
+<script>(function(){var y=new Date().getFullYear();document.querySelectorAll('.foot-year').forEach(function(e){e.textContent=y>2026?'2026\u2013'+y:'2026';});})();</script>
 <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){});});}</script>
 </body>
 </html>

@@ -148,11 +148,11 @@
     </div>
   </div>
   <div class="footer-bottom">
-    <span>2026 数谜 ShuMi · 保留所有权利</span>
+    <span><span class="foot-year">2026</span> 数谜 ShuMi · 保留所有权利</span>
     <span><a class="beian" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">沪ICP备2026058405号</a></span>
   </div>
 </footer>
-
+<script>(function(){var y=new Date().getFullYear();document.querySelectorAll('.foot-year').forEach(function(e){e.textContent=y>2026?'2026\u2013'+y:'2026';});})();</script>
   <script>
   if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){});});}
   </script>

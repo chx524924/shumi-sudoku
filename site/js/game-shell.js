@@ -761,7 +761,7 @@
     body.appendChild(ab);
     var foot = document.createElement('footer');
     foot.className = 'site-beian';
-    foot.innerHTML = '© 2026 我要聪明 · <a class="beian" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">沪ICP备2026058405号</a>';
+    var _fy=new Date().getFullYear(); foot.innerHTML = '© '+(_fy>2026?'2026\u2013'+_fy:'2026')+' 我要聪明 · <a class="beian" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">沪ICP备2026058405号</a>';
     body.appendChild(foot);
     if (window.__SHUMI_THEME_SYNC__) window.__SHUMI_THEME_SYNC__();
 
