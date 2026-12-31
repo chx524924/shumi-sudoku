@@ -90,9 +90,21 @@
         if (m.type === 'con') {
           svg.appendChild(el('circle', { cx: x, cy: y, r: 4.5, fill: '#0E9F6E', stroke: '#fff', 'stroke-width': 1.2 }));
         } else {
-          // 字号 16（原 18）：字母半宽约 6px，候选字形距格边约 8px，间隙由约1.3px放宽到约2px，不贴候选数
-          const t = el('text', { x: x, y: y, 'dominant-baseline': 'central', 'font-family': 'Noto Sans SC,sans-serif', 'font-size': 16, 'font-weight': 700, fill: m.type === 'V' ? '#0E9F6E' : '#2563EB', 'text-anchor': 'middle' });
-          t.textContent = m.type; svg.appendChild(t);
+          // V/X 用路径笔画而非文字：SVG text 的 text-anchor/dominant-baseline
+          // 按字体 em 框对齐，字形墨迹实际偏左上，格线穿不过字母中心（站长
+          // 2026-12-31 手机截图指出）。路径以 (x,y) 为几何中心对称绘制，
+          // 格线必过中心点，手机/电脑/任何字体一致。半宽 5、半高 5.5
+          // （约原 16px 字号墨迹大小），不贴候选数。
+          const hw = 5, hh = 5.5;
+          const d = m.type === 'V'
+            ? 'M' + (x - hw) + ' ' + (y - hh) + 'L' + x + ' ' + (y + hh) + 'L' + (x + hw) + ' ' + (y - hh)
+            : 'M' + (x - hw) + ' ' + (y - hh) + 'L' + (x + hw) + ' ' + (y + hh) +
+              'M' + (x + hw) + ' ' + (y - hh) + 'L' + (x - hw) + ' ' + (y + hh);
+          svg.appendChild(el('path', {
+            d: d, fill: 'none', stroke: m.type === 'V' ? '#0E9F6E' : '#2563EB',
+            'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+            'data-vx-mark': m.type
+          }));
         }
       }
     }
