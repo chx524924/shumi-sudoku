@@ -754,6 +754,36 @@
     button,a{touch-action:manipulation}
     input,select{font-size:16px}
   }
+
+  /* 网站事件栏（手机首页，2026-12-31）：桌面隐藏，手机在标题与入口卡之间 */
+  .site-events{display:none}
+  @media (max-width:620px){
+    .hero-v7{padding:4px 0 16px}
+    .hero-v7 h1{font-size:40px;line-height:1.12}
+    .hero-v7 h1 .hero-slogan-sub{font-size:20px;line-height:1.45;margin-top:10px}
+    .site-events{display:block;margin-top:14px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:11px 14px 7px}
+    .site-events h2{font-size:15px;font-weight:900;display:flex;align-items:center;gap:7px;margin:0 0 6px}
+    .site-events h2::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--hero-orange);box-shadow:0 0 0 3px rgba(255,106,26,.18)}
+    .site-events ul{list-style:none;margin:0;padding:0}
+    .site-events li:nth-child(n+4){display:none}
+    .site-events.expanded li:nth-child(n+4){display:flex}
+    .site-events-head{display:flex;align-items:center;justify-content:space-between}
+    .site-events-more{border:none;background:none;color:var(--hero-blue);font-size:12.5px;font-weight:700;padding:2px 0;cursor:pointer}
+    .site-events li{display:flex;gap:9px;align-items:baseline;padding:5px 0;border-top:1px dashed var(--line);font-size:13px;line-height:1.45}
+    .site-events li:first-child{border-top:none}
+    .site-events time{flex:none;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+    .site-events b{color:var(--hero-blue);font-weight:800;white-space:nowrap}
+    [data-theme="dark"] .site-events b{color:#8fb0ff}
+    .hero-v7 .hero-tracks{grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+    .hero-v7 .track-card{min-height:0;padding:13px 14px 12px;border-radius:16px}
+    .hero-v7 .track-card .hero-en{font-size:10px;letter-spacing:.28em}
+    .hero-v7 .track-card .hero-t{font-size:21px;margin:4px 0 3px;gap:6px}
+    .hero-v7 .track-card .hero-t svg{width:22px;height:22px}
+    .hero-v7 .track-card p{font-size:13px;line-height:1.45;padding-bottom:0}
+    .hero-v7 .track-card .hero-badge,.hero-v7 .track-card .hero-scale,.hero-v7 .track-card .hero-deco{display:none}
+    .hero-v7 .track-card::after{display:none}
+    .hero-v7 .hero-checks{margin-top:14px;font-size:13px}
+  }
 </style>
 </head>
 <body>
@@ -788,6 +818,16 @@
   <section class="hero hero-v7">
     <div class="hero-copy">
       <h1>燃烧吧，<span class="hero-hl">大脑</span>！<span class="hero-slogan-sub"><span class="hero-o">几十种</span><span class="hero-b">高质量谜题</span>，<br>每天十分钟，越解越<span class="hero-u">聪明</span>。</span></h1>
+      <!-- 网站事件：每次更新/新游戏上线在此加一条（最新在上），手机首页显示 -->
+      <div class="site-events" aria-label="网站事件">
+        <div class="site-events-head"><h2>网站事件</h2><button class="site-events-more" type="button" aria-expanded="false">更多事件 ▾</button></div>
+        <ul>
+          <li><time>12-31</time><span><b>版本更新v1.30</b>　VX数独棋盘调整</span></li>
+          <li><time>12-30</time><span><b>手机版上线</b>　手机访问自动适配</span></li>
+          <li><time>12-29</time><span><b>对角线数独</b>　七档难度上线</span></li>
+          <li><time>12-28</time><span><b>外提示数独</b>　七档难度上线</span></li>
+        </ul>
+      </div>
       <div class="hero-tracks">
         <button class="track-card rookie" type="button" data-track-card="rookie" aria-pressed="false">
           <span class="hero-deco hero-deco-px" aria-hidden="true"></span>
@@ -1661,6 +1701,9 @@
   function onScroll(){ hint.classList.toggle("hero-hint-hide", window.scrollY>90); }
   window.addEventListener("scroll",onScroll,{passive:true}); onScroll();
 })();
+</script>
+<script>
+(function(){var b=document.querySelector(".site-events-more");if(!b)return;b.addEventListener("click",function(){var box=b.closest(".site-events");var open=box.classList.toggle("expanded");b.textContent=open?"收起 ▴":"更多事件 ▾";b.setAttribute("aria-expanded",open);});})();
 </script>
 <script src="js/auth.js"></script>
 <script src="js/level.js"></script>
