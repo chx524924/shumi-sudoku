@@ -420,6 +420,8 @@
       }
 
       // 「选难度」弹窗：克隆左栏难度按钮（点击代理原按钮开局），点选即关并回到棋盘
+      // 暴露给通关弹窗中间的「选难度」按钮（手机端，站长 2026-12-31），与页面按钮同一效果
+      window.__SHUMI_OPEN_DIFF__ = function () { openDiffPicker(); };
       function openDiffPicker() {
         var old = document.querySelector('.nd-diff-pop');
         if (old) { old.remove(); return; }
