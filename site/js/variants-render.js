@@ -83,10 +83,19 @@
 
     // 2) VX 标记
     if (extras.marks && (t === 'vx' || t === 'consecutive')) {
+      // 格线是左侧/上侧格子的 border（box-sizing:border-box），整条线宽都
+      // 落在公共边的左/上侧：粗宫线 3px 的像素中点在公共边左/上 1.5px，
+      // 细线 1px 在 0.5px（站长 2026-12-31 指出左右宫分割线上的 X 不在
+      // 线宽中点）。标记中心须对齐线宽中点而非公共边本身。线宽是恒定
+      // CSS px，SVG 坐标按棋盘实际宽度换算（540 单位 = overlay 宽）。
+      const ovW = svg.getBoundingClientRect().width || 540;
+      const lineCenter = (divider) => ((divider % 3 === 0 ? 3 : 1) / 2) * (540 / ovW);
       for (const m of extras.marks) {
         const A = rc(m.a), B = rc(m.b);
-        const x = (A.c + B.c) / 2 * CELL + CELL / 2;
-        const y = (A.r + B.r) / 2 * CELL + CELL / 2;
+        let x = (A.c + B.c) / 2 * CELL + CELL / 2;
+        let y = (A.r + B.r) / 2 * CELL + CELL / 2;
+        if (A.r === B.r) x -= lineCenter(Math.max(A.c, B.c)); // 竖线：左移半线宽
+        else y -= lineCenter(Math.max(A.r, B.r));              // 横线：上移半线宽
         if (m.type === 'con') {
           svg.appendChild(el('circle', { cx: x, cy: y, r: 4.5, fill: '#0E9F6E', stroke: '#fff', 'stroke-width': 1.2 }));
         } else {
