@@ -741,22 +741,30 @@
     // 适宽放大（2026-12-15 游戏页标准）：中间列 = 视口 - 左右栏各160 - 间隔36 - 边距10，
     // 含提示区深度一起算，格子尽量大且不横向溢出；小盘封顶避免过大。
     const depthFitR = rowClues.reduce((m, cl) => Math.max(m, cl.length), 1);
-    const availW = Math.max(300, (window.innerWidth || 1440) - 366);
+    const depthFitC = colClues.reduce((m, cl) => Math.max(m, cl.length), 1);
+    // 按棋盘挂载区实宽算格子：左侧提示区 + 棋盘整宽必须一屏看全（20×20 手机端
+    // 旧公式按桌面三栏扣宽、又预留已删除的右侧工具栏，整盘溢出后居中裁掉左侧提示）。
+    const mountW = boardEl.clientWidth || 0;
+    const availW = mountW > 0 ? mountW : Math.max(300, (window.innerWidth || 1440) - 366);
     const cap = C <= 15 ? 34 : C <= 20 ? 34 : C <= 30 ? 30 : 28;
-    // 必须把右侧模式工具栏（margin-left 3格 + 按钮38px + padding 4px）算进总宽：
-    // 旧公式只算提示区+棋盘，25×25 起整盘溢出中间列，board-mount 居中裁掉左侧，
-    // 左侧提示区左护栏（2px 边框）被裁在可视区外且横向滚不回去。
-    const cell = Math.max(12, Math.min(cap, Math.floor((availW - 48) / (C + depthFitR + 3))));
+    const minCell = (window.innerWidth || 1440) <= 860 ? 6 : 12;
+    let cell = Math.max(minCell, Math.min(cap, Math.floor((availW - 6) / (C + depthFitR))));
+    // 手机大盘（50×50 提示深度 13+）：整数格下限 6px 会让整盘宽于挂载区、
+    // 右侧约一列半被裁到屏外（且单指拖动是涂格、滚不回来）。此时按可用宽
+    // 精确适配（小数格宽，提示与格子共用 --cell 仍逐格对齐），整盘一屏看全，
+    // 读提示靠双指放大。只在整数格装不下时触发，其余尺寸不变。
+    if ((window.innerWidth || 1440) <= 860 && (C + depthFitR) * cell + 6 > availW) {
+      cell = Math.floor(((availW - 6) / (C + depthFitR)) * 100) / 100;
+    }
 
     let state = Array.from({ length: R }, () => new Array(C).fill(0)); // 0未知 1黑 2叉
     const rowDone = rowClues.map(cl => new Array(cl.length).fill(false));
     const colDone = colClues.map(cl => new Array(cl.length).fill(false));
     let done = false;
-    let mode = 2; // 1 组合模式, 2 全色模式(默认), 3 X模式
+    let touchTool = 1; // 手机工具：1 涂黑（默认）/ 2 打叉 / 0 恢复空白（再点已选按钮取消）
     let dragActive = false;
     let dragButton = null;
     let dragTarget = null;      // 模式2/3拖动时统一设置的目标状态
-    let dragMode1Action = null; // 模式1拖动时的动作 black/x/clear
     let hoverR = -1, hoverC = -1;
     const UNDO_LIMIT = 10;   // 撤销栈上限：最多可连续撤销 10 步
     const history = [];         // 撤销栈：每次手势（按下→松开）前的棋盘快照
@@ -856,27 +864,142 @@
       }
     }
     grid.appendChild(board);
-    wrap.appendChild(grid);
 
-    // 右侧模式工具栏（离棋盘右侧边缘 3 个格子）
-    const toolbar = document.createElement('div');
-    toolbar.className = 'nm-toolbar';
+    // 棋盘独立缩放视口：双指捏合只放大棋盘（提示区随棋盘一起），页面其他部分不缩放。
+    const zoomViewport = document.createElement('div');
+    zoomViewport.className = 'nm-zoom-viewport';
+    const zoomSizer = document.createElement('div');
+    zoomSizer.className = 'nm-zoom-sizer';
+    const naturalW = (depthR + C) * cell + 6;
+    const naturalH = (depthC + R) * cell + 6;
+    zoomSizer.style.width = naturalW + 'px';
+    zoomSizer.style.height = naturalH + 'px';
+    zoomSizer.appendChild(grid);
+    zoomViewport.appendChild(zoomSizer);
+    wrap.appendChild(zoomViewport);
+
+    // 手机悬浮工具（站长 2027-01-01 定版）：半透明小框悬浮在棋盘上，
+    // 只有小黑方块和 X 两个按钮、无文字；整框可手指拖动（两个一起移动），
+    // 静止 0.5 秒后分层变淡：底色 88%–90% 透明，黑块/X 与边框只略淡；触碰即恢复，选中按钮周边发光。
+    // 再点已选按钮取消选中，此时点格恢复空白。固定像素尺寸，不随棋盘缩放。
+    // 电脑端不显示，鼠标左键涂黑、右键打叉、再点一次删除。
+    const toolDock = document.createElement('div');
+    toolDock.className = 'nm-float-tools';
+    toolDock.setAttribute('role', 'toolbar');
+    toolDock.setAttribute('aria-label', '涂黑或打叉');
     const toolButtons = [];
     const tools = [
-      { key: 1, title: '组合：左键切换黑/X，右键清空', icon: comboIcon() },
-      { key: 2, title: '全色：左键黑/清空，右键X/清空', icon: fillIcon() },
-      { key: 3, title: 'X 模式：左键X/清空，右键黑/清空', icon: xIcon() },
+      { key: 1, label: '涂黑', icon: fillIcon() },
+      { key: 2, label: '打叉', icon: xIcon() },
     ];
     tools.forEach(t => {
       const b = document.createElement('button');
-      b.className = 'nm-tool-btn' + (t.key === mode ? ' active' : '');
-      b.title = t.title;
+      b.type = 'button';
+      b.className = 'nm-float-btn nm-tool-' + t.key + (t.key === touchTool ? ' active' : '');
+      b.setAttribute('aria-label', t.label);
+      b.setAttribute('aria-pressed', t.key === touchTool ? 'true' : 'false');
+      b.title = t.label;
       b.innerHTML = t.icon;
-      b.onclick = () => setMode(t.key);
-      toolbar.appendChild(b);
+      toolDock.appendChild(b);
       toolButtons.push(b);
     });
-    wrap.appendChild(toolbar);
+    wrap.appendChild(toolDock);
+
+    // 悬浮框拖动 + 静止淡出。位置记在本机，下次打开还在原处。
+    let toolIdleTimer = null;
+    let toolDrag = null;
+    let suppressToolClick = false;
+    function wakeToolDock() {
+      toolDock.classList.remove('nm-idle');
+      if (toolIdleTimer) { clearTimeout(toolIdleTimer); toolIdleTimer = null; }
+    }
+    function scheduleToolIdle() {
+      wakeToolDock();
+      toolIdleTimer = setTimeout(() => toolDock.classList.add('nm-idle'), 500);
+    }
+    // 吸底广告栏高度（mobile-ads.js 写入 --ad-m-h）：悬浮框 z-index 850 在
+    // 广告栏 900 之下，拖进广告区会被盖住且位置被记住、刷新也回不来，
+    // 所以钳制下限必须避开广告栏，而不是只避开屏幕底边。
+    function adBarH() {
+      const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ad-m-h'));
+      return isFinite(v) && v > 0 ? v : 0;
+    }
+    function clampToolDock() {
+      if (!toolDock.style.left) return; // 还没拖过：用 CSS 默认位置（右下、广告上方）
+      const w = toolDock.offsetWidth, h = toolDock.offsetHeight;
+      const x = Math.max(4, Math.min(window.innerWidth - w - 4, parseFloat(toolDock.style.left) || 4));
+      const y = Math.max(4, Math.min(window.innerHeight - adBarH() - h - 4, parseFloat(toolDock.style.top) || 4));
+      toolDock.style.left = x + 'px';
+      toolDock.style.top = y + 'px';
+    }
+    try {
+      const saved = JSON.parse(localStorage.getItem('nm-float-pos') || 'null');
+      if (saved && isFinite(saved.x) && isFinite(saved.y)) {
+        toolDock.style.left = saved.x + 'px';
+        toolDock.style.top = saved.y + 'px';
+        toolDock.style.right = 'auto';
+        toolDock.style.bottom = 'auto';
+      }
+    } catch (e) { /* 位置记忆失败不影响使用 */ }
+    if (!toolDock.style.left) {
+      // 没拖过：默认悬浮在棋盘右下角上（不是棋盘下方），之后可任意拖动
+      requestAnimationFrame(() => {
+        if (toolDock.style.left) return;
+        const r = zoomViewport.getBoundingClientRect();
+        const w = toolDock.offsetWidth, h = toolDock.offsetHeight;
+        toolDock.style.left = Math.max(4, r.right - w - 10) + 'px';
+        toolDock.style.top = Math.max(4, Math.min(r.bottom - h - 10, window.innerHeight - adBarH() - h - 4)) + 'px';
+        toolDock.style.right = 'auto';
+        toolDock.style.bottom = 'auto';
+      });
+    }
+    toolDock.addEventListener('pointerdown', e => {
+      wakeToolDock();
+      const rect = toolDock.getBoundingClientRect();
+      toolDrag = { id: e.pointerId, startX: e.clientX, startY: e.clientY, left: rect.left, top: rect.top, moved: false };
+      try { toolDock.setPointerCapture(e.pointerId); } catch (err) {}
+      e.preventDefault();
+    });
+    toolDock.addEventListener('pointermove', e => {
+      if (!toolDrag || e.pointerId !== toolDrag.id) return;
+      const dx = e.clientX - toolDrag.startX, dy = e.clientY - toolDrag.startY;
+      if (!toolDrag.moved && Math.hypot(dx, dy) < 7) return;
+      toolDrag.moved = true;
+      suppressToolClick = true;
+      toolDock.style.left = (toolDrag.left + dx) + 'px';
+      toolDock.style.top = (toolDrag.top + dy) + 'px';
+      toolDock.style.right = 'auto';
+      toolDock.style.bottom = 'auto';
+      clampToolDock();
+      e.preventDefault();
+    });
+    function endToolDrag(e) {
+      if (!toolDrag || e.pointerId !== toolDrag.id) return;
+      const wasMoved = toolDrag.moved;
+      toolDrag = null;
+      if (wasMoved) {
+        try { localStorage.setItem('nm-float-pos', JSON.stringify({ x: parseFloat(toolDock.style.left), y: parseFloat(toolDock.style.top) })); } catch (err) {}
+        setTimeout(() => { suppressToolClick = false; }, 0);
+      } else {
+        // 没拖动 = 点选按钮（pointerdown 已 preventDefault，click 不会再来，这里直接切换）
+        const b = e.target.closest ? e.target.closest('.nm-float-btn') : null;
+        if (b) {
+          const key = b.classList.contains('nm-tool-1') ? 1 : 2;
+          setTouchTool(touchTool === key ? 0 : key);
+        }
+        suppressToolClick = false;
+      }
+      scheduleToolIdle(); // 松手后静止 0.5 秒淡出
+    }
+    toolDock.addEventListener('pointerup', endToolDrag);
+    toolDock.addEventListener('pointercancel', endToolDrag);
+    window.addEventListener('resize', clampToolDock);
+    // 广告填充后才写入 --ad-m-h（也含旧版存下的广告区内位置）：高度一变就把
+    // 悬浮框顶回广告上方；恢复的保存位置同样先钳一次（旋转/换屏防出屏）。
+    const adObserver = new MutationObserver(clampToolDock);
+    adObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
+    if (toolDock.style.left) requestAnimationFrame(clampToolDock);
+    scheduleToolIdle();
     boardEl.appendChild(wrap);
 
     // 历史题统一走棋盘下方的期号下拉框（period.js 分档：免费当前期 / 9.9 近期 / 19.9 全部），
@@ -884,11 +1007,95 @@
 
     document.addEventListener('mouseup', onMouseUp);
     document.addEventListener('touchend', onMouseUp);
+    zoomViewport.addEventListener('pointerdown', onBoardPointerDown);
+    window.addEventListener('pointermove', onBoardPointerMove, { passive: false });
+    window.addEventListener('pointerup', onBoardPointerUp);
+    window.addEventListener('pointercancel', onBoardPointerUp);
+    zoomViewport.addEventListener('wheel', onBoardWheel, { passive: false });
+    document.addEventListener('gesturestart', onGestureStart, { passive: false });
 
-    function setMode(m) {
-      mode = m;
-      toolButtons.forEach((b, i) => b.classList.toggle('active', tools[i].key === mode));
+    function setTouchTool(m) {
+      touchTool = m;
+      toolButtons.forEach((b, i) => {
+        const on = tools[i].key === touchTool;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
     }
+
+    /* ===== 棋盘缩放（只缩棋盘，不缩页面） ===== */
+    let boardScale = 1;
+    const maxBoardScale = Math.max(1.8, Math.min(5, 30 / cell));
+    const touchPointers = new Map();
+    let pinch = null;
+    let suppressTouchMark = false;
+    function setBoardScale(next, clientX, clientY) {
+      const clamped = Math.max(1, Math.min(maxBoardScale, next));
+      if (Math.abs(clamped - boardScale) < 0.001) return;
+      const rect = zoomViewport.getBoundingClientRect();
+      const px = (clientX == null ? rect.left + rect.width / 2 : clientX) - rect.left;
+      const py = (clientY == null ? rect.top + rect.height / 2 : clientY) - rect.top;
+      const contentX = (zoomViewport.scrollLeft + px) / boardScale;
+      const contentY = (zoomViewport.scrollTop + py) / boardScale;
+      boardScale = clamped;
+      zoomSizer.style.width = (naturalW * boardScale) + 'px';
+      zoomSizer.style.height = (naturalH * boardScale) + 'px';
+      grid.style.transform = 'scale(' + boardScale + ')';
+      zoomViewport.scrollLeft = contentX * boardScale - px;
+      zoomViewport.scrollTop = contentY * boardScale - py;
+    }
+    function cancelMarkGesture() {
+      if (pendingSnap) {
+        state = pendingSnap;
+        pendingSnap = null;
+        for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) paint(r, c);
+      }
+      dragActive = false;
+      dragButton = null;
+      dragTarget = null;
+    }
+    function onBoardPointerDown(e) {
+      if (e.pointerType !== 'touch') return;
+      touchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touchPointers.size === 2) {
+        cancelMarkGesture(); // 第二根手指落下 = 缩放，撤销第一根手指刚点的那一格
+        suppressTouchMark = true;
+        const pts = Array.from(touchPointers.values());
+        pinch = {
+          dist: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1,
+          scale: boardScale,
+          midX: (pts[0].x + pts[1].x) / 2,
+          midY: (pts[0].y + pts[1].y) / 2,
+        };
+      }
+    }
+    function onBoardPointerMove(e) {
+      if (e.pointerType !== 'touch' || !touchPointers.has(e.pointerId)) return;
+      touchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (!pinch || touchPointers.size < 2) return;
+      e.preventDefault();
+      const pts = Array.from(touchPointers.values()).slice(0, 2);
+      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+      const midX = (pts[0].x + pts[1].x) / 2;
+      const midY = (pts[0].y + pts[1].y) / 2;
+      setBoardScale(pinch.scale * dist / pinch.dist, midX, midY);
+      zoomViewport.scrollLeft -= midX - pinch.midX; // 双指拖动平移棋盘
+      zoomViewport.scrollTop -= midY - pinch.midY;
+      pinch.midX = midX;
+      pinch.midY = midY;
+    }
+    function onBoardPointerUp(e) {
+      if (e.pointerType !== 'touch') return;
+      touchPointers.delete(e.pointerId);
+      if (touchPointers.size < 2) pinch = null;
+      if (touchPointers.size === 0) suppressTouchMark = false;
+    }
+    function onBoardWheel(e) {
+      if (!e.ctrlKey && !e.metaKey) return; // 普通滚轮照常滚页面，Ctrl/捏合只缩棋盘
+      e.preventDefault();
+      setBoardScale(boardScale * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY);
+    }
+    function onGestureStart(e) { e.preventDefault(); } // iOS 整页捏合缩放关掉，棋盘走上面的双指逻辑
 
     function paint(r, c) {
       const d = cells[r][c];
@@ -918,41 +1125,26 @@
     }
 
     function onTouchStart(r, c, e) {
-      if (done) return;
+      if (done || suppressTouchMark || e.touches.length > 1) return;
       e.preventDefault();
       dragActive = true;
-      dragButton = 'left';
+      dragButton = 'touch';
       pendingSnap = snapshot();
-      applyFirst(r, c, 'left');
+      applyFirst(r, c, 'touch');
     }
 
     function applyFirst(r, c, btn) {
       const cur = state[r][c];
-      if (mode === 1) {
-        if (btn === 'left') {
-          if (cur === 0) { setCell(r, c, 1); dragMode1Action = 'black'; }
-          else if (cur === 1) { setCell(r, c, 2); dragMode1Action = 'x'; }
-          else { setCell(r, c, 0); dragMode1Action = 'clear'; }
-        } else {
-          setCell(r, c, 0); dragMode1Action = 'clear';
-        }
-      } else if (mode === 2) {
-        if (btn === 'left') {
-          dragTarget = cur === 1 ? 0 : 1;
-          setCell(r, c, dragTarget);
-        } else {
-          dragTarget = cur === 2 ? 0 : 2;
-          setCell(r, c, dragTarget);
-        }
-      } else if (mode === 3) {
-        if (btn === 'left') {
-          dragTarget = cur === 2 ? 0 : 2;
-          setCell(r, c, dragTarget);
-        } else {
-          dragTarget = cur === 1 ? 0 : 1;
-          setCell(r, c, dragTarget);
-        }
+      if (btn === 'touch') {
+        // 手机：按悬浮框选中的工具涂黑/打叉；没选中任何工具时点格恢复空白；
+        // 点已是该状态的格子同样恢复空白。拖动时整串统一成这个目标状态。
+        dragTarget = touchTool === 0 ? 0 : (cur === touchTool ? 0 : touchTool);
+      } else {
+        // 电脑：左键涂黑、右键打叉，再点一次删除；点另一键直接换标记。
+        const want = btn === 'left' ? 1 : 2;
+        dragTarget = cur === want ? 0 : want;
       }
+      setCell(r, c, dragTarget);
     }
 
     function highlight(r, c, on) {
@@ -970,13 +1162,7 @@
         highlight(r, c, true);
       }
       if (!dragActive) return;
-      if (mode === 1) {
-        if (dragMode1Action === 'black') setCell(r, c, 1);
-        else if (dragMode1Action === 'x') setCell(r, c, 2);
-        else setCell(r, c, 0);
-      } else {
-        setCell(r, c, dragTarget);
-      }
+      setCell(r, c, dragTarget);
     }
 
     function onMouseLeave(r, c) {
@@ -987,7 +1173,7 @@
     }
 
     function onTouchMove(r, c, e) {
-      if (!dragActive) return;
+      if (!dragActive || suppressTouchMark || e.touches.length > 1) return;
       e.preventDefault();
       const touch = e.touches[0];
       const target = document.elementFromPoint(touch.clientX, touch.clientY);
@@ -1022,7 +1208,6 @@
       dragActive = false;
       dragButton = null;
       dragTarget = null;
-      dragMode1Action = null;
     }
 
     function toggleClue(type, i, idx, span) {
@@ -1132,14 +1317,18 @@
         document.removeEventListener('mouseup', onMouseUp);
         document.removeEventListener('touchend', onMouseUp);
         document.removeEventListener('keydown', onKeyDown);
+        window.removeEventListener('pointermove', onBoardPointerMove);
+        window.removeEventListener('pointerup', onBoardPointerUp);
+        window.removeEventListener('pointercancel', onBoardPointerUp);
+        document.removeEventListener('gesturestart', onGestureStart);
+        window.removeEventListener('resize', clampToolDock);
+        adObserver.disconnect();
+        if (toolIdleTimer) clearTimeout(toolIdleTimer);
         boardEl.innerHTML = '';
       }
     };
   }
 
-  function comboIcon() {
-    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="5" width="8" height="8" fill="currentColor"/><path d="M14 10l4 4m0-4l-4 4"/></svg>';
-  }
   function fillIcon() {
     return '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12"/></svg>';
   }
@@ -1153,7 +1342,7 @@
   global.PuzzleGames['nonogram'] = {
     gameId: 'nonogram',
     title: '数织 Nonogram',
-    desc: '游戏棋盘中的每个格子都需要涂成黑色或标记为X。棋盘每一行或每一列的提示数和该行或该列上每一组相邻的黑色方格的长度以相同顺序一一对应。游戏目标是要找出所有的黑色方格。左击一个方格以涂黑，右击以打叉。按住并拖动来标记多个方格。快捷键：Ctrl+Z 撤销。',
+    desc: '游戏棋盘中的每个格子都需要涂成黑色或标记为X。棋盘每一行或每一列的提示数和该行或该列上每一组相邻的黑色方格的长度以相同顺序一一对应。游戏目标是要找出所有的黑色方格。电脑上左击涂黑、右击打叉，再点一次删除；手机上点棋盘上悬浮的小黑方块或 X 选工具再点格子，再点已选按钮取消、点格恢复空白，悬浮框可拖动。按住拖动可连续标记，双指捏合只放大棋盘。快捷键：Ctrl+Z 撤销。',
     difficulties: [
       { key: '5x5', name: '5x5', R: 5, C: 5 },
       { key: '10x10', name: '10x10', R: 10, C: 10 },

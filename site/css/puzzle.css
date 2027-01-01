@@ -136,14 +136,32 @@ body { margin: 0; background: var(--bg); color: var(--text);
 /* 布局：corner / top clues / left clues / board 四个独立区域，
    提示区不属于棋盘，无网格线；棋盘单独 grid 并支持每 5 格加粗线。 */
 .nonogram-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 0;
+  display: block;
+  width: 100%;
+  max-width: 100%;
   user-select: none;
+  -webkit-user-select: none;
 }
 
+/* 棋盘独立缩放视口：整宽看全提示区+棋盘；放大后在视口内平移，
+   左侧提示永不被居中裁掉（safe center：装得下居中、装不下靠左可滚回） */
+.nm-zoom-viewport {
+  width: 100%;
+  max-width: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: none;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  display: flex;
+  justify-content: safe center;
+  align-items: flex-start;
+}
+.nm-zoom-sizer { position: relative; flex: none; }
+.nm-zoom-sizer .nm-grid { transform-origin: 0 0; }
+
 .nm-grid {
-  display: inline-grid;
+  display: grid;
   /* 轨道尺寸与各区域外框用同一套公式写死，不用 auto：
      auto 时提示区是显式 calc 宽高、棋盘是 shrink-to-fit，
      浏览器缩放/小数像素下两者取整不一致，右/下边框差 1~2px。
@@ -339,30 +357,115 @@ body { margin: 0; background: var(--bg); color: var(--text);
 }
 .nm-cell.done { cursor: default; }
 
-/* 右侧模式工具栏（离棋盘右侧边缘 3 个格子） */
-.nm-toolbar {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-left: calc(var(--cell, 26px) * 3);
-  padding-left: 4px;
+/* 手机悬浮工具（站长 2027-01-01 定版，电脑端隐藏，鼠标左黑右叉）：
+   半透明小框悬浮在棋盘上，只有小黑方块 + X、无文字；整框可拖动；
+   静止 0.5 秒分层变淡（JS 计时加 .nm-idle）：框/按钮底色 88%–90% 透明，
+   小黑方块、X、按钮边框与外圈边框只略淡、仍看得清，触碰恢复；
+   选中按钮周边发光。固定像素，不随棋盘/页面缩放。 */
+.nm-float-tools { display: none; }
+@media (max-width: 860px) {
+  /* 数织棋盘卡不撑 420px 最小高，棋盘紧贴选难度行下方 */
+  .board-wrap:has(.nonogram-wrap) { min-height: 0; }
+  .board-mount:has(.nonogram-wrap) { align-items: flex-start; }
+  .nm-float-tools {
+    display: flex;
+    gap: 6px;
+    position: fixed;
+    right: 14px;
+    bottom: calc(var(--ad-m-h, 0px) + 18px + env(safe-area-inset-bottom, 0px));
+    z-index: 850;
+    padding: 6px;
+    /* 半透明框：底色更透 + 边框 50% 透明，不遮棋盘 */
+    background: rgba(255, 255, 255, .38);
+    border: 1px solid rgba(32, 41, 58, .5);
+    border-radius: 16px;
+    box-shadow: 0 10px 28px -12px rgba(21, 26, 34, .35);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+    box-sizing: border-box;
+    touch-action: none; /* 拖动整框，不触发页面滚动/缩放 */
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: background .28s ease, border-color .28s ease, box-shadow .28s ease;
+  }
+  /* 静止 0.5 秒后分层变淡（不再整框 opacity）：
+     框底色 90% 透明、按钮底色 88% 透明、阴影/模糊基本撤掉；
+     黑块、X、按钮边框、外圈边框只略淡，静止时仍一眼找得到。 */
+  .nm-float-tools.nm-idle {
+    background: rgba(255, 255, 255, .1);
+    border-color: rgba(32, 41, 58, .55);
+    box-shadow: 0 4px 14px -8px rgba(21, 26, 34, .18);
+    backdrop-filter: blur(0);
+    -webkit-backdrop-filter: blur(0);
+  }
+  .nm-float-btn {
+    width: 46px; height: 46px; min-width: 46px; min-height: 46px;
+    border: 1px solid rgba(32, 41, 58, .38);
+    background: rgba(255, 255, 255, .42);
+    border-radius: 12px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    padding: 0;
+    touch-action: none;
+    transition: background .28s ease, border-color .28s ease, box-shadow .28s ease;
+  }
+  .nm-float-tools.nm-idle .nm-float-btn {
+    background: rgba(255, 255, 255, .12);
+    border-color: rgba(32, 41, 58, .55);
+  }
+  .nm-float-btn svg {
+    width: 22px; height: 22px; pointer-events: none;
+    opacity: 1; transition: opacity .28s ease;
+  }
+  .nm-float-tools.nm-idle .nm-float-btn svg { opacity: .68; }
+  /* 静止时选中发光也收一档，但仍能看出当前选的是哪个 */
+  .nm-float-tools.nm-idle .nm-float-btn.nm-tool-1.active {
+    border-color: rgba(29, 78, 216, .75);
+    box-shadow: 0 0 0 2px rgba(29, 78, 216, .38), 0 0 12px 3px rgba(29, 78, 216, .38), inset 0 0 6px rgba(29, 78, 216, .18);
+  }
+  .nm-float-tools.nm-idle .nm-float-btn.nm-tool-2.active {
+    border-color: rgba(225, 29, 72, .75);
+    box-shadow: 0 0 0 2px rgba(225, 29, 72, .38), 0 0 12px 3px rgba(225, 29, 72, .38), inset 0 0 6px rgba(225, 29, 72, .18);
+  }
+  .nm-float-btn.nm-tool-1 { color: #20293a; } /* 小黑方块 */
+  .nm-float-btn.nm-tool-2 { color: #e11d48; } /* X */
+  /* 选中：周边发光（黑块宝蓝光、X 玫瑰红光），不靠底色区分 */
+  .nm-float-btn.nm-tool-1.active {
+    border-color: #1d4ed8;
+    box-shadow: 0 0 0 2px rgba(29, 78, 216, .55), 0 0 16px 5px rgba(29, 78, 216, .65), inset 0 0 8px rgba(29, 78, 216, .35);
+  }
+  .nm-float-btn.nm-tool-2.active {
+    border-color: #e11d48;
+    box-shadow: 0 0 0 2px rgba(225, 29, 72, .55), 0 0 16px 5px rgba(225, 29, 72, .65), inset 0 0 8px rgba(225, 29, 72, .35);
+  }
+  /* 深色下棋盘格仍是白底：悬浮框默认就压在白棋盘上，黑块若变白会白压白
+     消失、白色边框同样看不见。故图标/边框保持深色（与浅色一致），再加一圈
+     白色外晕，拖到深色页面区时也找得到。 */
+  html[data-theme="dark"] .nm-float-tools {
+    background: rgba(21, 26, 34, .38);
+    border-color: rgba(32, 41, 58, .6);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, .45), 0 10px 28px -12px rgba(0, 0, 0, .6);
+  }
+  html[data-theme="dark"] .nm-float-tools.nm-idle {
+    background: rgba(21, 26, 34, .1);
+    border-color: rgba(32, 41, 58, .6);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, .4), 0 4px 14px -8px rgba(0, 0, 0, .5);
+  }
+  html[data-theme="dark"] .nm-float-btn {
+    background: rgba(255, 255, 255, .12);
+    border-color: rgba(32, 41, 58, .55);
+  }
+  html[data-theme="dark"] .nm-float-tools.nm-idle .nm-float-btn {
+    background: rgba(255, 255, 255, .1);
+    border-color: rgba(32, 41, 58, .55);
+  }
+  html[data-theme="dark"] .nm-float-btn svg {
+    filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, .95)) drop-shadow(0 0 1px rgba(255, 255, 255, .95));
+  }
+  html[data-theme="dark"] .nm-float-tools.nm-idle .nm-float-btn svg { opacity: .78; }
+  html[data-theme="dark"] .nm-float-btn.nm-tool-1 { color: #20293a; }
 }
-.nm-tool-btn {
-  width: 38px;
-  height: 38px;
-  border: 1px solid var(--line);
-  background: var(--panel);
-  color: var(--text-2);
-  border-radius: 8px;
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  transition: background .12s, border-color .12s, color .12s;
-}
-.nm-tool-btn:hover { border-color: var(--accent); color: var(--text); }
-.nm-tool-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
-.nm-tool-btn svg { width: 18px; height: 18px; }
 
 /* 小屏适配 */
 @media (max-width: 860px) {
@@ -399,6 +502,18 @@ body { margin: 0; background: var(--bg); color: var(--text);
 .sponsor-desc { font-size: 13px; line-height: 1.7; color: var(--text-2, #9aa6b6); margin: 0 0 18px; }
 .sponsor-actions { display: flex; gap: 10px; justify-content: center; }
 .sponsor-actions .btn { flex: 1; }
+
+/* 深色主题提示区：提示数字/封口线原本是深色、落在深色页面底上完全看不见
+   （棋盘格保持白底不变）。数字改浅色、封口与每5格粗线改蓝灰；悬停高亮的
+   暖黄底上数字仍用深色。 */
+html[data-theme="dark"] .nm-col-clue span,
+html[data-theme="dark"] .nm-row-clue span { color: #e8ecf4; }
+html[data-theme="dark"] .nm-col-clue.highlight span,
+html[data-theme="dark"] .nm-row-clue.highlight span { color: #151a22; }
+html[data-theme="dark"] .nm-top-clues,
+html[data-theme="dark"] .nm-left-clues { border-color: #7d8ea8; }
+html[data-theme="dark"] .nm-col-clue.thick-r { box-shadow: inset -2px 0 0 #7d8ea8; }
+html[data-theme="dark"] .nm-row-clue.thick-b { box-shadow: inset 0 -2px 0 #7d8ea8; }
 
 /* 数织 X 标记：深色主题下更亮一档（棋盘格底色不变，保证两主题都醒目） */
 html[data-theme="dark"] .nm-cell.marked { background: #4c1120; }

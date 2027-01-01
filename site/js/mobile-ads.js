@@ -116,7 +116,7 @@
     return { bar: bar, slot: slot, close: close };
   }
 
-  /* 数独数字键盘吸底在广告上方：把广告实际高度写进 --ad-m-h，
+  /* 吸底键盘/工具栏在广告上方：把广告实际高度写进 --ad-m-h，
      键盘 bottom 跟随；页脚留白 = 广告高 + 键盘高（无键盘的游戏为 0） */
   function padHeight() {
     var pad = document.querySelector('.num-pad');
