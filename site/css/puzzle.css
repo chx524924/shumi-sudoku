@@ -301,7 +301,13 @@ body { margin: 0; background: var(--bg); color: var(--text);
   height: calc(var(--rows, 10) * var(--cell, 26px) + 4px);
   border: 2px solid #20293a;
   background: #fff;
+  position: relative;
 }
+
+/* 每 5 格粗网格线：画在每格自己的右/下沿（见下方 .nm-cell.thick-r/.thick-b），
+   与提示列/行共用同一条轨道边界。不能用棋盘级 repeating 渐变叠加层：
+   手机格宽是小数像素，渐变周期取整与提示区逐格轨道取整不一致，
+   粗线会与提示区错开，且最右/最下还会与外框叠成双倍宽。 */
 
 .nm-cell {
   border-right: 1px solid #ccd4e2;
@@ -315,18 +321,47 @@ body { margin: 0; background: var(--bg); color: var(--text);
 
 .nm-cell:nth-child(-n+var(--cols)) { border-top: none; }
 
+/* 粗线贴本格右/下沿内侧 2px，与提示区 .nm-col-clue.thick-r /
+   .nm-row-clue.thick-b（inset 阴影）同位置同宽度，逐像素对齐贯通：
+   - 不能只靠 border：站长手机上棋盘内粗线整片不见、提示区却在；
+   - 不能 border+阴影同画：两者相邻不重叠，拼成 4px 宽、错开提示线 2px；
+   - 不能只用 inset 阴影：阴影只到 padding box，每行交界处被 1px 细边框
+     截断，50×50 时粗线成虚线。
+   故用格内渐变贴边画满整格（含边框区），该侧 border 撤掉。
+   黑格内缩留白边、X 居中，都压不住边缘的线。 */
+/* 另一侧的 1px 细线也用渐变画并撤 border：border 画在背景之上，
+   会在每行/列交界把粗线截出 1px 断口（50×50 成虚线）。 */
 .nm-cell.thick-r {
-  border-right-width: 2px;
-  border-right-color: #20293a;
+  border-right: none;
+  border-bottom: none;
+  background-image:
+    linear-gradient(to left, #20293a 0, #20293a 2px, transparent 2px),
+    linear-gradient(to top, #ccd4e2 0, #ccd4e2 1px, transparent 1px);
+  background-origin: border-box;
+  background-clip: border-box;
+  background-repeat: no-repeat;
 }
 .nm-cell.thick-b {
-  border-bottom-width: 2px;
-  border-bottom-color: #20293a;
+  border-bottom: none;
+  border-right: none;
+  background-image:
+    linear-gradient(to top, #20293a 0, #20293a 2px, transparent 2px),
+    linear-gradient(to left, #ccd4e2 0, #ccd4e2 1px, transparent 1px);
+  background-origin: border-box;
+  background-clip: border-box;
+  background-repeat: no-repeat;
+}
+.nm-cell.thick-r.thick-b {
+  background-image:
+    linear-gradient(to left, #20293a 0, #20293a 2px, transparent 2px),
+    linear-gradient(to top, #20293a 0, #20293a 2px, transparent 2px);
 }
 
-/* 悬停高亮：当前行、列以及对应提示区（加深 + 暖琥珀色，明显区别于蓝色棋盘与白色填充） */
+/* 悬停高亮：当前行、列以及对应提示区（暖琥珀色，区别于白色填充）。
+   用底色不用 inset 阴影：阴影盖在粗线渐变之上会把粗线染黄。
+   #ffefbe = 原 rgba(255,233,168,.75) 叠白底的等效色。 */
 .nm-cell.highlight {
-  box-shadow: inset 0 0 0 1000px rgba(255,233,168,.75);
+  background-color: #ffefbe;
 }
 .nm-col-clue.highlight,
 .nm-row-clue.highlight {
@@ -338,7 +373,8 @@ body { margin: 0; background: var(--bg); color: var(--text);
    内缩随格子大小走（小格 1px、大格至多 3px），微圆角；
    格线与每 5 格粗线在白边外仍完整可见，X/高亮不受影响 */
 .nm-cell.filled {
-  background: #fff;
+  /* 只写 background-color：background 简写会清掉粗线渐变图层 */
+  background-color: #fff;
   --nm-inset: clamp(1px, calc(var(--cell, 26px) * 0.08), 3px);
 }
 .nm-cell.filled::before {
@@ -348,7 +384,10 @@ body { margin: 0; background: var(--bg); color: var(--text);
   background: #20293a;
   border-radius: 2px;
 }
-.nm-cell.marked { background: #ffe4e6; }
+.nm-cell.marked { background-color: #ffe4e6; }
+/* 高亮行/列里的黑格、X 格同样染暖黄（等效原阴影叠色），粗线渐变不受影响 */
+.nm-cell.filled.highlight { background-color: #ffefbe; }
+.nm-cell.marked.highlight { background-color: #ffe8b8; }
 .nm-cell.marked::after {
   content: "✕";
   color: #e11d48;
@@ -516,7 +555,8 @@ html[data-theme="dark"] .nm-col-clue.thick-r { box-shadow: inset -2px 0 0 #7d8ea
 html[data-theme="dark"] .nm-row-clue.thick-b { box-shadow: inset 0 -2px 0 #7d8ea8; }
 
 /* 数织 X 标记：深色主题下更亮一档（棋盘格底色不变，保证两主题都醒目） */
-html[data-theme="dark"] .nm-cell.marked { background: #4c1120; }
+html[data-theme="dark"] .nm-cell.marked { background-color: #4c1120; }
+html[data-theme="dark"] .nm-cell.marked.highlight { background-color: #ffe8b8; }
 html[data-theme="dark"] .nm-cell.marked::after { color: #ff4d6d; }
 html[data-theme="dark"] .nm-col-clue span.done,
 html[data-theme="dark"] .nm-row-clue span.done {
