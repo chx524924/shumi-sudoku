@@ -218,8 +218,8 @@
     async onSolved(mistakes) {
       this.stopTimer();
       const time = Math.floor((Date.now() - this.startTs) / 1000);
-      // 通关不弹覆盖框：在棋盘上方显示「上传记录 / 新游戏」按钮条；
-      // 同时对已登录玩家静默自动上传成绩，确保今日/本周/本月榜即时更新。
+      // 通关弹出统一祝贺框；成绩自动记录，不在弹窗里显示「上传记录/已记录」按钮
+      // （站长 2027-01-01：记录成绩是最基本的，不用显示出来）。
       this._pending = { time, mistakes };
       this._uploaded = false;
       this.showWinBar(time, mistakes);
@@ -229,18 +229,11 @@
       this.autoUpload();
     },
 
-    // 已登录玩家：通关后静默自动上榜（不打扰）；游客保持手动（点「上传记录」登录后上传）
+    // 通关后自动记录成绩（不显示按钮）：已登录静默上榜；
+    // 游客与数独家族一致，弹登录/注册，成功后自动记录。
     async autoUpload() {
       if (this._uploaded || !this._pending) return;
-      if (!(window.Auth && Auth.isLoggedIn() && Auth.getName())) return; // 游客不弹登录，留给按钮
-      const identity = { name: Auth.getName(), clientId: Auth.clientId() };
-      const ok = await this._submitScore(identity, this._pending.time, this._pending.mistakes);
-      if (ok) {
-        const btn = this._winBar && this._winBar.querySelector('[data-act="extra"]');
-        if (btn) { btn.textContent = '已记录 ✓'; btn.disabled = true; }
-        this.loadRank();
-        this.renderPlaylog();
-      }
+      await this.uploadRecord();
     },
 
     // 共用：确保有会话并提交成绩，返回是否成功
@@ -256,14 +249,13 @@
       return false;
     },
 
-    // 通关：统一祝贺条（棋盘上方），数织额外提供「上传记录」
+    // 通关：统一祝贺框，按钮只有新游戏（手机另有选难度/其他谜题，见 winbar.js）
     showWinBar(time, mistakes) {
       const wrap = this.el.boardWrap;
       if (!wrap || !window.WinBar) return;
       this._winBar = window.WinBar.show(wrap, {
         time: time,
         mistakes: mistakes,
-        extraBtn: { label: '上传记录', onClick: (btn) => this.uploadRecord(btn) },
         onAgain: () => this.startGame(),
       });
     },
@@ -273,8 +265,8 @@
       this._winBar = null;
     },
 
-    // 手动上传成绩（补传/重试）：未登录先弹登录/注册，成功后自动继续上传
-    async uploadRecord(btn) {
+    // 自动记录成绩：未登录先弹登录/注册，成功后自动继续上传（全程不显示按钮）
+    async uploadRecord() {
       if (this._uploaded || !this._pending) return;
       const { time, mistakes } = this._pending;
       let identity = null;
@@ -288,15 +280,11 @@
           this.refreshIdentity();
         }
       }
-      if (!identity) return; // 游客取消登录：按钮保持可点，可稍后再传
-      if (btn) { btn.disabled = true; btn.textContent = '上传中…'; }
+      if (!identity) return; // 游客取消登录：本局不记录
       const ok = await this._submitScore(identity, time, mistakes);
       if (ok) {
-        if (btn) { btn.textContent = '已记录 ✓'; btn.disabled = true; }
         this.loadRank();
         this.renderPlaylog();
-      } else {
-        if (btn) { btn.disabled = false; btn.textContent = '上传失败，点击重试'; }
       }
     },
 

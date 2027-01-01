@@ -51,7 +51,8 @@
     + '.wb-actions .btn-primary{background:#1d4ed8;border-color:#1d4ed8;color:#fff}'
     + '.wb-actions .btn-primary:hover{background:#1e40af}'
     + '.wb-confetti{position:fixed;inset:0;z-index:1201;pointer-events:none}'
-    + '@media (max-width:860px){.wb-card{padding:28px 18px 22px}.wb-actions{gap:8px}.wb-actions .btn{padding:11px 14px;font-size:14px}}'
+    + '@media (max-width:860px){.wb-card{padding:28px 18px 22px}.wb-actions{flex-wrap:nowrap;gap:8px;width:100%}'
+    + '.wb-actions .btn{flex:1 1 0;min-width:0;box-sizing:border-box;padding:11px 2px;font-size:14px;white-space:nowrap;text-align:center}}'
     + '@media (prefers-color-scheme:dark){.wb-card{background:rgba(30,41,59,.94);border-color:rgba(125,180,255,.25)}'
     + '.wb-title{color:#f1f5f9}.wb-praise{color:#cbd5e1}.wb-stat{background:rgba(125,180,255,.1)}'
     + '.wb-stat .v{color:#7db4ff}.wb-actions .btn{background:#1e293b;color:#e2e8f0;border-color:#475569}}';
