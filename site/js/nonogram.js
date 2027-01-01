@@ -956,7 +956,12 @@
     toolDock.addEventListener('pointerdown', e => {
       wakeToolDock();
       const rect = toolDock.getBoundingClientRect();
-      toolDrag = { id: e.pointerId, startX: e.clientX, startY: e.clientY, left: rect.left, top: rect.top, moved: false };
+      // 必须在 pointerdown 时记下按的是哪个按钮：下面 setPointerCapture 后，
+      // pointerup 的 e.target 会被改投到外框 toolDock 本身（指针捕获的规范行为），
+      // 到抬起时再 e.target.closest('.nm-float-btn') 永远是 null，X 就选不中
+      // （黑块是默认选中所以看不出来，真机 2027-01-01 夜里发现）。
+      const btn = e.target.closest ? e.target.closest('.nm-float-btn') : null;
+      toolDrag = { id: e.pointerId, startX: e.clientX, startY: e.clientY, left: rect.left, top: rect.top, moved: false, btn };
       try { toolDock.setPointerCapture(e.pointerId); } catch (err) {}
       e.preventDefault();
     });
@@ -976,15 +981,16 @@
     function endToolDrag(e) {
       if (!toolDrag || e.pointerId !== toolDrag.id) return;
       const wasMoved = toolDrag.moved;
+      const btn = toolDrag.btn;
       toolDrag = null;
       if (wasMoved) {
         try { localStorage.setItem('nm-float-pos', JSON.stringify({ x: parseFloat(toolDock.style.left), y: parseFloat(toolDock.style.top) })); } catch (err) {}
         setTimeout(() => { suppressToolClick = false; }, 0);
-      } else {
-        // 没拖动 = 点选按钮（pointerdown 已 preventDefault，click 不会再来，这里直接切换）
-        const b = e.target.closest ? e.target.closest('.nm-float-btn') : null;
-        if (b) {
-          const key = b.classList.contains('nm-tool-1') ? 1 : 2;
+      } else if (e.type === 'pointerup') {
+        // 没拖动 = 点选按钮（pointerdown 已 preventDefault，click 不会再来，这里直接切换）。
+        // 用 pointerdown 时记下的按钮，不能用 e.target（已被指针捕获改投到外框）。
+        if (btn) {
+          const key = btn.classList.contains('nm-tool-1') ? 1 : 2;
           setTouchTool(touchTool === key ? 0 : key);
         }
         suppressToolClick = false;

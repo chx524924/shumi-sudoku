@@ -1964,7 +1964,9 @@ html[data-theme="dark"] .sp-hl-blue{color:#7db4ff}
   body.game-page .notes-dock .mode-toggle{width:184px;height:38px;min-height:38px}
 }
 
-/* 笔记开关旁「选难度」（2026-12-30）：静态行不吸顶，笔记 dock 叠回同排且手机吸顶 */
+/* 笔记开关旁「选难度」（2026-12-30）：静态行不吸顶，笔记 dock 叠回同排且手机吸顶。
+   电脑版复原（2027-01-01）：笔记回操作栏第二行，「选难度」行只在手机端出现 */
+@media(min-width:861px){body.game-page .nd-row{display:none}}
 .nd-row{display:flex;justify-content:center;align-items:center;gap:8px;margin:6px auto 2px}
 .nd-row .nd-spacer{display:none;width:184px;height:38px;flex:none}
 .nd-row.nd-has-notes .nd-spacer{display:block}

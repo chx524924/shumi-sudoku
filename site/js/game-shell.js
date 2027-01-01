@@ -545,38 +545,61 @@
         syncStats(head);
         // 笔记开关吸顶偏移 = 操作栏实际高度（手机端 .notes-dock 用）
         try { document.documentElement.style.setProperty('--play-head-h', head.offsetHeight + 'px'); } catch (e) {}
-        // 笔记开关旁「选难度」（不吸顶）：静态行占位 + 笔记 dock 负边距叠回同排，
-        // 滚动时只有笔记开关吸顶，选难度随页面滚走（站长 2026-12-30）
-        var docks = ab.querySelectorAll('.notes-dock');
-        var dock = docks.length ? docks[docks.length - 1] : null;
-        Array.prototype.forEach.call(docks, function (d) { if (d !== dock) d.remove(); });
-        var ndRow = zoneC.querySelector('.nd-row');
-        if (!ndRow) {
-          ndRow = document.createElement('div');
-          ndRow.className = 'nd-row';
-          ndRow.innerHTML = '<span class="nd-spacer" aria-hidden="true"></span>' +
-            '<button type="button" class="nd-diff-btn" id="btn-pick-diff">选难度</button>';
-          ndRow.querySelector('.nd-diff-btn').addEventListener('click', openDiffPicker);
-        }
-        ndRow.classList.toggle('nd-has-notes', !!dock);
-        if (ndRow.parentNode !== zoneC || ndRow.previousSibling !== head) {
-          zoneC.insertBefore(ndRow, head.nextSibling);
-        }
-        // 手机端：玩法说明移上来与「选难度」并列（下方难度栏手机端隐藏，见 style.css；
-        // 难度按钮仍在 DOM 里，选难度弹窗克隆/代理点击不受影响）。桌面恢复左栏原位。
+        // 笔记开关位置分端（站长 2027-01-01 复原电脑版）：
+        // 电脑（>860px）：笔记塞回操作栏第二行（新游戏/重来一遍/其他谜题之后），
+        //   不再有栏下笔记行，也没有「选难度」按钮（左栏选难度照旧）；
+        // 手机（≤860px）：笔记吸顶在操作栏下，与「选难度」「玩法说明」同排（2026-12-30 模板不变）。
+        var isMobile = window.matchMedia && window.matchMedia('(max-width:860px)').matches;
+        var notesToggle = ab.querySelector('#tg-notes') || ab.querySelector('.kk-candtoggle');
         var rulesWrap = ab.querySelector('.rules-wrap');
-        if (rulesWrap) {
-          var isMobile = window.matchMedia && window.matchMedia('(max-width:860px)').matches;
-          if (isMobile) {
-            if (rulesWrap.parentNode !== ndRow) ndRow.appendChild(rulesWrap);
-          } else if (rulesWrap.parentNode !== ab.querySelector('.zone-a')) {
-            var zoneA = ab.querySelector('.zone-a');
-            zoneA.insertBefore(rulesWrap, ab.querySelector('#diff-panel'));
+        var docks = ab.querySelectorAll('.notes-dock');
+        if (!isMobile) {
+          // 玩法说明恢复左栏原位（可能还挂在手机 nd-row 里，先搬走再删行）
+          if (rulesWrap && rulesWrap.parentNode !== ab.querySelector('.zone-a')) {
+            var zoneA0 = ab.querySelector('.zone-a');
+            if (zoneA0) zoneA0.insertBefore(rulesWrap, ab.querySelector('#diff-panel'));
           }
-        }
-        // 笔记开关统一搬到操作栏正下方（zone-c 层）：留在棋盘 overflow 容器里 sticky 会被顶偏/失效
-        if (dock && (dock.parentNode !== zoneC || dock.previousSibling !== ndRow)) {
-          zoneC.insertBefore(dock, ndRow.nextSibling);
+          var oldRow = zoneC.querySelector('.nd-row');
+          if (oldRow) oldRow.remove();
+          if (notesToggle) {
+            var row2 = head.querySelector('.ops-bar .ops-row-2');
+            if (row2 && notesToggle.parentNode !== row2) {
+              var mh = row2.querySelector('.mode-hint');
+              if (mh) row2.insertBefore(notesToggle, mh);
+              else row2.appendChild(notesToggle);
+            }
+          }
+          Array.prototype.forEach.call(docks, function (d) { d.remove(); });
+        } else {
+          // 笔记开关旁「选难度」（不吸顶）：静态行占位 + 笔记 dock 负边距叠回同排，
+          // 滚动时只有笔记开关吸顶，选难度随页面滚走（站长 2026-12-30）
+          var dock = docks.length ? docks[docks.length - 1] : null;
+          Array.prototype.forEach.call(docks, function (d) { if (d !== dock) d.remove(); });
+          if (!dock && notesToggle) {
+            // 从电脑版缩回手机宽度：笔记还在操作栏里，重新建 dock 搬出来
+            dock = document.createElement('div');
+            dock.className = 'notes-dock';
+            dock.appendChild(notesToggle);
+          }
+          var ndRow = zoneC.querySelector('.nd-row');
+          if (!ndRow) {
+            ndRow = document.createElement('div');
+            ndRow.className = 'nd-row';
+            ndRow.innerHTML = '<span class="nd-spacer" aria-hidden="true"></span>' +
+              '<button type="button" class="nd-diff-btn" id="btn-pick-diff">选难度</button>';
+            ndRow.querySelector('.nd-diff-btn').addEventListener('click', openDiffPicker);
+          }
+          ndRow.classList.toggle('nd-has-notes', !!dock);
+          if (ndRow.parentNode !== zoneC || ndRow.previousSibling !== head) {
+            zoneC.insertBefore(ndRow, head.nextSibling);
+          }
+          // 手机端：玩法说明移上来与「选难度」并列（下方难度栏手机端隐藏，见 style.css；
+          // 难度按钮仍在 DOM 里，选难度弹窗克隆/代理点击不受影响）。
+          if (rulesWrap && rulesWrap.parentNode !== ndRow) ndRow.appendChild(rulesWrap);
+          // 笔记开关统一搬到操作栏正下方（zone-c 层）：留在棋盘 overflow 容器里 sticky 会被顶偏/失效
+          if (dock && (dock.parentNode !== zoneC || dock.previousSibling !== ndRow)) {
+            zoneC.insertBefore(dock, ndRow.nextSibling);
+          }
         }
         // 统计栏搬空后，原来的 .game-header 壳子直接删掉，省下一整行高度
         var gh = ab.querySelector('.game-header');
