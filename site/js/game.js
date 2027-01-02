@@ -65,6 +65,7 @@
   let checksLeft = 9999; // 检查额度归服务端（assist-quota.js），本地不设限
   let mistakes = 0;
   let elapsed = 0, timerId = null;
+  let resumeStartTs = 0, resumePeriodKey = '', resumeRec = null; // 断点续玩：墙钟开局戳/所属期/恢复记录
   let cellEls = [];
   let gameStarted = false;       // 是否已进入游戏状态
   let notesMode = false;         // 笔记模式：false=确认模式(填确定数字)，true=笔记模式(填候选铅笔数)
@@ -124,11 +125,17 @@
   let sessionId = null;
   async function startPlaylog() {
     sessionId = null;
-    const pk = (window.Period && Period.modeOf(level)) ? Period.key(level) : '';
+    // 断点续玩：恢复局续接原会话（保额度/辅助判定），失败才新开
+    if (resumeRec && window.ResumePlay) {
+      sessionId = await ResumePlay.resumeSession(resumeRec) || null;
+      if (sessionId) { ResumePlay.saveNow(false); return; }
+    }
+    const pk = resumePeriodKey || ((window.Period && Period.modeOf(level)) ? Period.key(level) : '');
     const st = await apiPost('/api/playlog/start', {
       clientId: CLIENT.id(), name: CLIENT.getName() || '', level, game: 'sudoku', periodKey: pk, puzzleKey: (window.Mastery ? Mastery.puzzleKeyOf(puzzle) : ''),
     });
     if (st && st.ok) sessionId = st.id;
+    if (window.ResumePlay) ResumePlay.saveNow(false);
   }
   async function finishRecording() {
     let identity;
@@ -141,7 +148,7 @@
     updateProfileUI();
     if (!identity) return null;
     if (!sessionId) {
-      const pk = (window.Period && Period.modeOf(level)) ? Period.key(level) : '';
+      const pk = resumePeriodKey || ((window.Period && Period.modeOf(level)) ? Period.key(level) : '');
       const st = await apiPost('/api/playlog/start', { clientId: identity.clientId, name: identity.name, level, game: 'sudoku', periodKey: pk, puzzleKey: (window.Mastery ? Mastery.puzzleKeyOf(puzzle) : '') });
       if (st && st.ok) sessionId = st.id;
     }
@@ -261,7 +268,7 @@
     const token = (rankTokens.get(el) || 0) + 1; rankTokens.set(el, token); // 同容器防并发错乱，不同容器互不作废
     markRankLevel(el, level);
     // 补 game 过滤（此前连 game 都没带）+ 按当前难度过滤；每日/周/月再按期号过滤
-    const pk = (window.Period && Period.modeOf(level)) ? Period.key(level) : '';
+    const pk = resumePeriodKey || ((window.Period && Period.modeOf(level)) ? Period.key(level) : '');
     const data = await apiGet(`/api/board?period=${tab || 'day'}&game=sudoku&level=${encodeURIComponent(level)}&clientId=${encodeURIComponent(CLIENT.id())}` + (pk ? `&periodKey=${encodeURIComponent(pk)}` : ''));
     if (!data || !data.board || rankTokens.get(el) !== token) return;
     const list = data.board.slice(0, 10);
@@ -314,23 +321,36 @@
 
   let newGameToken = 0;
   // keepPuzzle=true：「重来一遍」——沿用同一道题，只清空填写 / 计时 / 撤销 / 提示次数
-  function newGame(lv, keepPuzzle) {
+  // resumeOpts: {forceNew 新游戏/重来清档 | explicitPeriod 日期下拉选期直接续}
+  async function newGame(lv, keepPuzzle, resumeOpts) {
+    resumeOpts = resumeOpts || {};
     if (lv) level = lv;
     if (currentLevelEl) currentLevelEl.textContent = level;
-    // 同步棋盘下方「题目日期」下拉框（非日/周/月难度自动隐藏）
     if (window.Period) Period.sync(level);
-
-    // 题库未加载完先等它（ensure 有 5s 超时兜底），避免首局/切档退回随机生成、
-    // 周期题出现「同日不同题」；等待期间切了档则作废本次开局
-    if (!keepPuzzle && window.Bank && Bank._cache[Bank.cacheKey('sudoku', level)] === undefined) {
-      const tok = ++newGameToken, waitLevel = level;
-      Bank.ensure('sudoku', waitLevel).then(() => {
-        if (tok === newGameToken && level === waitLevel) newGame(waitLevel);
+    const tok = ++newGameToken, waitLevel = level;
+    // 断点续玩决策（普通直接恢复 / 周期弹窗选旧期或本期）
+    let decision = { action: 'fresh', periodKey: (window.Period && Period.modeOf(level)) ? Period.key(level) : '' };
+    if (window.ResumePlay) {
+      decision = await ResumePlay.decide({
+        game: 'sudoku', level, periodKey: decision.periodKey,
+        forceNew: !!resumeOpts.forceNew, explicitPeriod: !!resumeOpts.explicitPeriod,
+        freshOnly: !!resumeOpts.freshOnly, restart: !!resumeOpts.restart,
       });
-      return;
+      if (tok !== newGameToken || level !== waitLevel) return; // 等待期间切了档，作废
+    }
+    resumeRec = decision.action === 'restore' ? decision.record : null;
+    resumePeriodKey = decision.periodKey || '';
+    if (resumePeriodKey && window.Period && Period.setKey) Period.setKey(resumePeriodKey);
+    // 题库未加载完先等它，避免首局/切档退回随机生成（恢复局题面在存档里，不用等）
+    if (!keepPuzzle && !resumeRec && window.Bank && Bank._cache[Bank.cacheKey('sudoku', level)] === undefined) {
+      await Bank.ensure('sudoku', waitLevel);
+      if (tok !== newGameToken || level !== waitLevel) return;
     }
 
-    if (!keepPuzzle) {
+    if (resumeRec && resumeRec.puzzle) {
+      puzzle = resumeRec.puzzle.puzzle.slice();
+      solution = resumeRec.puzzle.solution.slice();
+    } else if (!keepPuzzle) {
       try {
         // 周期档按所选期号精确取题（不用 Period.pick：它在所选历史期缺题时会
         // 退回当期题，历史期号下会挂错题）；题库只含未来期，当前/历史期缺题
@@ -373,9 +393,19 @@
     mistakes = 0;
     hintsLeft = 3;
     checksLeft = 9999;
-    elapsed = 0;
     history = [];
     errorCells.clear();
+    // 墙钟：恢复局开局戳不变（含离线），新局从现在计
+    resumeStartTs = resumeRec ? resumeRec.startTs : Date.now();
+    elapsed = Math.max(0, Math.floor((Date.now() - resumeStartTs) / 1000));
+    if (resumeRec && resumeRec.state) {
+      const st = resumeRec.state;
+      if (Array.isArray(st.board) && st.board.length === 81) board = st.board.slice();
+      if (Array.isArray(st.given) && st.given.length === 81) given = st.given.slice();
+      if (Array.isArray(st.hintFlag) && st.hintFlag.length === 81) hintFlag = st.hintFlag.slice();
+      if (Array.isArray(st.notes) && st.notes.length === 81) notes = st.notes.map(a => new Set(a || []));
+      mistakes = resumeRec.mistakes || 0;
+    }
 
     // 关闭弹窗
     overlay.classList.remove('show');
@@ -395,11 +425,33 @@
     buildBoard();
     buildLabels();
     renderAll();
-    // 棋盘完整显示即开始计时（不再等第一次输入）
     stopTimer();
-    timerEl.textContent = '00:00';
+    timerEl.textContent = window.ResumePlay ? ResumePlay.fmtElapsed(elapsed) : '00:00';
     startTimer();
-    startPlaylog(); // 记录本局游玩日志（开始时间 / 难度），通关时补全
+    if (resumeRec && window.ResumePlay) {
+      ResumePlay.toast('已恢复未完成对局，已用时 ' + ResumePlay.fmtElapsed(elapsed) + '（含离线）');
+    }
+    if (window.ResumePlay) {
+      ResumePlay.setContext({
+        game: 'sudoku', level, periodKey: resumePeriodKey, startTs: resumeStartTs,
+        checksUsed: resumeRec ? resumeRec.checksUsed : 0,
+        hintsUsed: resumeRec ? resumeRec.hintsUsed : 0,
+        serialize: () => finished ? null : {
+          puzzle: { puzzle: puzzle.slice(), solution: solution.slice() },
+          state: { board: board.slice(), given: given.slice(), hintFlag: hintFlag.slice(),
+                   notes: notes.map(s => Array.from(s)) },
+          puzzleKey: (window.Mastery ? Mastery.puzzleKeyOf(puzzle) : ''),
+        },
+        getSessionId: () => sessionId || '',
+        getMistakes: () => mistakes,
+        isFinished: () => finished,
+        onAbandon: () => {
+          if (window.Period && Period.modeOf(level) && Period.restore) Period.restore();
+          newGame(level, false, { freshOnly: true });
+        },
+      });
+    }
+    startPlaylog(); // 记录/续接本局游玩日志，通关时补全
     // 题目入库：登记全局唯一题目 ID（供后续按 ID 重玩 / 收费回放）
     if (window.PuzzleBank) PuzzleBank.register('sudoku', level, { puzzle, solution });
     // 19.9 逻辑提示：登记当前盘面 provider（实时算，不点格不给数）
@@ -686,13 +738,14 @@
   /* ---------- 计时 / 结算 ---------- */
   function startTimer() {
     clearInterval(timerId);
-    timerId = setInterval(() => {
-      elapsed++;
-      const m = String(Math.floor(elapsed / 60)).padStart(2, '0');
-      const s = String(elapsed % 60).padStart(2, '0');
-      timerEl.textContent = `${m}:${s}`;
+    const paint = () => {
+      elapsed = Math.max(0, Math.floor((Date.now() - resumeStartTs) / 1000)); // 墙钟含离线
+      timerEl.textContent = window.ResumePlay ? ResumePlay.fmtElapsed(elapsed)
+        : String(Math.floor(elapsed / 60)).padStart(2, '0') + ':' + String(elapsed % 60).padStart(2, '0');
       if (!finished) updateStats();
-    }, 1000);
+    };
+    timerId = setInterval(paint, 1000);
+    paint();
   }
 
   function stopTimer() { clearInterval(timerId); timerId = null; }
@@ -706,6 +759,8 @@
   async function win() {
     finished = true;
     stopTimer();
+    elapsed = Math.max(0, Math.floor((Date.now() - resumeStartTs) / 1000));
+    if (window.ResumePlay) ResumePlay.clearCurrent(); // 通关清档
 
     // 记录到个人数据（本地，仅用于个人回顾）
     recordGame(level, elapsed, mistakes, true);
@@ -717,7 +772,7 @@
       window.WinBar.show(wrap, {
         time: elapsed,
         mistakes: mistakes,
-        onAgain: () => newGame(),
+        onAgain: () => newGame(level, false, { forceNew: true }),
         onHome: () => { location.href = 'variants.html'; },
         homeLabel: '返回大厅',
       });
@@ -801,17 +856,18 @@
   document.getElementById('btn-check')?.addEventListener('click', checkAll);
 
   /* 新游戏按钮（侧栏——游戏中直接换一局） */
-  document.getElementById('btn-new')?.addEventListener('click', () => newGame());
+  document.getElementById('btn-new')?.addEventListener('click', () => newGame(level, false, { forceNew: true }));
+  window.__SHUMI_NEW_GAME__ = () => newGame(level, false, { forceNew: true });
 
   /* 重来一遍：同一道题重新开始（清空填写 / 计时 / 撤销 / 提示次数） */
   function restartSame() {
     if (window.WinBar) WinBar.clear(document.querySelector('.board-wrap') || document.body);
-    if (!puzzle || !puzzle.length) { newGame(); return; }
-    newGame(level, true);
+    if (!puzzle || !puzzle.length) { newGame(level, false, { forceNew: true }); return; }
+    newGame(level, true, { forceNew: true, restart: true });
   }
   window.__SHUMI_RESTART__ = restartSame;
   // 日期选择框切换期号后：同一难度重新开一局（按所选期号取固定题）
-  window.__SHUMI_NEW_LEVEL__ = () => newGame(level);
+  window.__SHUMI_NEW_LEVEL__ = () => newGame(level, false, { explicitPeriod: true });
 
   /* 再来一局（弹窗内） */
   const btnAgain = document.getElementById('btn-again');
@@ -820,7 +876,7 @@
       e.preventDefault();
       e.stopPropagation();
       overlay.classList.remove('show');
-      requestAnimationFrame(() => { newGame(); });
+      requestAnimationFrame(() => { newGame(level, false, { forceNew: true }); });
     });
   }
 

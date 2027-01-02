@@ -525,7 +525,13 @@
     drawBridges();
 
     function destroy() { if (container.parentNode) container.parentNode.removeChild(container); }
-    return { destroy };
+    return { puzzle, destroy,
+      serialize() { if (done) return null; return { cur: cur.slice() }; },
+      restoreState(st) {
+        if (!st || !Array.isArray(st.cur)) return;
+        for (let e = 0; e < cur.length; e++) cur[e] = st.cur[e] || 0;
+        drawBridges();
+      } };
   }
 
   function injectStyle() {

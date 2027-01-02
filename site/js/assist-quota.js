@@ -186,6 +186,8 @@
     paint: paint,
     // hint-ui 预检后自行扣次时回写服务端 quota，保持徽标口径一致
     setQuota: function (q) { if (q) { quota = q; paint(); } },
+    // 断点续玩：续接原开局会话（额度/辅助判定以服务端原记录为准，不重置）
+    setSession: function (id, q) { if (id) { sessionId = id; finished = false; } if (q) quota = q; paint(); },
     get quota() { return quota; },
     get sessionId() { return sessionId; },
   };

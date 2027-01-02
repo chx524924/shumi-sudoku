@@ -258,6 +258,89 @@ function linkClient(uid, clientId) {
   rebuildClientIndex();
 }
 
+/* ============ 断点续玩进度（账号存档，2027-01-02 站长规格）============
+ * 每游戏每难度一份；周期难度按期各一份、永不过期（不做任何过期清理，
+ * 未完成旧期保留至完成/主动放弃时由前端 DELETE）。
+ * 存 data/progress.json（0600 原子写，同 users.json 方式），结构：
+ *   { version:1, byUid: { uid: { key: record } } }
+ * record 与前端 js/resume.js 同构。游客进度只存本机 localStorage，不进服务端；
+ * 登录后前端按 updatedAt 新者合并上推。登出不清。
+ * 防滥用：游戏白名单、单条大小/每人条数/总量上限、字段类型与范围校验、
+ * key 必须与 game|levelKey|periodKey 一致、updatedAt 不得超前（防伪造新者覆盖）。
+ */
+const PROGRESS_FILE = path.join(DATA_DIR, 'progress.json');
+const PROGRESS_GAMES = new Set([
+  'sudoku', 'genius', 'killer', 'vx', 'outside', 'consecutive', 'nonconsecutive',
+  'jigsaw', 'diagonal', 'pyramid', 'pyramid-diag', 'honeycomb', 'windoku',
+  'window-diag', 'nonogram', 'kakuro', 'thermometers', 'slant', 'lightup',
+  'slitherlink', 'bridges',
+]);
+const PROGRESS_MAX_RECORD_BYTES = 384 * 1024; // 数和每月 62x62 题面最大，留足余量
+const PROGRESS_MAX_PER_USER = 600;            // 21 游戏 × 难度 + 周期旧期
+const PROGRESS_MAX_TOTAL_BYTES = 16 * 1024 * 1024;
+let progressStore = { byUid: {} };
+try {
+  if (fs.existsSync(PROGRESS_FILE)) {
+    const o = JSON.parse(fs.readFileSync(PROGRESS_FILE, 'utf8'));
+    if (o && o.byUid && typeof o.byUid === 'object') progressStore = { byUid: o.byUid };
+  }
+} catch (e) { console.error('读取断点续玩进度失败，使用空存档:', e.message); }
+let progressSaveTimer = null;
+function saveProgress() {
+  if (progressSaveTimer) return;
+  progressSaveTimer = setTimeout(() => {
+    progressSaveTimer = null;
+    try {
+      if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+      const tmp = PROGRESS_FILE + '.tmp';
+      fs.writeFileSync(tmp, JSON.stringify({ version: 1, byUid: progressStore.byUid }), { mode: 0o600 });
+      fs.renameSync(tmp, PROGRESS_FILE);
+      try { fs.chmodSync(PROGRESS_FILE, 0o600); } catch {}
+    } catch (e) { console.error('断点续玩进度写盘失败:', e.message); }
+  }, 300);
+}
+function progressNormLevel(level) {
+  return String(level || '').trim().replace(/\s+/g, ' ')
+    .replace(/(每日|每周|每月)(数独|谜题)/g, '$1');
+}
+// 校验并归一一条进度记录；不合法返回 { error }，合法返回 { record }
+function validateProgressRecord(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { error: 'record 必须是对象' };
+  const game = String(raw.game || '');
+  if (!PROGRESS_GAMES.has(game)) return { error: 'game 不在白名单' };
+  const level = String(raw.level || '').slice(0, 32);
+  if (!level) return { error: 'level 必填' };
+  const levelKey = progressNormLevel(level);
+  const periodKey = String(raw.periodKey || '');
+  // 期号不补零（2027-1-2），与 period.js 一致
+  if (periodKey && !/^\d{4}(-\d{1,2}(-\d{1,2})?|-W\d{1,2})$/.test(periodKey)) return { error: 'periodKey 格式不对' };
+  const key = game + '|' + levelKey + '|' + periodKey;
+  if (raw.key !== key) return { error: 'key 与 game/level/periodKey 不一致' };
+  const now = Date.now();
+  const startTs = Math.floor(Number(raw.startTs) || 0);
+  const updatedAt = Math.floor(Number(raw.updatedAt) || 0);
+  if (!(startTs > 1577836800000 && startTs <= now + 5 * 60 * 1000)) return { error: 'startTs 不合法' };
+  if (!(updatedAt >= startTs - 5 * 60 * 1000 && updatedAt <= now + 5 * 60 * 1000)) return { error: 'updatedAt 不合法' };
+  if (!raw.state || typeof raw.state !== 'object') return { error: 'state 必填' };
+  const intIn = (v, max) => Math.max(0, Math.min(max, Math.floor(Number(v) || 0)));
+  const record = {
+    v: 1, key, game, level, levelKey, periodKey,
+    puzzleKey: /^[A-Za-z0-9_-]{0,64}$/.test(String(raw.puzzleKey || '')) ? String(raw.puzzleKey || '') : '',
+    puzzle: raw.puzzle != null ? raw.puzzle : null,
+    state: raw.state,
+    mistakes: intIn(raw.mistakes, 100000),
+    checksUsed: intIn(raw.checksUsed, 100000),
+    hintsUsed: intIn(raw.hintsUsed, 100000),
+    assisted: intIn(raw.checksUsed, 100000) > 0 || intIn(raw.hintsUsed, 100000) > 0,
+    sessionId: /^[A-Za-z0-9-]{0,64}$/.test(String(raw.sessionId || '')) ? String(raw.sessionId || '') : '',
+    startTs, updatedAt,
+  };
+  const bytes = Buffer.byteLength(JSON.stringify(record), 'utf8');
+  if (bytes > PROGRESS_MAX_RECORD_BYTES) return { error: '单条进度过大', code: 413 };
+  record._bytes = bytes;
+  return { record };
+}
+
 // 把该设备上「未登录时」产生的成绩并入账号（幂等，只动 g_ 前缀）
 function claimGuestRecords(uid, clientId) {
   if (!uid || !clientId) return 0;
@@ -1827,6 +1910,83 @@ function bankWater(){
     data.playlog.push(entry);
     saveData();
     return sendJSON(res, 200, { ok: true, id: entry.id, quota: quotaOf(entry) });
+  }
+
+  // 断点续玩：续接原开局会话（恢复棋盘时保检查/提示已用与纯净/辅助判定）。
+  // 校验：会话未完成，且归属当前设备或当前登录账号（换设备登录续玩时把
+  // 会话 clientId 改绑当前设备，后续 assist 的 client 一致性校验才过）。
+  if (route === '/api/playlog/resume' && req.method === 'POST') {
+    const b = await readBody(req);
+    const clientId = String(b.clientId || '').slice(0, 64);
+    const entry = data.playlog.find(e => e.id === String(b.id || ''));
+    if (!entry) return sendJSON(res, 404, { ok: false, error: 'session not found' });
+    if (entry.completed) return sendJSON(res, 200, { ok: false, error: 'already completed', quota: quotaOf(entry) });
+    const uid = uidOfClient(clientId);
+    const owns = entry.clientId === clientId || (uid && entry.uid === uid);
+    if (!owns) return sendJSON(res, 403, { ok: false, error: 'client mismatch' });
+    if (entry.clientId !== clientId) entry.clientId = clientId;
+    if (uid) entry.uid = uid;
+    saveData();
+    return sendJSON(res, 200, {
+      ok: true, id: entry.id, quota: quotaOf(entry),
+      checksUsed: Number(entry.checksUsed) || 0,
+      hintsUsed: Number(entry.hintsUsed) || 0,
+      assisted: isAssisted(entry), startTs: entry.startTs,
+      game: entry.game, level: entry.level, periodKey: entry.periodKey || '',
+    });
+  }
+
+  // 断点续玩进度（账号存档）：GET 按游戏取 / PUT 存一条 / DELETE 删一条。
+  // 鉴权一律 uidOfClient(clientId)，未登录 401（游客进度只存本机）。
+  if (route === '/api/progress' && req.method === 'GET') {
+    const clientId = (url.searchParams.get('clientId') || '').slice(0, 64);
+    const uid = uidOfClient(clientId);
+    if (!uid) return sendJSON(res, 401, { ok: false, error: '请先登录' });
+    const game = url.searchParams.get('game') || '';
+    if (game && !PROGRESS_GAMES.has(game)) return sendJSON(res, 400, { ok: false, error: 'game 不在白名单' });
+    const mine = progressStore.byUid[uid] || {};
+    const records = Object.values(mine)
+      .filter(r => !game || r.game === game)
+      .map(r => { const c = Object.assign({}, r); delete c._bytes; return c; });
+    return sendJSON(res, 200, { ok: true, records }, { 'Cache-Control': 'no-store' });
+  }
+  if (route === '/api/progress' && req.method === 'PUT') {
+    const b = await readBody(req);
+    const clientId = String(b.clientId || '').slice(0, 64);
+    const uid = uidOfClient(clientId);
+    if (!uid) return sendJSON(res, 401, { ok: false, error: '请先登录' });
+    const v = validateProgressRecord(b.record);
+    if (v.error) return sendJSON(res, v.code || 400, { ok: false, error: v.error });
+    const rec = v.record;
+    if (!progressStore.byUid[uid]) progressStore.byUid[uid] = {};
+    const mine = progressStore.byUid[uid];
+    const old = mine[rec.key];
+    // 同键只接受不旧于现有记录的写入（多设备合并取 updatedAt 新者）
+    if (old && (old.updatedAt || 0) > rec.updatedAt) {
+      return sendJSON(res, 200, { ok: true, kept: 'server', updatedAt: old.updatedAt });
+    }
+    if (!old && Object.keys(mine).length >= PROGRESS_MAX_PER_USER) {
+      return sendJSON(res, 413, { ok: false, error: '存档条数已达上限' });
+    }
+    let total = rec._bytes - (old ? (old._bytes || 0) : 0);
+    for (const k of Object.keys(mine)) total += mine[k]._bytes || 0;
+    if (total > PROGRESS_MAX_TOTAL_BYTES) {
+      return sendJSON(res, 413, { ok: false, error: '存档总大小已达上限' });
+    }
+    mine[rec.key] = rec;
+    saveProgress();
+    return sendJSON(res, 200, { ok: true, key: rec.key, updatedAt: rec.updatedAt });
+  }
+  if (route === '/api/progress' && req.method === 'DELETE') {
+    const b = await readBody(req);
+    const clientId = String(b.clientId || '').slice(0, 64);
+    const uid = uidOfClient(clientId);
+    if (!uid) return sendJSON(res, 401, { ok: false, error: '请先登录' });
+    const key = String(b.key || '').slice(0, 128);
+    const mine = progressStore.byUid[uid] || {};
+    const existed = !!mine[key];
+    if (existed) { delete mine[key]; saveProgress(); }
+    return sendJSON(res, 200, { ok: true, deleted: existed });
   }
 
   // 检查/提示扣次：客户端点按钮后先来这里扣，ok 才真正执行检查/提示。

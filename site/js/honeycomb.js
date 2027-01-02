@@ -331,6 +331,7 @@
     let errorCells = new Set();
     const UNDO_LIMIT = 10;   // 撤销栈上限：最多可连续撤销 10 步
     let history = [], finished = false, hintsLeft = 3, mistakes = 0, elapsed = 0, timerId = null;
+    let resumeStartTs = 0, resumePeriodKey = '', resumeRec = null, newGameToken = 0; // 断点续玩
     let notesMode = false, gameStarted = false, currentRankTab = 'day';
     let cellEls = [], numEls = [], noteEls = [];
 
@@ -394,7 +395,7 @@
       const tk = (rankTokens.get(el) || 0) + 1; rankTokens.set(el, tk);
       markRankLevel(el, level);
       // 补 game 过滤（此前连 game 都没带，会把其他游戏的纪录混进来）+ 按当前难度过滤
-      const _pk = (window.Period && Period.modeOf(level)) ? Period.key(level) : '';
+      const _pk = resumePeriodKey || ((window.Period && Period.modeOf(level)) ? Period.key(level) : '');
       const data = await apiGet(`/api/board?period=${tab || 'day'}&game=honeycomb&level=${encodeURIComponent(level)}&clientId=${encodeURIComponent(CLIENT.id())}` + (_pk ? `&periodKey=${encodeURIComponent(_pk)}` : ''));
       if (!data || !data.board || rankTokens.get(el) !== tk) return;
       const list = data.board.slice(0, 10);
@@ -545,14 +546,19 @@
     }
     function undo() { if (!history.length || finished) return; const s = history.pop(); board = s.board; notes = s.notes; given = s.given; hintFlag = s.hintFlag; for (let i = 0; i < N; i++) updateCell(i); renderPad(); updateHighlights(); updateStats(); }
     function checkAll() { if (finished) return; if (window.CheckLimit && !window.CheckLimit.use()) return; for (let i = 0; i < N; i++) if (!given[i] && board[i] !== 0 && board[i] !== solution[i] && !hintFlag[i]) numEls[i]?.classList.add('err'); updateStats(); }
-    function startTimer() { clearInterval(timerId); timerId = setInterval(() => { elapsed++; const m = String(Math.floor(elapsed / 60)).padStart(2, '0'), s = String(elapsed % 60).padStart(2, '0'); const te = $('timer'); if (te) te.textContent = `${m}:${s}`; if (!finished) updateStats(); }, 1000); }
+    function startTimer() { clearInterval(timerId); const paint = () => { elapsed = Math.max(0, Math.floor((Date.now() - resumeStartTs) / 1000)); const te = $('timer'); if (te) te.textContent = window.ResumePlay ? ResumePlay.fmtElapsed(elapsed) : elapsed; if (!finished) updateStats(); }; timerId = setInterval(paint, 1000); paint(); }
     function stopTimer() { clearInterval(timerId); timerId = null; }
 
     let sessionId = null;
     async function startPlaylog() {
       sessionId = null;
-      const st = await apiPost('/api/playlog/start', { clientId: CLIENT.id(), name: CLIENT.getName() || '', level, game: 'honeycomb', periodKey: (window.Period && Period.modeOf(level)) ? Period.key(level) : '', puzzleKey: (window.Mastery ? Mastery.puzzleKeyOf(puzzle) : '') });
+      if (resumeRec && window.ResumePlay) {
+        sessionId = await ResumePlay.resumeSession(resumeRec) || null;
+        if (sessionId) { ResumePlay.saveNow(false); return; }
+      }
+      const st = await apiPost('/api/playlog/start', { clientId: CLIENT.id(), name: CLIENT.getName() || '', level, game: 'honeycomb', periodKey: resumePeriodKey || ((window.Period && Period.modeOf(level)) ? Period.key(level) : ''), puzzleKey: (window.Mastery ? Mastery.puzzleKeyOf(puzzle) : '') });
       if (st && st.ok) sessionId = st.id;
+      if (window.ResumePlay) ResumePlay.saveNow(false);
     }
     async function finishRecording() {
       let identity;
@@ -564,7 +570,7 @@
       updateProfileUI();
       if (!identity) return null;
       if (!sessionId) {
-        const st = await apiPost('/api/playlog/start', { clientId: identity.clientId, name: identity.name, level, game: 'honeycomb', periodKey: (window.Period && Period.modeOf(level)) ? Period.key(level) : '', puzzleKey: (window.Mastery ? Mastery.puzzleKeyOf(puzzle) : '') });
+        const st = await apiPost('/api/playlog/start', { clientId: identity.clientId, name: identity.name, level, game: 'honeycomb', periodKey: resumePeriodKey || ((window.Period && Period.modeOf(level)) ? Period.key(level) : ''), puzzleKey: (window.Mastery ? Mastery.puzzleKeyOf(puzzle) : '') });
         if (st && st.ok) sessionId = st.id;
       }
       if (sessionId) await apiPost('/api/playlog/complete', { id: sessionId, time: elapsed, mistakes, name: identity.name, clientId: identity.clientId, puzzleKey: (window.Mastery ? Mastery.puzzleKeyOf(puzzle) : '') });
@@ -573,9 +579,11 @@
 
     async function win() {
       finished = true; stopTimer();
+      elapsed = Math.max(0, Math.floor((Date.now() - resumeStartTs) / 1000));
+      if (window.ResumePlay) ResumePlay.clearCurrent();
       recordGame(level, elapsed, mistakes, true);
       const wrap = document.querySelector('.board-wrap');
-      if (wrap && window.WinBar) window.WinBar.show(wrap, { time: elapsed, mistakes, onAgain: () => newGame(), onHome: () => { location.href = 'variants.html'; }, homeLabel: '返回大厅' });
+      if (wrap && window.WinBar) window.WinBar.show(wrap, { time: elapsed, mistakes, onAgain: () => newGame(level, false, { forceNew: true }), onHome: () => { location.href = 'variants.html'; }, homeLabel: '返回大厅' });
       // 通关瞬间先刷一次榜单，保证数据即时更新；提交成功后再刷一次并入新纪录。
       renderRank(currentRankTab, $('rank-list'));
       renderRank(currentRankTab, $('lobby-rank-list'));
@@ -586,12 +594,30 @@
     }
 
     // keepPuzzle=true：「重来一遍」沿用同一道题
-    function newGame(lv, keepPuzzle) {
+    async function newGame(lv, keepPuzzle, resumeOpts) {
+      resumeOpts = resumeOpts || {};
       if (lv) level = lv;
       if (window.Period) Period.sync(level);
+      const tok = ++newGameToken, waitLevel = level;
+      let decision = { action: 'fresh', periodKey: (window.Period && Period.modeOf(level)) ? Period.key(level) : '' };
+      if (window.ResumePlay) {
+        decision = await ResumePlay.decide({
+          game: 'honeycomb', level, periodKey: decision.periodKey,
+          forceNew: !!resumeOpts.forceNew, explicitPeriod: !!resumeOpts.explicitPeriod,
+          freshOnly: !!resumeOpts.freshOnly, restart: !!resumeOpts.restart,
+        });
+        if (tok !== newGameToken || level !== waitLevel) return;
+      }
+      resumeRec = decision.action === 'restore' ? decision.record : null;
+      resumePeriodKey = decision.periodKey || '';
+      if (resumePeriodKey && window.Period && Period.setKey) Period.setKey(resumePeriodKey);
       const cl = $('current-level'); if (cl) cl.textContent = level;
       if (window.WinBar) WinBar.clear(document.querySelector('.board-wrap') || document.body);
-      if (!keepPuzzle) {
+      if (resumeRec && resumeRec.puzzle) {
+        puzzle = resumeRec.puzzle.puzzle.slice();
+        solution = resumeRec.puzzle.solution.slice();
+        const ci = $('clue-info'); if (ci) ci.textContent = '提示 ' + puzzle.filter(v => v !== 0).length + ' / ' + N;
+      } else if (!keepPuzzle) {
         let res = null;
         const pk = (window.Period && Period.modeOf(level)) ? Period.key(level) : '';
         try {
@@ -604,13 +630,44 @@
       }
       board = puzzle.slice(); given = puzzle.map(v => v !== 0); hintFlag = puzzle.map(() => false);
       notes = puzzle.map(() => new Set());
-      selected = -1; finished = false; mistakes = 0; hintsLeft = 3; elapsed = 0; history = []; errorCells.clear();
+      selected = -1; finished = false; mistakes = 0; hintsLeft = 3; history = []; errorCells.clear();
+      resumeStartTs = resumeRec ? resumeRec.startTs : Date.now();
+      elapsed = Math.max(0, Math.floor((Date.now() - resumeStartTs) / 1000));
+      if (resumeRec && resumeRec.state) {
+        const st = resumeRec.state;
+        if (Array.isArray(st.board) && st.board.length === N) board = st.board.slice();
+        if (Array.isArray(st.given) && st.given.length === N) given = st.given.slice();
+        if (Array.isArray(st.hintFlag) && st.hintFlag.length === N) hintFlag = st.hintFlag.slice();
+        if (Array.isArray(st.notes) && st.notes.length === N) notes = st.notes.map(a => new Set(a || []));
+        mistakes = resumeRec.mistakes || 0;
+      }
       if (window.CheckLimit) window.CheckLimit.reset();   // 新局：检查次数回到 2
       const ov = $('overlay'); if (ov) ov.classList.remove('show');
       const hb = $('btn-hint'); if (hb) { hb.disabled = false; const hl = hb.querySelector('.hint-left'); if (hl) hl.textContent = '(3)'; }
       buildBoard(); renderAll();
-      stopTimer(); const te = $('timer'); if (te) te.textContent = '00:00';
+      stopTimer(); const te = $('timer'); if (te) te.textContent = window.ResumePlay ? ResumePlay.fmtElapsed(elapsed) : '00:00';
       startTimer();
+      if (resumeRec && window.ResumePlay) ResumePlay.toast('已恢复未完成对局，已用时 ' + ResumePlay.fmtElapsed(elapsed) + '（含离线）');
+      if (window.ResumePlay) {
+        ResumePlay.setContext({
+          game: 'honeycomb', level, periodKey: resumePeriodKey, startTs: resumeStartTs,
+          checksUsed: resumeRec ? resumeRec.checksUsed : 0,
+          hintsUsed: resumeRec ? resumeRec.hintsUsed : 0,
+          serialize: () => finished ? null : {
+            puzzle: { puzzle: puzzle.slice(), solution: solution.slice() },
+            state: { board: board.slice(), given: given.slice(), hintFlag: hintFlag.slice(),
+                     notes: notes.map(s => Array.from(s)) },
+            puzzleKey: (window.Mastery ? Mastery.puzzleKeyOf(puzzle) : ''),
+          },
+          getSessionId: () => sessionId || '',
+          getMistakes: () => mistakes,
+          isFinished: () => finished,
+          onAbandon: () => {
+            if (window.Period && Period.modeOf(level) && Period.restore) Period.restore();
+            newGame(level, false, { freshOnly: true });
+          },
+        });
+      }
       startPlaylog();
       // 难度切换后立即同步「最快榜单」到当前难度
       renderRank(currentRankTab, $('rank-list'));
@@ -689,7 +746,7 @@
       if (bu) bu.addEventListener('click', undo);
       if (be) be.addEventListener('click', erase);
       if (bck) bck.addEventListener('click', checkAll);
-      const bn = $('btn-new'); if (bn) bn.addEventListener('click', () => startLevel(level));
+      const bn = $('btn-new'); if (bn) bn.addEventListener('click', () => newGame(level, false, { forceNew: true }));
       bindToggle('tg-same', 'same'); bindToggle('tg-peer', 'peer'); bindToggle('tg-auto', 'auto');
       applyToggleVisual('tg-same', 'same'); applyToggleVisual('tg-peer', 'peer'); applyToggleVisual('tg-auto', 'auto');
       const nt = $('tg-notes'); if (nt) nt.addEventListener('click', () => setNotesMode(!notesMode));
@@ -726,12 +783,12 @@
 
     function restartSame() {
       if (window.WinBar) WinBar.clear(document.querySelector('.board-wrap') || document.body);
-      if (!puzzle || !puzzle.length) { newGame(level); return; }
-      newGame(level, true);
+      if (!puzzle || !puzzle.length) { newGame(level, false, { forceNew: true }); return; }
+      newGame(level, true, { forceNew: true, restart: true });
     }
     global.__SHUMI_RESTART__ = restartSame;
-    // 日期选择框切换期号后：同一难度重新开一局
-    global.__SHUMI_NEW_LEVEL__ = () => newGame(level);
+    global.__SHUMI_NEW_LEVEL__ = () => newGame(level, false, { explicitPeriod: true });
+    global.__SHUMI_NEW_GAME__ = () => newGame(level, false, { forceNew: true });
 
     setup();
     return { newGame, restartSame, showLobby, showPlayState, setNotesMode, inputNumber };

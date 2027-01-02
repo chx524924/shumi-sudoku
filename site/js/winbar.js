@@ -10,6 +10,8 @@
   'use strict';
 
   function fmt(sec) {
+    // 断点续玩墙钟：>=1h H:MM:SS，>=24h 如 2天03:15:20
+    if (window.ResumePlay && ResumePlay.fmtElapsed) return ResumePlay.fmtElapsed(sec);
     sec = Math.max(0, Math.floor(sec || 0));
     const m = String(Math.floor(sec / 60)).padStart(2, '0');
     const s = String(sec % 60).padStart(2, '0');

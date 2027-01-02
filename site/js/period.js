@@ -178,6 +178,7 @@
     sel.className = 'period-select';
     sel.addEventListener('change', function () {
       state.key = sel.value;
+      state.forcedKey = ''; // 用户手动选期后不再强制续玩期
       if (typeof state.onChange === 'function') state.onChange(state.key);
     });
     // 历史题赞助入口（小字，不抢棋盘）：免费档提示近期历史，9.9 档提示全部历史，
@@ -231,6 +232,7 @@
     state.mode = m;
     if (!m) {
       state.key = '';
+      state.forcedKey = '';
       if (state.bar) state.bar.style.display = 'none';
       return;
     }
@@ -238,6 +240,10 @@
     if (!state.bar) return;
 
     var items = buildItems(state.gameId, m);
+    if (state.forcedKey && state.key === state.forcedKey &&
+        !items.some(function (it) { return it.key === state.forcedKey; })) {
+      items.push({ key: state.forcedKey, label: state.forcedKey + '（续玩）' });
+    }
     state.items = items;
     // 选中的期号若不在可选列表（跨天 / 换档 / 权益变化），回落到当前期
     var has = false;
@@ -294,6 +300,14 @@
       if (state.select) state.select.value = state.key;
     },
     reset: function () { state.key = ''; },
+    // 断点续玩：强制选中某期（自己的未完成旧期永不过期，不受历史权益列表限制；
+    // sync 时把该期补进下拉，避免回落当前期。仅供续玩恢复调用。)
+    setKey: function (k) {
+      if (!k) return;
+      state.key = k;
+      state.forcedKey = k;
+      if (state.mode && state.bar) sync(state.level);
+    },
     _state: state,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

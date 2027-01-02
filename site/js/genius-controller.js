@@ -38,6 +38,7 @@
     let errorCells = new Set();
     const UNDO_LIMIT = 10;   // 撤销栈上限：最多可连续撤销 10 步
     let history = [], finished = false, hintsLeft = 3, mistakes = 0, elapsed = 0, timerId = null;
+    let resumeStartTs = 0, resumePeriodKey = '', resumeRec = null, newGameToken = 0; // 断点续玩
     let cellEls = [], gameStarted = false, notesMode = false;
     let currentRankTab = 'day';
 
@@ -102,7 +103,7 @@
       const el = target || $('rank-list'); if (!el) return;
       const tk = (rankTokens.get(el) || 0) + 1; rankTokens.set(el, tk);
       markRankLevel(el, level);
-      const _pk = (window.Period && Period.modeOf(level)) ? Period.key(level) : '';
+      const _pk = resumePeriodKey || ((window.Period && Period.modeOf(level)) ? Period.key(level) : '');
       const data = await apiGet(`/api/board?period=${tab || 'day'}&game=${GAME_ID}&level=${encodeURIComponent(level)}&clientId=${encodeURIComponent(CLIENT.id())}` + (_pk ? `&periodKey=${encodeURIComponent(_pk)}` : ''));
       if (!data || !data.board || rankTokens.get(el) !== tk) return;
       const list = data.board.slice(0, 10);
@@ -119,12 +120,12 @@
 
     // 同一题重来：清空填写 / 计时 / 撤销 / 错误，提示次数复位（不重新生题，秒开）
     function restartSame() {
-      if (!puzzle || !puzzle.length) { startLevel(level); return; }
-      newGame(level, true);
+      if (!puzzle || !puzzle.length) { newGame(level, false, { forceNew: true }); return; }
+      newGame(level, true, { forceNew: true, restart: true });
     }
     global.__SHUMI_RESTART__ = restartSame;
-    // 日期选择框切换期号后：同一难度重新开一局
-    global.__SHUMI_NEW_LEVEL__ = () => newGame(level);
+    global.__SHUMI_NEW_LEVEL__ = () => newGame(level, false, { explicitPeriod: true });
+    global.__SHUMI_NEW_GAME__ = () => newGame(level, false, { forceNew: true });
 
     // 高难度档挖空要 0.2-2 秒，先把「生成中」画出去再同步生题，避免点了没反应
     function startLevel(lv) {
@@ -330,17 +331,22 @@
     }
     function undo() { if (!history.length || finished) return; const s = history.pop(); board = s.board; notes = s.notes; given = s.given; hintFlag = s.hintFlag; for (let i = 0; i < TOTAL; i++) updateCell(i); renderPad(); updateHighlights(); updateStats(); }
     function checkAll() { if (finished) return; if (window.CheckLimit && !window.CheckLimit.use()) return; for (let i = 0; i < TOTAL; i++) if (!given[i] && board[i] !== 0 && board[i] !== solution[i] && !hintFlag[i]) cellEls[i]?.classList.add('error'); updateStats(); }
-    function startTimer() { clearInterval(timerId); timerId = setInterval(() => { elapsed++; const m = String(Math.floor(elapsed / 60)).padStart(2, '0'), s = String(elapsed % 60).padStart(2, '0'); const te = $('timer'); if (te) te.textContent = `${m}:${s}`; if (!finished) updateStats(); }, 1000); }
+    function startTimer() { clearInterval(timerId); const paint = () => { elapsed = Math.max(0, Math.floor((Date.now() - resumeStartTs) / 1000)); const te = $('timer'); if (te) te.textContent = window.ResumePlay ? ResumePlay.fmtElapsed(elapsed) : elapsed; if (!finished) updateStats(); }; timerId = setInterval(paint, 1000); paint(); }
     function stopTimer() { clearInterval(timerId); timerId = null; }
     // 通关记录：游客先弹登录/注册，成功后自动记录并返回
     let sessionId = null;
     async function startPlaylog() {
       sessionId = null;
+      if (resumeRec && window.ResumePlay) {
+        sessionId = await ResumePlay.resumeSession(resumeRec) || null;
+        if (sessionId) { ResumePlay.saveNow(false); return; }
+      }
       const st = await apiPost('/api/playlog/start', {
         clientId: CLIENT.id(), name: CLIENT.getName() || '', level, game: GAME_ID,
-        periodKey: (window.Period && Period.modeOf(level)) ? Period.key(level) : '', puzzleKey: (window.Mastery ? Mastery.puzzleKeyOf(puzzle) : ''),
+        periodKey: resumePeriodKey || ((window.Period && Period.modeOf(level)) ? Period.key(level) : ''), puzzleKey: (window.Mastery ? Mastery.puzzleKeyOf(puzzle) : ''),
       });
       if (st && st.ok) sessionId = st.id;
+      if (window.ResumePlay) ResumePlay.saveNow(false);
     }
     async function finishRecording() {
       let identity;
@@ -353,7 +359,7 @@
       updateProfileUI();
       if (!identity) return null;
       if (!sessionId) {
-        const st = await apiPost('/api/playlog/start', { clientId: identity.clientId, name: identity.name, level, game: GAME_ID, periodKey: (window.Period && Period.modeOf(level)) ? Period.key(level) : '', puzzleKey: (window.Mastery ? Mastery.puzzleKeyOf(puzzle) : '') });
+        const st = await apiPost('/api/playlog/start', { clientId: identity.clientId, name: identity.name, level, game: GAME_ID, periodKey: resumePeriodKey || ((window.Period && Period.modeOf(level)) ? Period.key(level) : ''), puzzleKey: (window.Mastery ? Mastery.puzzleKeyOf(puzzle) : '') });
         if (st && st.ok) sessionId = st.id;
       }
       if (sessionId) {
@@ -364,12 +370,14 @@
 
     async function win() {
       finished = true; stopTimer();
+      elapsed = Math.max(0, Math.floor((Date.now() - resumeStartTs) / 1000));
+      if (window.ResumePlay) ResumePlay.clearCurrent();
       recordGame(level, elapsed, mistakes, true);
       // 统一祝贺条（不再弹覆盖式弹窗）
       if (global.WinBar) {
         WinBar.show(boardEl.parentNode, {
           time: elapsed, mistakes, level,
-          onAgain: () => newGame(),
+          onAgain: () => newGame(level, false, { forceNew: true }),
           onHome: () => { WinBar.clear(boardEl.parentNode); showLobby(); },
         });
       }
@@ -386,13 +394,31 @@
     }
 
     // keepPuzzle=true：「重来一遍」——沿用同一道题，只清空填写 / 计时 / 撤销 / 提示次数
-    function newGame(lv, keepPuzzle) {
+    async function newGame(lv, keepPuzzle, resumeOpts) {
+      resumeOpts = resumeOpts || {};
       if (lv) level = lv;
       if (global.Period) Period.sync(level);
+      const tok = ++newGameToken, waitLevel = level;
+      let decision = { action: 'fresh', periodKey: (global.Period && Period.modeOf(level)) ? Period.key(level) : '' };
+      if (window.ResumePlay) {
+        decision = await ResumePlay.decide({
+          game: GAME_ID, level, periodKey: decision.periodKey,
+          forceNew: !!resumeOpts.forceNew, explicitPeriod: !!resumeOpts.explicitPeriod,
+          freshOnly: !!resumeOpts.freshOnly, restart: !!resumeOpts.restart,
+        });
+        if (tok !== newGameToken || level !== waitLevel) return;
+      }
+      resumeRec = decision.action === 'restore' ? decision.record : null;
+      resumePeriodKey = decision.periodKey || '';
+      if (resumePeriodKey && global.Period && Period.setKey) Period.setKey(resumePeriodKey);
       if (global.WinBar && boardEl.parentNode) WinBar.clear(boardEl.parentNode);
       const cl = $('current-level'); if (cl) cl.textContent = level;
       let res = null;
-      if (!keepPuzzle) {
+      if (resumeRec && resumeRec.puzzle) {
+        res = { puzzle: resumeRec.puzzle.puzzle, solution: resumeRec.puzzle.solution,
+                ctx: GE.buildCtx(), sharedBoxes: resumeRec.puzzle.sharedBoxes || [],
+                clues: resumeRec.puzzle.puzzle.filter(v => v !== 0).length };
+      } else if (!keepPuzzle) {
         const pk = (global.Period && Period.modeOf(level)) ? Period.key(level) : '';
         try {
           const gen = () => GE.generate(level);
@@ -408,14 +434,44 @@
       const ci = $('clue-info'); if (ci) ci.textContent = '提示 ' + ((res && res.clues) || puzzle.filter(v => v !== 0).length) + ' / 441';
       board = puzzle.slice(); given = puzzle.map(v => v !== 0); hintFlag = puzzle.map(() => false);
       notes = puzzle.map(() => new Set());
-      selected = -1; finished = false; mistakes = 0; hintsLeft = 3; elapsed = 0; history = []; errorCells.clear();
+      selected = -1; finished = false; mistakes = 0; hintsLeft = 3; history = []; errorCells.clear();
+      resumeStartTs = resumeRec ? resumeRec.startTs : Date.now();
+      elapsed = Math.max(0, Math.floor((Date.now() - resumeStartTs) / 1000));
+      if (resumeRec && resumeRec.state) {
+        const st = resumeRec.state;
+        if (Array.isArray(st.board) && st.board.length === TOTAL) board = st.board.slice();
+        if (Array.isArray(st.given) && st.given.length === TOTAL) given = st.given.slice();
+        if (Array.isArray(st.hintFlag) && st.hintFlag.length === TOTAL) hintFlag = st.hintFlag.slice();
+        if (Array.isArray(st.notes) && st.notes.length === TOTAL) notes = st.notes.map(a => new Set(a || []));
+        mistakes = resumeRec.mistakes || 0;
+      }
       if (window.CheckLimit) window.CheckLimit.reset();   // 新局：检查次数回到 2
       const ov = $('overlay'); if (ov) ov.classList.remove('show');
       const hb = $('btn-hint'); if (hb) { hb.disabled = false; const hl = hb.querySelector('.hint-left'); if (hl) hl.textContent = '(3)'; }
       buildBoard(); renderAll();
-      // 棋盘完整显示即开始计时（不再等第一次输入）
-      stopTimer(); const te = $('timer'); if (te) te.textContent = '00:00';
+      stopTimer(); const te = $('timer'); if (te) te.textContent = window.ResumePlay ? ResumePlay.fmtElapsed(elapsed) : '00:00';
       startTimer();
+      if (resumeRec && window.ResumePlay) ResumePlay.toast('已恢复未完成对局，已用时 ' + ResumePlay.fmtElapsed(elapsed) + '（含离线）');
+      if (window.ResumePlay) {
+        ResumePlay.setContext({
+          game: GAME_ID, level, periodKey: resumePeriodKey, startTs: resumeStartTs,
+          checksUsed: resumeRec ? resumeRec.checksUsed : 0,
+          hintsUsed: resumeRec ? resumeRec.hintsUsed : 0,
+          serialize: () => finished ? null : {
+            puzzle: { puzzle: puzzle.slice(), solution: solution.slice(), sharedBoxes: sharedBoxesData },
+            state: { board: board.slice(), given: given.slice(), hintFlag: hintFlag.slice(),
+                     notes: notes.map(s => Array.from(s)) },
+            puzzleKey: (window.Mastery ? Mastery.puzzleKeyOf(puzzle) : ''),
+          },
+          getSessionId: () => sessionId || '',
+          getMistakes: () => mistakes,
+          isFinished: () => finished,
+          onAbandon: () => {
+            if (global.Period && Period.modeOf(level) && Period.restore) Period.restore();
+            newGame(level, false, { freshOnly: true });
+          },
+        });
+      }
       const titleEls = document.querySelectorAll('.lobby-title, .title-row h1');
       titleEls.forEach(t => { if (t) t.textContent = '九联数独'; });
       const sub = $('lobby-sub'); if (sub) sub.textContent = '9 张标准 9×9 数独以 3×3 拼接、相邻共享边界宫，整盘 21×21=441 格。每张子盘各自满足行/列/宫 1-9 不重复，标红宫为重复宫被两盘共用。';
@@ -457,8 +513,8 @@
       if (bu) bu.addEventListener('click', undo);
       if (be) be.addEventListener('click', erase);
       if (bck) bck.addEventListener('click', checkAll);
-      const bn = $('btn-new'); if (bn) bn.addEventListener('click', () => startLevel(level));
-      const ba = $('btn-again'); if (ba) ba.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); const o = $('overlay'); if (o) o.classList.remove('show'); requestAnimationFrame(() => newGame()); });
+      const bn = $('btn-new'); if (bn) bn.addEventListener('click', () => newGame(level, false, { forceNew: true }));
+      const ba = $('btn-again'); if (ba) ba.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); const o = $('overlay'); if (o) o.classList.remove('show'); requestAnimationFrame(() => newGame(level, false, { forceNew: true })); });
       const ov = $('overlay'); if (ov) ov.addEventListener('click', function (e) { if (e.target === ov && finished) ov.classList.remove('show'); });
       bindToggle('tg-same', 'same'); bindToggle('tg-peer', 'peer'); bindToggle('tg-auto', 'auto');
       applyToggleVisual('tg-same', 'same'); applyToggleVisual('tg-peer', 'peer'); applyToggleVisual('tg-auto', 'auto');

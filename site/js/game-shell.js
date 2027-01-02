@@ -313,7 +313,10 @@
       newBtn.title = '换一道新题（同难度）';
       newBtn.innerHTML = '<span>新游戏</span>';
       newBtn.onclick = function () {
-        if (window.__PC__ && typeof window.__PC__.startGame === 'function') return window.__PC__.startGame();
+        // 断点续玩：新游戏 = 清本难度/本期存档开新局（控制器钩子优先，
+        // 不能退回点难度按钮——那会恢复未完成存档）
+        if (typeof window.__SHUMI_NEW_GAME__ === 'function') return window.__SHUMI_NEW_GAME__();
+        if (window.__PC__ && typeof window.__PC__.startGame === 'function') return window.__PC__.startGame(false, { forceNew: true });
         var p = document.querySelector('#dp-pills .pill.active, #lobby-pills .lobby-pill.active');
         if (p) p.click();
       };
@@ -987,9 +990,11 @@
   'use strict';
   var startTs = null, frozen = null;
   function fmt(s) {
+    // 断点续玩墙钟：>=1h H:MM:SS，>=24h 如 2天03:15:20（不溢出 ops bar）
+    if (window.ResumePlay && ResumePlay.fmtElapsed) return ResumePlay.fmtElapsed(s);
     s = Math.max(0, Math.floor(s));
     var ss = String(s % 60).padStart(2, '0');
-    if (s >= 3600) { // 超1小时切 H:MM:SS，几千上万分钟也不撑宽计时器
+    if (s >= 3600) {
       var h = Math.floor(s / 3600);
       var mm = String(Math.floor(s % 3600 / 60)).padStart(2, '0');
       return h + ':' + mm + ':' + ss;
@@ -1028,6 +1033,9 @@
   }, true);
   setInterval(function () {
     if (!boardVisible()) return;
+    // 断点续玩：开局戳以控制器上下文为准（恢复旧局含离线时间，不归零）
+    var rpStart = (window.ResumePlay && ResumePlay.currentStartTs) ? ResumePlay.currentStartTs() : null;
+    if (rpStart && rpStart !== startTs && !wonVisible()) { startTs = rpStart; frozen = null; }
     if (startTs == null) { reset(); return; }
     if (wonVisible()) {
       if (frozen == null) frozen = (Date.now() - startTs) / 1000;

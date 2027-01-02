@@ -1319,6 +1319,28 @@
 
     return {
       puzzle,                 // 本局题目（供「重来一遍」沿用同一题）
+      // 断点续玩：黑/X 状态 + 线索置灰
+      serialize() {
+        if (done) return null;
+        return { state: state.map(row => row.slice()),
+                 rowDone: rowDone.map(a => a.slice()), colDone: colDone.map(a => a.slice()) };
+      },
+      restoreState(st) {
+        if (!st || !Array.isArray(st.state)) return;
+        for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+          state[r][c] = (st.state[r] && st.state[r][c]) || 0;
+          paint(r, c);
+        }
+        if (Array.isArray(st.rowDone)) st.rowDone.forEach((a, i) => { if (rowDone[i]) a.forEach((v, j) => { rowDone[i][j] = !!v; }); });
+        if (Array.isArray(st.colDone)) st.colDone.forEach((a, i) => { if (colDone[i]) a.forEach((v, j) => { colDone[i][j] = !!v; }); });
+        // 线索置灰 DOM 同步（span 顺序与 rowDone/colDone 一致）
+        try {
+          const rows = boardEl.querySelectorAll('.nm-left-clues .nm-clue, .nm-row-clue');
+          rows.forEach((el, i) => { if (rowDone[i]) el.querySelectorAll('span').forEach((sp, j) => sp.classList.toggle('done', !!rowDone[i][j])); });
+          const cols = boardEl.querySelectorAll('.nm-top-clues .nm-clue, .nm-col-clue');
+          cols.forEach((el, i) => { if (colDone[i]) el.querySelectorAll('span').forEach((sp, j) => sp.classList.toggle('done', !!colDone[i][j])); });
+        } catch (e) {}
+      },
       destroy() {
         document.removeEventListener('mouseup', onMouseUp);
         document.removeEventListener('touchend', onMouseUp);

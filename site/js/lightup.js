@@ -543,7 +543,14 @@
     };
 
     paint();
-    return { puzzle, destroy() { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); } };
+    return { puzzle,
+      serialize() { if (done) return null; return { state: state.map(r => r.slice()) }; },
+      restoreState(st) {
+        if (!st || !Array.isArray(st.state)) return;
+        for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) state[r][c] = (st.state[r] && st.state[r][c]) || 0;
+        paint();
+      },
+      destroy() { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); } };
   }
 
   global.LightUp = { generate, solve, render, countSolutions, buildSegments, computeNumbers, applyDeduce };

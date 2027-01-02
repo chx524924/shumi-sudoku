@@ -2466,7 +2466,7 @@
     newBtn.className = 'action-btn ops-btn-new';
     newBtn.textContent = '新游戏';
     newBtn.title = '换一道新题（同难度）';
-    newBtn.onclick = () => { if (window.__PC__) window.__PC__.startGame(); };
+    newBtn.onclick = () => { if (window.__PC__) window.__PC__.startGame(false, { forceNew: true }); };
     toolsRow2.appendChild(newBtn);
 
     // 重来一遍：同一道题重新开始（game-shell 注入的按钮搬进操作栏；重复开局时可能已被清掉，则新建）
@@ -2976,6 +2976,24 @@
 
     return {
       puzzle,
+      // 断点续玩：填入 + 候选笔记（通关/锁定态不存档）
+      serialize() {
+        if (done) return null;
+        return {
+          values: values.map(row => row.slice()),
+          cands: cands.map(row => row.map(s => Array.from(s))),
+        };
+      },
+      restoreState(st) {
+        if (!st || !Array.isArray(st.values)) return;
+        for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+          if (grid[r][c].b) continue;
+          values[r][c] = (st.values[r] && st.values[r][c]) || 0;
+          cands[r][c] = new Set((st.cands && st.cands[r] && st.cands[r][c]) || []);
+          renderCell(r, c);
+        }
+        refreshMarks();
+      },
       destroy() {
         document.removeEventListener('keydown', onKey);
         window.removeEventListener('resize', onResize);

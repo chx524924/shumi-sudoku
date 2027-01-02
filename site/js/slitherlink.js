@@ -675,7 +675,14 @@
       },
     };
 
-    return { destroy() { boardEl.innerHTML = ''; } };
+    return { puzzle,
+      serialize() { if (done) return null; return { st: st.slice() }; },
+      restoreState(s2) {
+        if (!s2 || !Array.isArray(s2.st)) return;
+        for (let i = 0; i < totalEdges; i++) st[i] = s2.st[i] || 0;
+        repaintAll();
+      },
+      destroy() { boardEl.innerHTML = ''; } };
   }
 
   global.Slitherlink = { generate, solve: deduce, countSolutions, render };

@@ -1315,7 +1315,16 @@
 
     repaint();
 
-    return { puzzle, destroy() { document.removeEventListener('mouseup', endDrag); boardEl.innerHTML = ''; } };
+    return { puzzle,
+      serialize() { if (done) return null; return { state: state.map(r => r.slice()), rowDone: rowDone.slice(), colDone: colDone.slice() }; },
+      restoreState(st) {
+        if (!st || !Array.isArray(st.state)) return;
+        for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) state[r][c] = (st.state[r] && st.state[r][c]) || 0;
+        if (Array.isArray(st.rowDone)) st.rowDone.forEach((v, i) => { rowDone[i] = !!v; });
+        if (Array.isArray(st.colDone)) st.colDone.forEach((v, i) => { colDone[i] = !!v; });
+        repaint();
+      },
+      destroy() { document.removeEventListener('mouseup', endDrag); boardEl.innerHTML = ''; } };
   }
 
   global.Thermometers = { generate, solve: deduce, countSolutions, hasExtremeClues, measure, render };

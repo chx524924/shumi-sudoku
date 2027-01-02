@@ -550,7 +550,14 @@
       },
     };
 
-    return { destroy() { document.removeEventListener('mouseup', endDrag); boardEl.innerHTML = ''; } };
+    return { puzzle,
+      serialize() { if (done) return null; return { state: state.map(r => r.slice()) }; },
+      restoreState(st) {
+        if (!st || !Array.isArray(st.state)) return;
+        for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) state[r][c] = (st.state[r] && st.state[r][c] != null) ? st.state[r][c] : -1;
+        repaintAll();
+      },
+      destroy() { document.removeEventListener('mouseup', endDrag); boardEl.innerHTML = ''; } };
   }
 
   global.Slant = { generate, solve: deduce, countSolutions, render };

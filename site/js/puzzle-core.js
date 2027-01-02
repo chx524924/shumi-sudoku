@@ -62,11 +62,13 @@
       global.__PC__ = this;
       // 「重来一遍」：同一道题重新开始（数织：沿用本局 rowClues/colClues/solution）
       global.__SHUMI_RESTART__ = () => {
-        if (!this._lastPuzzle) { this.startGame(); return; }
-        this.startGame(true);
+        if (!this._lastPuzzle) { this.startGame(false, { forceNew: true }); return; }
+        this.startGame(true, { forceNew: true, restart: true });
       };
-      // 日期选择框切换期号后：用同一难度重新开一局（从题库取所选期号的题）
-      global.__SHUMI_NEW_LEVEL__ = () => this.startGame();
+      // 日期选择框切换期号后：该期有未完成存档直接续，无则开该期新题
+      global.__SHUMI_NEW_LEVEL__ = () => this.startGame(false, { explicitPeriod: true });
+      // 断点续玩：新游戏 = 清本难度/本期存档开新局
+      global.__SHUMI_NEW_GAME__ = () => this.startGame(false, { forceNew: true });
     },
 
     cacheDom() {
@@ -144,24 +146,45 @@
     // 登录 / 注册统一走 Auth 全局模块（游客可直接游玩，通关时再弹登录）
 
     // keepPuzzle=true：「重来一遍」——沿用同一道题，只清空涂色 / 计时 / 错误
-    async startGame(keepPuzzle) {
-      this.mistakes = 0;
+    // resumeOpts: {forceNew 新游戏/重来清档 | explicitPeriod 日期下拉选期直接续}
+    async startGame(keepPuzzle, resumeOpts) {
+      resumeOpts = resumeOpts || {};
+      const lvName0 = (this.diff && this.diff.name) || '';
+      const curPk = (window.Period && Period.key(lvName0)) || '';
+      // 断点续玩决策：普通难度有存档直接恢复；周期弹继续旧期/本期新题选择
+      let decision = { action: 'fresh', periodKey: curPk };
+      if (window.ResumePlay) {
+        decision = await ResumePlay.decide({
+          game: this.cfg.gameId, level: lvName0, periodKey: curPk,
+          forceNew: !!resumeOpts.forceNew, explicitPeriod: !!resumeOpts.explicitPeriod,
+          freshOnly: !!resumeOpts.freshOnly, restart: !!resumeOpts.restart,
+        });
+      }
+      const restoreRec = decision.action === 'restore' ? decision.record : null;
+      if (decision.periodKey && decision.periodKey !== curPk &&
+          window.Period && Period.setKey) {
+        Period.setKey(decision.periodKey); // 继续旧期/新游戏回本期：期号归题目所属期
+      }
+      this.mistakes = restoreRec ? (restoreRec.mistakes || 0) : 0;
       this.updateMistakes();
       this.clearWinBar();          // 移除上一局的通关按钮条
       this._pending = null;
       this._uploaded = false;
       this.el.lobby.style.display = 'none';
       this.el.boardWrap.style.display = '';
-      this.startTs = Date.now();
+      // 墙钟：恢复局开局戳不变（含离线），新局从现在计
+      this.startTs = restoreRec ? restoreRec.startTs : Date.now();
       this.tickTimer();
       this.el.board.innerHTML = '';
       if (this.controller && this.controller.destroy) this.controller.destroy();
       // 每日/每周/每月：按期号从题库取固定题（同一天/周/月对所有玩家一致）
-      const lvName = (this.diff && this.diff.name) || '';
-      const pk = (window.Period && Period.key(lvName)) || '';
+      const lvName = lvName0;
+      const pk = decision.periodKey || '';
       this._periodKey = pk;
       let opts = undefined;
-      if (keepPuzzle && this._lastPuzzle) {
+      if (restoreRec && restoreRec.puzzle) {
+        opts = { puzzle: restoreRec.puzzle };
+      } else if (keepPuzzle && this._lastPuzzle) {
         opts = { puzzle: this._lastPuzzle };
       } else if (pk) {
         let fixed = window.Period.pick(this.cfg.gameId, lvName);
@@ -188,27 +211,60 @@
         markMistake: () => { this.mistakes++; this.updateMistakes(); },
       }, opts);
       // 无题库条目时：按「游戏+难度+期号」确定性生成，保证同期所有玩家同一题
-      this.controller = (pk && window.Seed) ? Seed.run(this.cfg.gameId + '|' + lvName + '|' + pk, build) : build();
-      if (!keepPuzzle) this._lastPuzzle = (this.controller && this.controller.puzzle) || null;
-      // 记录游玩日志（开始时间 / 难度 / 期号），通关时补全
+      this.controller = (pk && window.Seed && !restoreRec) ? Seed.run(this.cfg.gameId + '|' + lvName + '|' + pk, build) : build();
+      if (!keepPuzzle) this._lastPuzzle = (this.controller && this.controller.puzzle) || (restoreRec && restoreRec.puzzle) || null;
+      if (restoreRec && this.controller && this.controller.restoreState) {
+        try { this.controller.restoreState(restoreRec.state); } catch (e) { console.error('[断点续玩] 恢复状态失败', e); }
+        if (window.ResumePlay) ResumePlay.toast('已恢复未完成对局，已用时 ' + ResumePlay.fmtElapsed(ResumePlay.elapsedOf(restoreRec)) + '（含离线）');
+      }
+      // 断点续玩上下文：落子/笔记自动保存（共享层触发）
+      if (window.ResumePlay) {
+        const self = this;
+        ResumePlay.setContext({
+          game: this.cfg.gameId, level: lvName, periodKey: this._periodKey,
+          startTs: this.startTs,
+          checksUsed: restoreRec ? restoreRec.checksUsed : 0,
+          hintsUsed: restoreRec ? restoreRec.hintsUsed : 0,
+          serialize: () => (self.controller && self.controller.serialize)
+            ? { puzzle: self._lastPuzzle || self.controller.puzzle, state: self.controller.serialize(),
+                puzzleKey: (window.Mastery ? Mastery.puzzleKeyOf(self._lastPuzzle || self.controller.puzzle) : '') }
+            : null,
+          getSessionId: () => self._sessionId || '',
+          getMistakes: () => self.mistakes,
+          isFinished: () => !!self._pending,
+          onAbandon: () => {
+            if (window.Period && Period.modeOf(lvName) && Period.restore) Period.restore();
+            self.startGame(false, { freshOnly: true });
+          },
+        });
+      }
+      // 记录游玩日志：恢复局续接原会话（保额度/辅助判定），新局新开
       this._sessionId = null;
-      const name = (isLoggedIn() && getPlayerName()) ? getPlayerName() : '';
-      const st = await api('/api/playlog/start', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ clientId: getClientId(), name, level: this.diff.name, game: this.cfg.gameId, periodKey: this._periodKey, puzzleKey: (window.Mastery ? Mastery.puzzleKeyOf(this._lastPuzzle || (this.controller && this.controller.puzzle)) : '') }),
-      });
-      if (st && st.ok) this._sessionId = st.id;
+      if (restoreRec && window.ResumePlay) {
+        this._sessionId = await ResumePlay.resumeSession(restoreRec) || null;
+      }
+      if (!this._sessionId) {
+        const name = (isLoggedIn() && getPlayerName()) ? getPlayerName() : '';
+        const st = await api('/api/playlog/start', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ clientId: getClientId(), name, level: this.diff.name, game: this.cfg.gameId, periodKey: this._periodKey, puzzleKey: (window.Mastery ? Mastery.puzzleKeyOf(this._lastPuzzle || (this.controller && this.controller.puzzle)) : '') }),
+        });
+        if (st && st.ok) this._sessionId = st.id;
+      }
+      if (window.ResumePlay) ResumePlay.saveNow(false);
       // 难度切换后立即同步「最快榜单」到当前难度（榜单在游戏页常驻可见，切难度需即时刷新）
       this.loadRank();
     },
 
     tickTimer() {
       if (this.timerId) clearInterval(this.timerId);
-      this.timerId = setInterval(() => {
+      const paint = () => {
         const s = Math.floor((Date.now() - this.startTs) / 1000);
-        if (this.el.timer) this.el.timer.textContent = fmt(s);
-      }, 1000);
-      if (this.el.timer) this.el.timer.textContent = fmt(0);
+        if (this.el.timer) this.el.timer.textContent =
+          (window.ResumePlay ? ResumePlay.fmtElapsed(s) : fmt(s));
+      };
+      this.timerId = setInterval(paint, 1000);
+      paint();
     },
 
     stopTimer() { if (this.timerId) { clearInterval(this.timerId); this.timerId = null; } },
@@ -217,6 +273,7 @@
 
     async onSolved(mistakes) {
       this.stopTimer();
+      if (window.ResumePlay) ResumePlay.clearCurrent(); // 通关清档
       const time = Math.floor((Date.now() - this.startTs) / 1000);
       // 通关弹出统一祝贺框；成绩自动记录，不在弹窗里显示「上传记录/已记录」按钮
       // （站长 2027-01-01：记录成绩是最基本的，不用显示出来）。
@@ -256,7 +313,7 @@
       this._winBar = window.WinBar.show(wrap, {
         time: time,
         mistakes: mistakes,
-        onAgain: () => this.startGame(),
+        onAgain: () => this.startGame(false, { forceNew: true }),
       });
     },
 
