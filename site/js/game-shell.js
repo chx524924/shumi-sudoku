@@ -347,21 +347,17 @@
       });
       row2.appendChild(backHome);
 
-      // 笔记模式：只有带候选数的谜题才出现
+      // 笔记模式：只有带候选数的谜题才出现。建栏时直接放进操作栏第二行
+      // （电脑版复原 2027-01-01；2027-01-03 站长发现仍在栏外——旧版先建栏下
+      // dock 再靠 arrangePlayHead 轮询搬移，缓存旧 shell / 搬移未跑时就露在栏外。
+      // 现在出生即在栏内，手机端由 arrangePlayHead 搬到栏下吸顶 dock。）
       var notesBtn = ab.querySelector('#tg-notes');
-      var notesDock = null;
-      if (notesBtn) {
-        notesDock = document.createElement('div');
-        notesDock.className = 'notes-dock';
-        notesDock.appendChild(notesBtn);
-      }
+      if (notesBtn) row2.appendChild(notesBtn);
       var modeHint = ab.querySelector('.mode-hint');
       if (modeHint) row2.appendChild(modeHint);
 
       if (row2.children.length) bar.appendChild(row2);
       host.insertBefore(bar, host.firstChild);
-      // 笔记开关：操作栏正下方、棋盘上方；手机端吸顶在操作栏下（见 style.css .notes-dock）
-      if (notesDock) host.insertBefore(notesDock, bar.nextSibling);
 
       // ===== 计时器统一隐藏：只保留右上角「本局用时」 =====
       var timerEl = ab.querySelector('#timer');
@@ -614,6 +610,13 @@
       try {
         new MutationObserver(function () { ensure(); })
           .observe(playState, { childList: true, subtree: true });
+      } catch (e) {}
+      // 窗口缩放跨 860 断点立即重排笔记开关位置，不等 800ms 轮询
+      try {
+        var rzT = null;
+        window.addEventListener('resize', function () {
+          clearTimeout(rzT); rzT = setTimeout(ensure, 60);
+        });
       } catch (e) {}
       setInterval(function () {
         var head = ab.querySelector('.play-head');

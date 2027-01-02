@@ -1976,6 +1976,19 @@ html[data-theme="dark"] .sp-hl-blue{color:#7db4ff}
 /* 笔记开关旁「选难度」（2026-12-30）：静态行不吸顶，笔记 dock 叠回同排且手机吸顶。
    电脑版复原（2027-01-01）：笔记回操作栏第二行，「选难度」行只在手机端出现 */
 @media(min-width:861px){body.game-page .nd-row{display:none}}
+/* 电脑版笔记开关保险（2027-01-03 站长：复原没全部复原，笔记还在操作栏外）：
+   ≥861px 栏下 dock 一律不显示——笔记只能出现在操作栏第二行内，
+   搬移未跑/旧缓存时也不许在栏外露面（ensure 搬入栏内后即正常显示）。
+   861–1100px 带（笔记本缩放/未最大化）：第二行禁止 wrap 挤压，
+   笔记按钮保底宽度、文字不裁切，「放弃本局」不掉行。 */
+@media(min-width:861px){body.game-page .notes-dock{display:none!important}}
+@media(min-width:861px) and (max-width:1100px){
+  body.game-page .ops-bar .ops-row{flex-wrap:nowrap}
+  body.game-page .ops-bar .action-btn{flex:1 1 0;min-width:0}
+  body.game-page .ops-bar .mode-toggle{flex:1.5 1 0;min-width:118px}
+}
+body.game-page .ops-bar .kk-candtoggle{flex:1.6 1 0;min-width:0}
+body.game-page .notes-dock .kk-candtoggle{min-width:0}
 .nd-row{display:flex;justify-content:center;align-items:center;gap:8px;margin:6px auto 2px}
 .nd-row .nd-spacer{display:none;width:184px;height:38px;flex:none}
 .nd-row.nd-has-notes .nd-spacer{display:block}
