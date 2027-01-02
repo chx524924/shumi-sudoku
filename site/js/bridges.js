@@ -381,17 +381,22 @@
 
     const container = document.createElement('div');
     container.className = 'bridges-game';
-    container.style.width = W + 'px';
-    container.style.height = H + 'px';
+    // 岛屿圆心在网格交点上，边缘岛屿会探出盘面半格：容器四周各留半格，
+    // 否则顶行岛屿被棋盘卡上沿裁掉半个（2027-01-02 折叠屏巡检，630px 实测）
+    container.style.width = (W + cell) + 'px';
+    container.style.height = (H + cell) + 'px';
     // 淡网格线（对齐参考站：白底上的浅灰细格）
     container.style.backgroundImage = 'linear-gradient(#e4e8ee 1px, transparent 1px), linear-gradient(90deg, #e4e8ee 1px, transparent 1px)';
     container.style.backgroundSize = cell + 'px ' + cell + 'px';
+    container.style.backgroundPosition = (cell / 2) + 'px ' + (cell / 2) + 'px';
 
     const svgNS = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(svgNS, 'svg');
     svg.setAttribute('width', W);
     svg.setAttribute('height', H);
     svg.setAttribute('class', 'br-svg');
+    svg.style.left = (cell / 2) + 'px';
+    svg.style.top = (cell / 2) + 'px';
     container.appendChild(svg);
 
     const islandEls = [];
@@ -400,10 +405,11 @@
       el.className = 'br-island';
       el.type = 'button';
       el.textContent = String(is.number);
-      el.style.left = (is.c * cell) + 'px';
-      el.style.top = (is.r * cell) + 'px';
+      el.style.left = (is.c * cell + cell / 2) + 'px';
+      el.style.top = (is.r * cell + cell / 2) + 'px';
       el.style.width = cell + 'px';
       el.style.height = cell + 'px';
+      el.style.fontSize = Math.max(11, Math.round(cell * 0.42)) + 'px';
       el.addEventListener('click', () => handlePick(id));
       container.appendChild(el);
       islandEls.push(el);
@@ -533,7 +539,9 @@
 .br-svg{position:absolute;left:0;top:0;pointer-events:none;}
 .br-bridge{stroke:#1c2430;stroke-width:5;stroke-linecap:round;}
 .br-bridge.br-bad{stroke:#EF4444;}
-.br-island{position:absolute;display:flex;align-items:center;justify-content:center;
+/* min-height:0 必须写：≤860px 通用触控规则给 .game-ab button 设 min-height:44px，
+   每月 25x25 格子只有 20px，岛屿被拉成 20x44 的竖椭圆（2027-01-02 折叠屏巡检） */
+.bridges-game .br-island{position:absolute;display:flex;align-items:center;justify-content:center;min-height:0;padding:0;
   border-radius:50%;border:3.5px solid #1c2430;background:#ffffff;
   color:#111;font-weight:800;font-family:inherit;cursor:pointer;
   transform:translate(-50%,-50%);z-index:2;box-sizing:border-box;}

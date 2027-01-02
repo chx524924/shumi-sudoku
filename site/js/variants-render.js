@@ -16,14 +16,18 @@
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('class', 'variant-overlay');
     svg.setAttribute('viewBox', '0 0 540 540');
-    // 放入 board 的父级 .board-wrap。关键：棋盘有 3px 外边框，格子区是边框内侧的
-    // content box；旧版 svg 铺满含边框的整盘，viewBox 540 映射到含边框宽度，
-    // V/X（及笼虚线）越靠边偏移越大（760px 盘边缘约 2.4px，看着不在两格正中间）。
-    // 现把 svg 内缩 3px 对齐格子区，标记坐标即严格落在两格公共边中点。
-    const wrap = boardEl.parentElement;
-    wrap.style.position = 'relative';
-    svg.setAttribute('style', 'position:absolute;left:3px;top:3px;width:calc(100% - 6px);height:calc(100% - 6px);pointer-events:none;z-index:5');
-    wrap.appendChild(svg);
+    // 直接挂进棋盘元素本身对齐格子区：绝对定位的基准是 padding box
+    // （已在 3px 外边框内侧），left/top/right/bottom 全 0 即与格子区
+    // content box 完全重合，标记坐标严格落在两格公共边中点。
+    // 注意不能写 3px：那会把边框重复算一遍，覆盖层再内缩 3px 向中心
+    // 收缩、边缘标记差 3px（2027-01-02 本地实测 rect 证实）。
+    // 不能按父级 .board-wrap 铺满：≤1100px 时棋盘曾被旧规则限宽 540px、
+    // wrap 却按 --b 更宽，覆盖层被拉大，锯齿区域框/杀手笼/VX 标记整体
+    // 向右下错位（站长 2027-01-02 手机截图）。挂进棋盘后无论棋盘实际
+    // 多大、wrap 多宽、窗口怎么缩放，覆盖层永远与格子区同尺寸同位置。
+    boardEl.style.position = 'relative';
+    svg.setAttribute('style', 'position:absolute;left:0;top:0;right:0;bottom:0;width:auto;height:auto;pointer-events:none;z-index:5');
+    boardEl.appendChild(svg);
     global.__variantOv = svg;
     return svg;
   }

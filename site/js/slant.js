@@ -393,6 +393,9 @@
     wrap.className = 'sl-board';
     wrap.style.width = (C * cell) + 'px';
     wrap.style.height = (R * cell) + 'px';
+    // 顶点圆心在交点上、探出盘面 vR：上下留 vR，否则顶行顶点被棋盘卡上沿裁半
+    // （2027-01-02 折叠屏巡检，每月 20x20 @630 实测）
+    wrap.style.margin = vR + 'px auto';
     // 浅灰网格线（白底上 1px 间隔线，与参考站一致）
     wrap.style.backgroundImage = 'linear-gradient(#d7dde5 1px, transparent 1px), linear-gradient(90deg, #d7dde5 1px, transparent 1px)';
     wrap.style.backgroundSize = cell + 'px ' + cell + 'px';

@@ -500,7 +500,14 @@
     if (window.PuzzleBank) PuzzleBank.register('slitherlink', (diff && diff.name) || String(size), puzzle);
     if (!puzzle) { boardEl.textContent = '生成失败，请重试'; return { puzzle, destroy() {} }; }
     const { R, C, clues } = puzzle;
-    const cell = size <= 7 ? 44 : size <= 10 ? 36 : size <= 15 ? 28 : size <= 20 ? 22 : 18;
+    let cell = size <= 7 ? 44 : size <= 10 ? 36 : size <= 15 ? 28 : size <= 20 ? 22 : 18;
+    // 固定格宽不看列数/卡宽：每月 20x30 用 22px 格 = 660px，630px 折叠屏溢出、
+    // 左列线索被卡沿裁半。按棋盘卡实宽收格（与点灯同口径，2027-01-02 折叠屏巡检）
+    try {
+      const card = document.querySelector('.game-ab .board-wrap');
+      const availW = card && card.clientWidth > 200 ? card.clientWidth - 18 : 0;
+      if (availW && C * cell > availW) cell = Math.max(12, Math.floor(availW / C));
+    } catch (e) { /* 量不到就用固定格宽 */ }
     const W = C * cell, Ht = R * cell;
 
     const wrap = document.createElement('div');

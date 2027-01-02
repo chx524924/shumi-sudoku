@@ -416,7 +416,9 @@
     })();
     const availW = Math.max(320, Math.min(cardW, 1600));
     let cell = C <= 7 ? 34 : C <= 10 ? 28 : C <= 14 ? 24 : 18;
-    if (C * cell > availW) cell = Math.max(10, Math.floor(availW / C));
+    // 格间 1px gap + 2px 边框也要算进总宽，否则每月 40 列 @630 溢出卡片 19px
+    // （2027-01-02 折叠屏巡检）
+    if (C * cell + (C - 1) + 4 > availW) cell = Math.max(10, Math.floor((availW - (C - 1) - 4) / C));
     const state = make2D(R, C, 0); // 0 空, 1 灯, 2 叉
     let done = false;
 
